@@ -277,7 +277,7 @@
                             <CheckBox x:Name="AllowAudioOnlyToggle" Content="Accept audio-only AirPlay streaming (music)"
                                       Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,16" Click="OnAppleSettingsChanged" />
                             <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
-                                       Text="Default ports: TCP 7000, 7001, 7100 · UDP 5353 (mDNS), 6000, 6001, 7011. Firewall rules should be scoped to Private networks." />
+                                       Text="Default ports: TCP 7000, 7100 · UDP 5353 (mDNS), 6000, 6001, 7011. Firewall rules should be scoped to Private networks." />
                             <Button Content="Review firewall settings" Click="OnConfigureFirewallClick"
                                     Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" />
                         </StackPanel>

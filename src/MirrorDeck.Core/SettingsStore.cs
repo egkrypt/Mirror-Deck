@@ -30,7 +30,7 @@ public sealed class AppSettings
     public AirPlayAudioRoute AirPlayAudioRoute { get; set; } = AirPlayAudioRoute.PcOnly;
 
     // Apple AirPlay
-    public bool AirPlayEnabled { get; set; } = true;
+    public bool AirPlayEnabled { get; set; }
     public AirPlayPinMode AirPlayPinMode { get; set; } = AirPlayPinMode.FirstTime;
     public bool AirPlayAllowAudioOnly { get; set; } = true;
     public ushort AirPlayRaopPort { get; set; } = 7000;
@@ -38,7 +38,7 @@ public sealed class AppSettings
     public string PreferredLanIpv4 { get; set; } = string.Empty;
 
     // Android Miracast
-    public bool MiracastEnabled { get; set; } = true;
+    public bool MiracastEnabled { get; set; }
 
     // Security
     public bool RequireApproval { get; set; } = true;

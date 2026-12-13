@@ -101,9 +101,9 @@ public static partial class NetworkDiagnostics
         {
             issues.Add(new DiagnosticIssue(
                 "public-profile", DiagnosticSeverity.Warning,
-                "Network is set to Public — Windows blocks device discovery",
-                "Switch your active network profile to Private so iPhone/iPad/Mac can see MirrorDeck over AirPlay.",
-                "Switch to Private", DiagnosticAction.SwitchNetworkToPrivate));
+                "Wireless receiving needs a private network",
+                "Disconnect public or unidentified networks. Only mark a network Private if you trust it.",
+                "Network settings", DiagnosticAction.SwitchNetworkToPrivate));
         }
         if (!hasWifi && !miracastSupported)
         {
@@ -139,16 +139,12 @@ public static partial class NetworkDiagnostics
         sb.AppendLine($"OS:              {RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})");
         sb.AppendLine($"Process Arch:    {RuntimeInformation.ProcessArchitecture}");
         sb.AppendLine($".NET Runtime:    {RuntimeInformation.FrameworkDescription}");
-        sb.AppendLine($"Display Name:    {settings.DisplayName}");
         sb.AppendLine($"Quality Preset:  {settings.Preset} ({settings.MaxWidth}x{settings.MaxHeight}@{settings.MaxFps}, H265={settings.AllowH265}, LowLatency={settings.LowLatency}, Scaling={settings.Scaling}, ForceSW={settings.ForceSoftwareDecode})");
-        sb.AppendLine($"AirPlay Status:  {airplayStatus}");
+        sb.AppendLine($"AirPlay enabled: {settings.AirPlayEnabled}");
         sb.AppendLine($"Bonjour Service: {(network.BonjourRunning ? "Running" : "Not running (using Windows DNS-SD API)")}");
         sb.AppendLine($"Public Network:  {network.IsPublicNetworkProfile}");
-        sb.AppendLine("Active IPv4 Adapters:");
-        foreach (var a in network.Adapters)
-            sb.AppendLine($"  - {a.Name} ({a.Description}): {a.IPv4} [WiFi={a.IsWiFi}, Virtual={a.IsVirtual}]");
-        sb.AppendLine("Miracast:");
-        sb.AppendLine(string.IsNullOrWhiteSpace(miracastReport) ? "  (unavailable)" : miracastReport.TrimEnd());
+        sb.AppendLine($"Active adapters: {network.Adapters.Count}, Wi-Fi available: {network.HasWiFiAdapter}");
+        sb.AppendLine($"Miracast: enabled={settings.MiracastEnabled}, diagnostics available={!string.IsNullOrWhiteSpace(miracastReport)}");
         return sb.ToString();
     }
 
@@ -157,16 +153,8 @@ public static partial class NetworkDiagnostics
         if (!OperatingSystem.IsWindows()) return false;
         try
         {
-            var psi = new ProcessStartInfo("powershell.exe",
-                "-NoProfile -ExecutionPolicy Bypass -Command \"Get-NetConnectionProfile | Where-Object { $_.NetworkCategory -eq 'Public' } | Set-NetConnectionProfile -NetworkCategory Private\"")
-            {
-                UseShellExecute = true,
-                Verb = "runas",
-                WindowStyle = ProcessWindowStyle.Hidden
-            };
-            using var p = Process.Start(psi);
-            p?.WaitForExit(15000);
-            return p is { ExitCode: 0 };
+            Process.Start(new ProcessStartInfo("ms-settings:network-status") { UseShellExecute = true });
+            return true;
         }
         catch
         {
@@ -179,13 +167,18 @@ public static partial class NetworkDiagnostics
         if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(engineExePath)) return false;
         try
         {
-            string escaped = engineExePath.Replace("'", "''");
-            string cmd =
-                $"$p='{escaped}'; " +
-                "Remove-NetFirewallRule -DisplayName 'MirrorDeck Engine*' -ErrorAction SilentlyContinue; " +
-                "New-NetFirewallRule -DisplayName 'MirrorDeck Engine (AirPlay TCP)' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 7000,7001,7100 -Program $p -Profile Private | Out-Null; " +
-                "New-NetFirewallRule -DisplayName 'MirrorDeck Engine (AirPlay UDP)' -Direction Inbound -Action Allow -Protocol UDP -LocalPort 5353,6000,6001,7011 -Program $p -Profile Private | Out-Null";
-            var psi = new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -Command \"{cmd}\"")
+            var path = Path.GetFullPath(engineExePath);
+            if (!File.Exists(path) || Path.GetFileName(path) != "MirrorDeck.Engine.exe") return false;
+            string escaped = path.Replace("'", "''");
+            var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..16];
+            var script = "$ErrorActionPreference='Stop'; $p='" + escaped + "'; " +
+                $"$id='MirrorDeck-{id}'; " +
+                "foreach ($proto in 'TCP','UDP') { $n=$id+'-'+$proto; " +
+                "if (!(Get-NetFirewallRule -Name $n -ErrorAction SilentlyContinue)) { " +
+                "$ports=if ($proto -eq 'TCP') {7000,7100} else {5353,6000,6001,7011}; " +
+                "New-NetFirewallRule -Name $n -DisplayName $n -Direction Inbound -Action Allow -Protocol $proto -LocalPort $ports -Program $p -RemoteAddress LocalSubnet -Profile Private | Out-Null }}";
+            var shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+            var psi = new ProcessStartInfo(shell, "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)))
             {
                 UseShellExecute = true,
                 Verb = "runas",
@@ -212,39 +205,38 @@ public static partial class NetworkDiagnostics
                (b[0] == 169 && b[1] == 254);
     }
 
+    public static bool PrivateProfilesOnly(IEnumerable<int> categories)
+    {
+        bool any = false;
+        foreach (int category in categories)
+        {
+            if (category != 1) return false;
+            any = true;
+        }
+        return any;
+    }
+
+    public static bool CanReceive() => OperatingSystem.IsWindows() && !DetectPublicNetworkProfile();
+
     [SupportedOSPlatform("windows")]
     private static bool DetectPublicNetworkProfile()
     {
-        // Fast registry check under NetworkList\Profiles (no shell spawn, no UAC)
+        // NLM exposes all connected networks. Reject unknown, public and mixed profiles.
         try
         {
-            var mgrType = Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B"));
-            if (mgrType is null) return false;
-            dynamic? mgr = Activator.CreateInstance(mgrType);
-            if (mgr is null) return false;
+            var type = Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B"));
+            if (type == null) return true;
+            dynamic manager = Activator.CreateInstance(type)!;
             try
             {
-                // NLM_ENUM_NETWORK_CONNECTED = 1
-                var networks = mgr.GetNetworks(1);
-                bool anyConnected = false;
-                bool anyPrivateOrDomain = false;
-                foreach (dynamic net in networks)
-                {
-                    anyConnected = true;
-                    int cat = (int)net.GetCategory(); // 0=Public, 1=Private, 2=Domain
-                    if (cat is 1 or 2) anyPrivateOrDomain = true;
-                }
-                return anyConnected && !anyPrivateOrDomain;
+                var profiles = new List<int>();
+                foreach (dynamic network in manager.GetNetworks(1))
+                    profiles.Add((int)network.GetCategory());
+                return !PrivateProfilesOnly(profiles);
             }
-            finally
-            {
-                Marshal.FinalReleaseComObject(mgr);
-            }
+            finally { Marshal.FinalReleaseComObject(manager); }
         }
-        catch
-        {
-            return false;
-        }
+        catch { return true; }
     }
 
     private static bool IsServiceRunning(string serviceName)

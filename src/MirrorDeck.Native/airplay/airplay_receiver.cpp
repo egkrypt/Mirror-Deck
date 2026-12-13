@@ -550,6 +550,8 @@ void AirPlayReceiver::handle_audio_packet(uint8_t ct, const uint8_t* data, int d
 
 int AirPlayReceiver::handle_video_codec_and_size(int codec, uint16_t width_src, uint16_t height_src,
                                                  uint16_t, uint16_t, uint16_t width, uint16_t height) {
+    if (width_src > 8192 || height_src > 8192 || width > 8192 || height > 8192 ||
+        static_cast<uint64_t>(width_src) * height_src > 4096ULL * 2304) return -1;
     MD_LOGI("AirPlay video stream format: codec=%d src=%ux%u disp=%ux%u",
             codec, width_src, height_src, width, height);
     VideoPacket marker;
@@ -719,7 +721,13 @@ void AirPlayReceiver::handle_display_pin(const char* pin) {
 
 void AirPlayReceiver::handle_client_request(const char* device_id, const char* model,
                                             const char* name, bool* admit) {
-    const std::string id = device_id ? device_id : "unknown";
+    if (!admit) return;
+    *admit = false;
+    auto valid = [](const char* text) {
+        return !text || (std::strlen(text) <= 192 && !std::strpbrk(text, "\r\n\t"));
+    };
+    if (!device_id || !*device_id || !valid(device_id) || !valid(model) || !valid(name)) return;
+    const std::string id = device_id;
     const std::string mdl = model ? model : "Apple Device";
     const std::string nm = name ? name : mdl;
 

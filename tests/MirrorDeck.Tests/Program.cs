@@ -65,6 +65,7 @@ try
     File.WriteAllText(store.SettingsPath, """{"ForceSoftwareDecode":true,"AirPlayPinMode":"Off","RequireApproval":false}""");
     var migrated = store.Load();
     Expect(!migrated.ForceSoftwareDecode && migrated.RequireApproval && migrated.AirPlayPinMode != AirPlayPinMode.Off, "Old profile upgrades safely");
+    Expect(!File.ReadAllText(Path.Combine(tempRoot, "trusted-devices.json")).Contains("Work iPhone"), "Trusted devices encrypted");
     var trustReloaded = new TrustStore(tempRoot);
     var savedDevice = trustReloaded.GetAll().Single(d => d.DeviceId == "AA:BB:CC:DD:EE:01");
     Expect(savedDevice.Name == "Work iPhone" && savedDevice.Placement is { Width: 1280, Height: 720 }, "TrustStore + placement persisted");
@@ -124,7 +125,12 @@ try
 
     var cap = MiracastController.InspectCapability();
     var net = NetworkDiagnostics.Inspect(cap.IsSupported, cap.HasExternalConflict);
-    string report = NetworkDiagnostics.BuildDiagnosticsReport(s, net, cap.DiagnosticReport, "Ready", "1.0.0");
+    Expect(NetworkDiagnostics.PrivateProfilesOnly([1,1]) && !NetworkDiagnostics.PrivateProfilesOnly([0,1]) &&
+        !NetworkDiagnostics.PrivateProfilesOnly([2]) && !NetworkDiagnostics.PrivateProfilesOnly([]), "Private profiles only");
+    Console.WriteLine("Private LAN eligible: " + NetworkDiagnostics.CanReceive());
+    s.DisplayName = "Untrusted sender";
+    string report = NetworkDiagnostics.BuildDiagnosticsReport(s, net, "fe80::1234", "192.168.7.8", "1.0.0");
+    Expect(!report.Contains("Untrusted sender") && !report.Contains("fe80::") && !report.Contains("192.168.7."), "Diagnostics omit raw identifiers");
     Expect(report.Contains("MirrorDeck Diagnostics", StringComparison.Ordinal) &&
            report.Contains("Miracast:", StringComparison.Ordinal), "Diagnostics report formatted");
 }

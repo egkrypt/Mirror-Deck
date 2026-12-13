@@ -1,0 +1,20 @@
+# Security and privacy · 1.0.0 beta 1
+
+Use on a trusted home LAN. This is a development preview. Please report problems privately through GitHub security reporting if available. Otherwise open an issue with a brief description and no identifying information. Never upload raw logs, pairing files, PINs or private media.
+
+## Controls
+
+- New profiles start with wireless reception off. Turn on only the desired receiver. Previously saved choices are kept. The app checks Windows Network List Manager, refuses unknown, public, domain and mixed profiles and binds AirPlay to one active LAN IPv4 address. A two-second check turns off wireless receiving on profile failure. Use the tray to pause all receiving.
+- Local approval is required for incoming sessions. Remembering a sender saves the device entry. AirPlay requests first-time pairing or an every-session PIN. Smart View requests a Windows PIN. Dialogs expire. Unlock and authorize Android debugging on the phone, then opt in to control separately. Revoke debugging on the phone to forget the PC.
+- Trusted records and new persistent AirPlay private keys use [current-user Windows DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata). Old records migrate on load and old PEM keys when used, subject to write access. Settings, receiver label, history, screenshots and recordings remain local and readable by the Windows account. ADB manages its own keys. There is no app telemetry.
+- Log files rotate at 1 MiB. New app log entries use fixed messages and counters. Copied diagnostics omit raw reports, addresses and sender or computer names. Earlier logs may still contain identifiers. The optional Android tools download contacts GitHub. Discovery broadcasts the receiver name and capabilities.
+- The app runs without elevation. The optional firewall action requests permission and Windows elevation for the exact engine path, Private profile, local subnet, TCP 7000 and 7100, UDP 5353, 6000, 6001 and 7011. No installer firewall changes. Before removing the app, an administrator can run `./configure-firewall.ps1 -Remove` in its directory to review and delete these path-specific rules. Check older or Windows-created broad rules separately.
+- Engine messages are length limited over a current-user named pipe. Media callbacks cap packet sizes, decoding limits pixel counts, and media runs in a separate process. That process has the user's privileges.
+
+## Remaining risks and unverified behavior
+
+- The profile guard polls. A network change can precede shutdown. Windows classification, virtual interfaces, DNS-SD and Wi-Fi Direct behavior need live testing. A private LAN can still contain hostile peers. Existing firewall rules are untouched.
+- UxPlay uses AES-CTR for mirrored video and AES-CBC for whole RAOP audio blocks. Partial audio tails, service discovery, some control traffic, headers and timing can be visible. Windows negotiates Miracast protection. No packet-level verification or end-to-end encryption guarantee. Use paired wireless debugging only. USB and HDMI are physical links with no added Mirror Deck encryption.
+- Approval is necessary even with a remembered name. A name or ID alone is not proof of ownership. AirPlay PIN negotiation and key migration need verification with Apple devices. DPAPI does not protect against programs running as the same user. Check permissions on pre-existing data. Uninstall retains user data and debugging authorizations.
+- Gitleaks and NuGet advisory scans, recorded media, loopback and malformed input smoke tests provide limited coverage. They cannot establish the absence of vulnerabilities in parsers, protocol libraries, ADB, drivers, codecs or the OS. No independent penetration test, exhaustive native advisory assessment or long-running fuzz campaign has been performed.
+- The beta is unsigned. Windows may display an unknown publisher warning. Verify checksums. A production build should use a trusted Authenticode certificate and timestamp on the application, engine and installer.

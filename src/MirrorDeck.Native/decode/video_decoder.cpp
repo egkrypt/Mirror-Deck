@@ -171,6 +171,7 @@ bool VideoDecoder::open_codec_context(AVCodecID codec_id, const AVCodecParameter
         return false;
     }
 
+    ctx_->max_pixels = 4096LL * 2304;
     if (params) {
         if (avcodec_parameters_to_context(ctx_, params) < 0) {
             close_codec_context();

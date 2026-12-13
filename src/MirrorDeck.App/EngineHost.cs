@@ -107,7 +107,7 @@ internal sealed class EngineHost : IAsyncDisposable
                 await SendLockedAsync(new EngineCommand(EngineProtocol.Version, "AttachSurface",
                     WindowHandle: attachedSurface.ToInt64()));
             }
-            if (desiredAirPlayConfig is not null)
+            if (desiredAirPlayConfig is not null && (desiredAirPlayConfig.LoopbackOnly || NetworkDiagnostics.CanReceive()))
             {
                 await SendLockedAsync(new EngineCommand(EngineProtocol.Version, "StartAirPlay",
                     AirPlay: desiredAirPlayConfig));
@@ -137,6 +137,7 @@ internal sealed class EngineHost : IAsyncDisposable
 
     public async Task StartAirPlayAsync(AirPlayStartDto config)
     {
+        if (!config.LoopbackOnly && !NetworkDiagnostics.CanReceive()) { await StopAirPlayAsync(); return; }
         desiredAirPlayConfig = config;
         if (!IsConnected)
             await SpawnAndInitializeAsync();

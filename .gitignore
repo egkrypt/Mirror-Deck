@@ -5,3 +5,17 @@
 **/obj/
 /.vs/
 *.user
+*.log
+*.pfx
+*.pem
+*.key
+*.snk
+*.p12
+*.dmp
+.env
+.env.*
+**/trusted-devices.json
+**/settings.json
+**/history.json
+**/player.json
+**/TestResults/

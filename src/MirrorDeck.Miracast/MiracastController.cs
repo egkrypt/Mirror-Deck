@@ -166,6 +166,12 @@ public sealed class MiracastController : IDisposable
         TrustStore trustStore)
     {
         Stop();
+        if (!NetworkDiagnostics.CanReceive())
+        {
+            const string message = "Paused · private network required";
+            StatusChanged?.Invoke(this, message);
+            return (false, message);
+        }
         suggestedQuality = quality;
 
         var cap = InspectCapability();
@@ -188,7 +194,7 @@ public sealed class MiracastController : IDisposable
             settings.ModelName = "MirrorDeck";
             settings.ModelNumber = "1.0";
             settings.AuthorizationMethod = MiracastReceiverAuthorizationMethod.PinDisplayRequired;
-            settings.RequireAuthorizationFromKnownTransmitters = askEveryTime;
+            settings.RequireAuthorizationFromKnownTransmitters = true;
 
             var applyResult = receiver.DisconnectAllAndApplySettings(settings);
             if (applyResult.Status != MiracastReceiverApplySettingsStatus.Success)
@@ -310,9 +316,8 @@ public sealed class MiracastController : IDisposable
         string deviceName = string.IsNullOrWhiteSpace(conn.Transmitter.Name) ? "Android Device" : conn.Transmitter.Name;
         string pin = args.Pin ?? string.Empty;
 
-        bool alreadyTrusted = !askEveryTime && trustStore.IsTrusted(deviceId, ReceiverMode.Miracast);
-        // Even a remembered sender needs to see a fresh PIN when Windows issues one.
-        bool allow = alreadyTrusted && string.IsNullOrEmpty(pin);
+        // Always show authorization and any Windows-issued PIN, including on reconnect.
+        bool allow = false;
 
         if (!allow && ConnectionRequested is not null)
         {

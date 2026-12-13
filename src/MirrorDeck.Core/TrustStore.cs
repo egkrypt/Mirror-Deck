@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -187,15 +188,21 @@ public sealed class TrustStore
             {
                 if (File.Exists(storePath))
                 {
-                    var loaded = JsonSerializer.Deserialize<List<TrustedDevice>>(File.ReadAllText(storePath), JsonOptions);
+                    if (!OperatingSystem.IsWindows() || new FileInfo(storePath).Length > 4_194_304) return;
+                    var data = File.ReadAllBytes(storePath);
+                    bool legacy = data.Length > 0 && data[0] == (byte)'[';
+                    var plain = legacy ? data : ProtectedData.Unprotect(data, null, DataProtectionScope.CurrentUser);
+                    var loaded = JsonSerializer.Deserialize<List<TrustedDevice>>(plain, JsonOptions);
+                    CryptographicOperations.ZeroMemory(plain);
                     if (loaded is not null)
                     {
                         devices = loaded;
+                        if (legacy) SaveLocked();
                         return;
                     }
                 }
             }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or CryptographicException or JsonException or UnauthorizedAccessException)
             {
             }
             devices = new List<TrustedDevice>();
@@ -207,7 +214,10 @@ public sealed class TrustStore
         string? dir = Path.GetDirectoryName(storePath);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         string temp = storePath + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(devices, JsonOptions));
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        byte[] plain = JsonSerializer.SerializeToUtf8Bytes(devices, JsonOptions);
+        try { File.WriteAllBytes(temp, ProtectedData.Protect(plain, null, DataProtectionScope.CurrentUser)); }
+        finally { CryptographicOperations.ZeroMemory(plain); }
         File.Move(temp, storePath, overwrite: true);
     }
 }

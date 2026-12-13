@@ -29,6 +29,7 @@ add_subdirectory("${UXPLAY_LIB}/llhttp" uxplay_llhttp)
 add_subdirectory("${UXPLAY_LIB}/playfair" uxplay_playfair)
 add_subdirectory("${UXPLAY_LIB}/fairplay_v2" uxplay_fairplay_v2)
 add_subdirectory("${UXPLAY_LIB}" uxplay_airplay)
+include(airplay/protect-uxplay.cmake)
 
 add_library(MirrorDeck.Native SHARED
     render/video_renderer.cpp

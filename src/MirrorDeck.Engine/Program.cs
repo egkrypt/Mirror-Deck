@@ -200,6 +200,15 @@ internal static class EngineDaemon
                 case "StartAirPlay":
                 {
                     if (cmd.AirPlay is null) break;
+                    if (!cmd.AirPlay.LoopbackOnly && (!NetworkDiagnostics.CanReceive() ||
+                        string.IsNullOrWhiteSpace(cmd.AirPlay.BindIpv4) || cmd.AirPlay.BindIpv4 == "0.0.0.0" ||
+                        cmd.AirPlay.PinMode == AirPlayPinMode.Off))
+                    {
+                        NativeMethods.AirPlayStop();
+                        await EmitAsync(new EngineEvent(EngineProtocol.Version, "AirPlayStatus", cmd.RequestId,
+                            false, -1, "Select a private network and enable a PIN.", Active: false));
+                        break;
+                    }
                     int rc = NativeAirPlayStart(cmd.AirPlay, out ushort port);
                     await EmitAsync(new EngineEvent(EngineProtocol.Version, "AirPlayStatus", cmd.RequestId,
                         rc == 0, rc, rc == 0 ? $"Listening on port {port}" : $"AirPlay start failed ({rc}).",

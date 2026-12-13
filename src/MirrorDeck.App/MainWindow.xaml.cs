@@ -84,6 +84,8 @@ public partial class MainWindow : Window
 
         if (startReceivers)
         {
+            networkWatch.Tick += CheckNetwork;
+            networkWatch.Start();
             await StartLiveReceiversAsync();
         }
         else
@@ -196,11 +198,49 @@ public partial class MainWindow : Window
             HistoryList.Children.Add(new TextBlock { Text = "No sessions yet. Open Devices to start mirroring." });
     }
 
+    private readonly System.Windows.Threading.DispatcherTimer networkWatch = new() { Interval = TimeSpan.FromSeconds(2) };
+    private bool checkingNetwork;
+    private async void CheckNetwork(object? sender, EventArgs e)
+    {
+        if (closing || checkingNetwork || receiversPaused || !(settings.AirPlayEnabled || settings.MiracastEnabled)) return;
+        checkingNetwork = true;
+        try
+        {
+            if (await Task.Run(NetworkDiagnostics.CanReceive) || closing || receiversPaused) return;
+            settings.AirPlayEnabled = settings.MiracastEnabled = false;
+            AirPlayCardToggle.IsChecked = AppleEnableToggle.IsChecked = false;
+            MiracastCardToggle.IsChecked = AndroidEnableToggle.IsChecked = false;
+            activePinDialog?.Close();
+            if (activeMode != null) CloseLivePlayer();
+            miracast.Stop();
+            await engineHost.StopAirPlayAsync();
+            settingsStore.Save(settings);
+            AirPlayCardStatus.Text = "Off · reconnect to a private network";
+            MiracastCardStatus.Text = "Paused · private network required";
+            await RefreshDiagnosticsAsync();
+        }
+        finally { checkingNetwork = false; }
+    }
+
     private async Task StartAppleAsync()
     {
         if (!startReceivers || closing || receiversPaused || !settings.AirPlayEnabled || activeMode == ReceiverMode.Miracast) return;
+        if (!NetworkDiagnostics.CanReceive())
+        {
+            AirPlayCardStatus.Text = "Paused · private network required";
+            await engineHost.StopAirPlayAsync();
+            return;
+        }
         if (activeMode == ReceiverMode.AirPlay) CloseLivePlayer();
-        await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto());
+        var lan = NetworkDiagnostics.Inspect(false, false);
+        if (!lan.HasActiveLan || lan.IsPublicNetworkProfile)
+        {
+            await engineHost.StopAirPlayAsync();
+            AirPlayCardStatus.Text = "Waiting for a private LAN";
+            return;
+        }
+        var bind = lan.Adapters.FirstOrDefault(a => !a.IsVirtual && a.IPv4 == settings.PreferredLanIpv4)?.IPv4 ?? lan.PrimaryLanIpv4;
+        await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto() with { BindIpv4 = bind });
     }
 
     private async Task StartLiveReceiversAsync()
@@ -441,7 +481,7 @@ public partial class MainWindow : Window
                     break;
 
                 case "EngineCrashed":
-                    AppendLogLine($"[App] Engine crashed unexpectedly: {ev.Message}");
+                    AppendLogLine("Engine crashed unexpectedly.");
                     CloseLivePlayer();
                     break;
 
@@ -458,12 +498,13 @@ public partial class MainWindow : Window
                     }
                     if (ev.Message?.Contains("paused by sender") == true && activeMode == ReceiverMode.AirPlay)
                         activePlayer?.ShowToast("Paused by the sender. Unlock your device or resume playback.");
-                    if (ev.Message?.StartsWith("[UxPlay]") != true)
-                        AppendLogLine($"[Native/{ev.LogLevel}] {ev.Message}");
+                    if (ev.Message is { } message && System.Text.RegularExpressions.Regex.IsMatch(message,
+                        @"\A(?:First frame presented to player\.|AirPlay video stream (?:paused|resumed) by sender\.|AirPlay audio totals: [0-9]+ underruns, [0-9]+ excess frames discarded\.)\z"))
+                        AppendLogLine(message);
                     break;
 
                 case "Error":
-                    AppendLogLine($"[Engine/Error] {ev.Message}");
+                    AppendLogLine("Engine reported an error.");
                     break;
 
                 case "AudioDevices":
@@ -523,7 +564,9 @@ public partial class MainWindow : Window
 
     private async Task OpenLivePlayerAsync(string deviceId, string deviceName, ReceiverMode mode)
     {
-        if (closing || receiversPaused || (mode == ReceiverMode.AirPlay && activeMode == ReceiverMode.Miracast))
+        if (closing || receiversPaused || !NetworkDiagnostics.CanReceive() ||
+            (mode == ReceiverMode.AirPlay && (!settings.AirPlayEnabled || activeMode == ReceiverMode.Miracast)) ||
+            (mode == ReceiverMode.Miracast && !settings.MiracastEnabled))
         {
             if (mode == ReceiverMode.AirPlay) await engineHost.DisconnectClientAsync();
             else miracast.DisconnectCurrent();
@@ -605,6 +648,8 @@ public partial class MainWindow : Window
             string logDir = Path.Combine(settingsStore.DataDirectory, "logs");
             Directory.CreateDirectory(logDir);
             string logPath = Path.Combine(logDir, "mirrordeck.log");
+            if (File.Exists(logPath) && new FileInfo(logPath).Length >= 1_048_576)
+                File.Move(logPath, logPath + ".previous", true);
             File.AppendAllText(logPath, $"{DateTime.Now:HH:mm:ss.fff} {line}{Environment.NewLine}");
         }
         catch
@@ -1019,7 +1064,7 @@ public partial class MainWindow : Window
     private async void OnSecuritySettingsChanged(object sender, RoutedEventArgs e)
     {
         if (loadingUi) return;
-        settings.RequireApproval = RequireApprovalToggle.IsChecked == true;
+        settings.RequireApproval = true;
         settings.AskEveryTime = AskEveryTimeToggle.IsChecked == true;
         settingsStore.Save(settings);
         if (settings.AirPlayEnabled && startReceivers)
@@ -1037,10 +1082,11 @@ public partial class MainWindow : Window
 
     private async void OnConfigureFirewallClick(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "Allow this engine through Windows Firewall on Private networks? This replaces MirrorDeck Engine rules and allows TCP 7000, 7001, 7100 and UDP 5353, 6000, 6001, 7011. Windows will ask for administrator approval.",
+        if (MessageBox.Show(this, "Allow this engine through Windows Firewall on Private networks? Only local subnet devices will be allowed on TCP 7000, 7100 and UDP 5353, 6000, 6001, 7011. Windows will ask for administrator approval.",
             "Review firewall settings", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         string enginePath = Path.Combine(AppContext.BaseDirectory, "MirrorDeck.Engine.exe");
-        await Task.Run(() => NetworkDiagnostics.TryAddPrivateFirewallRules(enginePath));
+        if (!await Task.Run(() => NetworkDiagnostics.TryAddPrivateFirewallRules(enginePath)))
+            MessageBox.Show(this, "Firewall changes were cancelled or failed. Check Windows Firewall before trying again.");
     }
 
     private void OnOpenProjectingSettings(object sender, RoutedEventArgs e) => OpenProjectingSettings();
@@ -1077,6 +1123,7 @@ public partial class MainWindow : Window
     private async void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         closing = true;
+        networkWatch.Stop();
         android?.Close();
         wiredCaptureWindow?.Close();
         CloseLivePlayer();
