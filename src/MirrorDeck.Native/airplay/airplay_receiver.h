@@ -95,6 +95,7 @@ private:
     std::atomic<int> open_connections_{0};
     std::atomic<uint64_t> video_seq_{0};
 
+    bool remember_current_ = false;
     std::string active_device_id_;
     std::string active_device_name_;
 

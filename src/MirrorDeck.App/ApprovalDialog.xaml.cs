@@ -10,6 +10,10 @@ public partial class ApprovalDialog : Window
     public ApprovalDialog(string deviceName, string model, string modeLabel, string? pin = null, bool pinOnly = false)
     {
         InitializeComponent();
+        var expiry = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(pinOnly ? 60 : 28) };
+        expiry.Tick += (_, _) => Close();
+        Closed += (_, _) => expiry.Stop();
+        expiry.Start();
 
         if (pinOnly)
         {
@@ -51,6 +55,8 @@ public partial class ApprovalDialog : Window
         DialogResult = true;
         Close();
     }
+
+    private void OnDismissPin(object sender, RoutedEventArgs e) => Close();
 
     private void OnDeny(object sender, RoutedEventArgs e)
     {

@@ -54,11 +54,17 @@ try
     Expect(trust.IsTrusted("AA:BB:CC:DD:EE:02", ReceiverMode.Miracast), "Miracast device trusted");
     Expect(!trust.IsTrusted("AA:BB:CC:DD:EE:02", ReceiverMode.AirPlay), "Mode separation enforced");
     Expect(trust.GetAirPlayPublicKeys().Contains("pk-base64-one") &&
-           trust.GetAirPlayPublicKeys().Contains("AA:BB:CC:DD:EE:01"), "AirPlay public keys and device ID extracted");
+           !trust.GetAirPlayPublicKeys().Contains("AA:BB:CC:DD:EE:01"), "Never treat a device ID as a key");
 
     trust.SaveWindowPlacement("AA:BB:CC:DD:EE:01", new WindowPlacement(120, 80, 1280, 720, false));
     Expect(trust.Rename("AA:BB:CC:DD:EE:01", "Work iPhone"), "Rename succeeds");
 
+    trust.TrustDevice("AA:BB:CC:DD:EE:01", "pk-base64-one", "Sender", ReceiverMode.AirPlay);
+    trust.Connected("AA:BB:CC:DD:EE:01", ReceiverMode.AirPlay);
+    Expect(!trust.Remove("AA:BB:CC:DD:EE:01", ReceiverMode.Miracast), "Forget is mode-specific");
+    File.WriteAllText(store.SettingsPath, """{"ForceSoftwareDecode":true,"AirPlayPinMode":"Off","RequireApproval":false}""");
+    var migrated = store.Load();
+    Expect(!migrated.ForceSoftwareDecode && migrated.RequireApproval && migrated.AirPlayPinMode != AirPlayPinMode.Off, "Old profile upgrades safely");
     var trustReloaded = new TrustStore(tempRoot);
     var savedDevice = trustReloaded.GetAll().Single(d => d.DeviceId == "AA:BB:CC:DD:EE:01");
     Expect(savedDevice.Name == "Work iPhone" && savedDevice.Placement is { Width: 1280, Height: 720 }, "TrustStore + placement persisted");

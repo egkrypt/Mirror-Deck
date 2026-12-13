@@ -158,6 +158,10 @@
                         </DockPanel>
                     </Border>
 
+                    <TextBlock Text="Remembered devices" FontSize="18" FontWeight="SemiBold" Margin="0,24,0,8" />
+                    <TextBlock x:Name="SwitchHint" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <StackPanel x:Name="DevicesPanel" />
+
                     <!-- Actionable Network & Device Health Section -->
                     <StackPanel x:Name="DiagnosticsSection" Margin="0,22,0,0">
                         <DockPanel Margin="0,0,0,8">
@@ -295,7 +299,7 @@
                                       Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,16" Click="OnAppleSettingsChanged" />
                             <TextBlock Text="Pairing PIN mode" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
                             <ComboBox x:Name="PinModeCombo" Width="260" HorizontalAlignment="Left" Margin="0,6,0,14" SelectionChanged="OnAppleComboChanged">
-                                <ComboBoxItem Content="Off (approval prompt only)" Tag="Off" />
+                                <ComboBoxItem Content="PIN required for new devices" Tag="Off" IsEnabled="False" />
                                 <ComboBoxItem Content="Show 4-digit PIN on first connection" Tag="FirstTime" />
                                 <ComboBoxItem Content="Show new PIN every connection" Tag="EveryTime" />
                             </ComboBox>
@@ -326,9 +330,9 @@
                         <!-- SECURITY -->
                         <StackPanel x:Name="PanelSecurity" Visibility="Collapsed">
                             <TextBlock Text="Security &amp; Trusted Devices" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,14" />
-                            <CheckBox x:Name="RequireApprovalToggle" Content="Require on-screen approval before a new device mirrors"
+                            <CheckBox x:Name="RequireApprovalToggle" IsEnabled="False" Content="Require on-screen approval before a new device mirrors"
                                       Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,12" Click="OnSecuritySettingsChanged" />
-                            <CheckBox x:Name="AskEveryTimeToggle" Content="Ask before every connection (even trusted devices)"
+                            <CheckBox x:Name="AskEveryTimeToggle" Content="Require a new PIN even for remembered AirPlay devices and confirm every Smart View session"
                                       Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,18" Click="OnSecuritySettingsChanged" />
 
                             <DockPanel Margin="0,0,0,10">

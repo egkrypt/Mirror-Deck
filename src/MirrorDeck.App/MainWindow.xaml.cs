@@ -359,12 +359,12 @@ public partial class MainWindow : Window
                     activePinDialog = null;
                     string devId = ev.DeviceId ?? string.Empty;
                     string devName = string.IsNullOrWhiteSpace(ev.DeviceName) ? "Apple Device" : ev.DeviceName;
+                    pendingRememberId = null;
                     var dialog = new ApprovalDialog(devName, ev.Model ?? string.Empty, "AirPlay");
                     dialog.ShowDialog();
                     if (dialog.Allowed && dialog.Remember)
                     {
-                        trustStore.TrustDevice(devId, string.Empty, devName, ReceiverMode.AirPlay);
-                        RefreshTrustedDevicesList();
+                        pendingRememberId = devId;
                     }
                     await engineHost.RespondConnectionAsync(devId, dialog.Allowed, dialog.Remember);
                     break;
@@ -495,6 +495,15 @@ public partial class MainWindow : Window
         firstVideo = false;
         activeId = deviceId;
         activeMode = mode;
+        if (mode == ReceiverMode.AirPlay && pendingRememberId == deviceId)
+        {
+            trustStore.TrustDevice(deviceId, "", deviceName, mode);
+            pendingRememberId = null;
+        }
+        trustStore.Connected(deviceId, mode);
+        deviceName = trustStore.GetAll().FirstOrDefault(d => d.Mode == mode && d.DeviceId == deviceId)?.Name ?? deviceName;
+        SwitchHint.Text = $"Connected to {deviceName}";
+        RefreshTrustedDevicesList();
         if (mode == ReceiverMode.Miracast)
         {
             await engineHost.StopAirPlayAsync();
@@ -567,6 +576,8 @@ public partial class MainWindow : Window
         activePlayer = null;
         activeId = null;
         activeMode = null;
+        SwitchHint.Text = "Choose a saved device or start mirroring from your phone.";
+        RefreshTrustedDevicesList();
         old?.Close();
         _ = engineHost.DetachSurfaceAsync();
         trayIcon?.UpdateState(false, receiversPaused, airplayStatusSummary);
@@ -618,62 +629,73 @@ public partial class MainWindow : Window
         loadingUi = false;
     }
 
+    private string? pendingRememberId;
+
     private void RefreshTrustedDevicesList()
     {
-        TrustedDevicesPanel.Children.Clear();
-        var list = trustStore.GetAll();
-        if (list.Count == 0)
+        var list = trustStore.GetAll().OrderByDescending(d => d.LastSeenUtc).ToList();
+        foreach (var panel in new[] { DevicesPanel, TrustedDevicesPanel })
         {
-            TrustedDevicesPanel.Children.Add(new TextBlock
-            {
-                Text = "No trusted devices yet. Choose 'Always allow' when a device connects.",
-                Foreground = (Brush)FindResource("TextSecondaryBrush"),
-                FontSize = 13
-            });
-            return;
+            panel.Children.Clear();
+            if (list.Count == 0)
+                panel.Children.Add(new TextBlock { Text = "No saved devices. Choose Remember when you approve a connection.", TextWrapping = TextWrapping.Wrap });
+            foreach (var device in list) panel.Children.Add(DeviceRow(device));
         }
+    }
 
-        foreach (var dev in list)
+    private FrameworkElement DeviceRow(TrustedDevice device)
+    {
+        bool active = activeId == device.DeviceId && activeMode == device.Mode;
+        var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        var name = new TextBox { Text = device.Name, MaxLength = 64, Visibility = Visibility.Collapsed };
+        System.Windows.Automation.AutomationProperties.SetName(name, "Device nickname");
+        var title = new TextBlock { Text = device.Name, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+        Button ActionButton(string label)
         {
-            var row = new Border
-            {
-                Background = (Brush)FindResource("CardBgBrush"),
-                BorderBrush = (Brush)FindResource("BorderSubtleBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(12, 8, 12, 8),
-                Margin = new Thickness(0, 0, 0, 8)
-            };
-            var dock = new DockPanel();
-            var removeBtn = new Button
-            {
-                Content = "Remove",
-                Style = (Style)FindResource("SecondaryButton"),
-                Padding = new Thickness(10, 4, 10, 4),
-                MinHeight = 28
-            };
-            string id = dev.DeviceId;
-            removeBtn.Click += async (_, _) =>
-            {
-                trustStore.Remove(id);
-                await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
-                RefreshTrustedDevicesList();
-            };
-            DockPanel.SetDock(removeBtn, Dock.Right);
-            dock.Children.Add(removeBtn);
-
-            var info = new StackPanel();
-            info.Children.Add(new TextBlock { Text = $"{dev.Name} ({dev.Mode})", FontWeight = FontWeights.SemiBold, FontSize = 13.5 });
-            info.Children.Add(new TextBlock
-            {
-                Text = $"ID: {dev.DeviceId} · Last seen {dev.LastSeenUtc.LocalDateTime:g}",
-                FontSize = 11.5,
-                Foreground = (Brush)FindResource("TextSecondaryBrush")
-            });
-            dock.Children.Add(info);
-            row.Child = dock;
-            TrustedDevicesPanel.Children.Add(row);
+            var b = new Button { Content = label, Style = (Style)FindResource("SecondaryButton"), Margin = new Thickness(8,0,0,0) };
+            DockPanel.SetDock(b, Dock.Right);
+            row.Children.Add(b);
+            return b;
         }
+        ActionButton("Remove").Click += async (_, _) =>
+        {
+            if (active) await DisconnectActiveSessionAsync();
+            trustStore.Remove(device.DeviceId, device.Mode);
+            await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
+            RefreshTrustedDevicesList();
+        };
+        var edit = ActionButton("Rename");
+        edit.Click += (_, _) =>
+        {
+            if (name.IsVisible)
+            {
+                if (trustStore.Rename(device.DeviceId, name.Text, device.Mode)) RefreshTrustedDevicesList();
+                return;
+            }
+            title.Visibility = Visibility.Collapsed;
+            name.Visibility = Visibility.Visible;
+            edit.Content = "Save";
+            name.Focus();
+            name.SelectAll();
+        };
+        ActionButton(active ? "Disconnect" : "Switch").Click += async (_, _) =>
+        {
+            await DisconnectActiveSessionAsync();
+            if (active) return;
+            HomeNavBtn.IsChecked = true;
+            SwitchHint.Text = device.Mode == ReceiverMode.AirPlay
+                ? $"On {device.Name}, open Control Center → Screen Mirroring → {settings.DisplayName}. " +
+                  (settings.AirPlayEnabled && !receiversPaused ? "" : "Enable AirPlay to continue.")
+                : mirroringAvailable ? $"On {device.Name}, open Smart View and select {settings.DisplayName}."
+                : "Smart View unavailable. Use a cable connection.";
+            SwitchHint.BringIntoView();
+        };
+        var details = new StackPanel();
+        details.Children.Add(title);
+        details.Children.Add(name);
+        details.Children.Add(new TextBlock { Text = $"{device.Mode} · {(active ? "Connected" : "Offline")} · Last connected {device.LastSeenUtc.LocalDateTime:g}", TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("TextSecondaryBrush") });
+        row.Children.Add(details);
+        return new Border { Child = row, Padding = new Thickness(16), CornerRadius = new CornerRadius(6), Background = (Brush)FindResource("CardBgBrush") };
     }
 
     // Navigation & smooth page transition
@@ -841,7 +863,7 @@ public partial class MainWindow : Window
 
     private async Task SetAirPlayAudioRouteAsync(AirPlayAudioRoute route)
     {
-        if (settings.AirPlayAudioRoute == route) return;
+        if (settings.AirPlayAudioRoute == route && (settings.AudioEnabled || route == AirPlayAudioRoute.DeviceOnly)) return;
         settings.AirPlayAudioRoute = route;
         if (route != AirPlayAudioRoute.DeviceOnly)
             { settings.AudioEnabled = true; AudioEnabledToggle.IsChecked = true; }

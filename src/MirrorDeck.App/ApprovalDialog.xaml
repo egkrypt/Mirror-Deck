@@ -35,13 +35,13 @@
             <StackPanel x:Name="ActionButtons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
                 <Button x:Name="DenyBtn" Content="Deny" Click="OnDeny" Margin="0,0,8,0"
                         Style="{DynamicResource SecondaryButton}" AutomationProperties.Name="Deny connection" />
-                <Button x:Name="AllowOnceBtn" Content="Allow" Click="OnAllow" Margin="0,0,8,0"
+                <Button x:Name="AllowOnceBtn" Content="Allow once" Click="OnAllow" Margin="0,0,8,0"
                         Style="{DynamicResource SecondaryButton}" AutomationProperties.Name="Allow once" />
-                <Button x:Name="AlwaysAllowBtn" Content="Always allow" Click="OnAlwaysAllow"
-                        Style="{DynamicResource AccentButton}" AutomationProperties.Name="Always allow device" />
+                <Button x:Name="AlwaysAllowBtn" Content="Remember" Click="OnAlwaysAllow"
+                        Style="{DynamicResource AccentButton}" AutomationProperties.Name="Allow and remember device" />
             </StackPanel>
 
-            <Button x:Name="DismissPinBtn" Visibility="Collapsed" Content="Close" Click="OnDeny"
+            <Button x:Name="DismissPinBtn" Visibility="Collapsed" Content="Close" Click="OnDismissPin"
                     HorizontalAlignment="Right" Margin="0,18,0,0"
                     Style="{DynamicResource SecondaryButton}" AutomationProperties.Name="Close PIN window" />
         </StackPanel>

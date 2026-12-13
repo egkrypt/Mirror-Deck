@@ -713,19 +713,15 @@ void AirPlayReceiver::handle_client_request(const char* device_id, const char* m
     const std::string mdl = model ? model : "Apple Device";
     const std::string nm = name ? name : mdl;
 
-    bool require_approval = true;
-    bool already_trusted = false;
     md_callbacks_t cb{};
     {
         std::lock_guard lock(state_mutex_);
-        require_approval = (config_.require_approval != 0);
-        already_trusted = (!config_.ask_every_time) &&
-                          (trusted_keys_.find(id) != trusted_keys_.end());
         cb = callbacks_;
     }
-
-    bool allowed = true;
-    if (require_approval && !already_trusted && cb.on_connection_request) {
+    // The sender-provided device ID is not a credential. UxPlay verifies the PIN/key.
+    bool allowed = false;
+    bool remember = false;
+    if (cb.on_connection_request) {
         {
             std::lock_guard lock(approval_mutex_);
             pending_approvals_[id] = PendingApproval{};
@@ -742,13 +738,10 @@ void AirPlayReceiver::handle_client_request(const char* device_id, const char* m
         auto it = pending_approvals_.find(id);
         if (it != pending_approvals_.end() && it->second.decided) {
             allowed = it->second.allowed;
-            if (allowed && it->second.remember) {
-                std::lock_guard st_lock(state_mutex_);
-                trusted_keys_.insert(id);
-            }
+            remember = allowed && it->second.remember;
         } else {
             allowed = false;
-            MD_LOGW("AirPlay connection request from '%s' timed out and was denied.", nm.c_str());
+            MD_LOGW("AirPlay connection request timed out and was denied.");
         }
         pending_approvals_.erase(id);
     }
@@ -759,6 +752,7 @@ void AirPlayReceiver::handle_client_request(const char* device_id, const char* m
         clear_session();
         {
             std::lock_guard lock(state_mutex_);
+            remember_current_ = remember;
             active_device_id_ = id;
             active_device_name_ = nm;
         }
@@ -774,6 +768,7 @@ void AirPlayReceiver::handle_register_client(const char* device_id, const char* 
     md_callbacks_t cb{};
     {
         std::lock_guard lock(state_mutex_);
+        if (!remember_current_ || !device_id || active_device_id_ != device_id || !session_active_) return;
         trusted_keys_.insert(pk_str);
         cb = callbacks_;
     }

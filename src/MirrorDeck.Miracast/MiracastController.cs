@@ -187,9 +187,7 @@ public sealed class MiracastController : IDisposable
             settings.FriendlyName = string.IsNullOrWhiteSpace(displayName) ? Environment.MachineName : displayName;
             settings.ModelName = "MirrorDeck";
             settings.ModelNumber = "1.0";
-            settings.AuthorizationMethod = requireApproval
-                ? MiracastReceiverAuthorizationMethod.ConfirmConnection
-                : MiracastReceiverAuthorizationMethod.None;
+            settings.AuthorizationMethod = MiracastReceiverAuthorizationMethod.PinDisplayRequired;
             settings.RequireAuthorizationFromKnownTransmitters = askEveryTime;
 
             var applyResult = receiver.DisconnectAllAndApplySettings(settings);
@@ -313,7 +311,7 @@ public sealed class MiracastController : IDisposable
         string pin = args.Pin ?? string.Empty;
 
         bool alreadyTrusted = !askEveryTime && trustStore.IsTrusted(deviceId, ReceiverMode.Miracast);
-        bool allow = !requireApproval || alreadyTrusted;
+        bool allow = alreadyTrusted;
 
         if (!allow && ConnectionRequested is not null)
         {

@@ -9,6 +9,7 @@ public sealed class TrustedDevice
 {
     public string DeviceId { get; set; } = string.Empty;
     public string PublicKey { get; set; } = string.Empty;
+    public bool Renamed { get; set; }
     public string Name { get; set; } = "Unknown Device";
     public ReceiverMode Mode { get; set; } = ReceiverMode.AirPlay;
     public DateTimeOffset FirstSeenUtc { get; set; } = DateTimeOffset.UtcNow;
@@ -46,6 +47,7 @@ public sealed class TrustStore
                 DeviceId = d.DeviceId,
                 PublicKey = d.PublicKey,
                 Name = d.Name,
+                Renamed = d.Renamed,
                 Mode = d.Mode,
                 FirstSeenUtc = d.FirstSeenUtc,
                 LastSeenUtc = d.LastSeenUtc,
@@ -60,7 +62,7 @@ public sealed class TrustStore
         {
             return devices
                 .Where(d => d.Mode == ReceiverMode.AirPlay)
-                .SelectMany(d => new[] { d.PublicKey, d.DeviceId })
+                .Select(d => d.PublicKey)
                 .Where(s => !string.IsNullOrWhiteSpace(s))
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
@@ -92,7 +94,7 @@ public sealed class TrustStore
             if (existing is not null)
             {
                 if (!string.IsNullOrWhiteSpace(publicKey)) existing.PublicKey = publicKey;
-                if (!string.IsNullOrWhiteSpace(name)) existing.Name = name;
+                if (!existing.Renamed && !string.IsNullOrWhiteSpace(name)) existing.Name = name;
                 existing.LastSeenUtc = DateTimeOffset.UtcNow;
             }
             else
@@ -111,24 +113,36 @@ public sealed class TrustStore
         }
     }
 
-    public bool Rename(string deviceId, string newName)
+    public void Connected(string id, ReceiverMode mode)
+    {
+        lock (gate)
+        {
+            var match = devices.FirstOrDefault(d => d.Mode == mode && d.DeviceId == id);
+            if (match == null) return;
+            match.LastSeenUtc = DateTimeOffset.UtcNow;
+            SaveLocked();
+        }
+    }
+
+    public bool Rename(string deviceId, string newName, ReceiverMode? mode = null)
     {
         if (string.IsNullOrWhiteSpace(newName)) return false;
         lock (gate)
         {
-            var existing = devices.FirstOrDefault(d => string.Equals(d.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
+            var existing = devices.FirstOrDefault(d => (mode == null || d.Mode == mode) && string.Equals(d.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
             if (existing is null) return false;
             existing.Name = newName.Trim();
+            existing.Renamed = true;
             SaveLocked();
             return true;
         }
     }
 
-    public bool Remove(string deviceId)
+    public bool Remove(string deviceId, ReceiverMode? mode = null)
     {
         lock (gate)
         {
-            int removed = devices.RemoveAll(d => string.Equals(d.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
+            int removed = devices.RemoveAll(d => (mode == null || d.Mode == mode) && string.Equals(d.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
             if (removed > 0) SaveLocked();
             return removed > 0;
         }
@@ -151,7 +165,6 @@ public sealed class TrustStore
             var existing = devices.FirstOrDefault(d => string.Equals(d.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
             if (existing is null) return;
             existing.Placement = placement;
-            existing.LastSeenUtc = DateTimeOffset.UtcNow;
             SaveLocked();
         }
     }

@@ -30,7 +30,7 @@ public sealed class AppSettings
 
     // Apple AirPlay
     public bool AirPlayEnabled { get; set; } = true;
-    public AirPlayPinMode AirPlayPinMode { get; set; } = AirPlayPinMode.Off;
+    public AirPlayPinMode AirPlayPinMode { get; set; } = AirPlayPinMode.FirstTime;
     public bool AirPlayAllowAudioOnly { get; set; } = true;
     public ushort AirPlayRaopPort { get; set; } = 7000;
     public ushort AirPlayMirrorPort { get; set; } = 7100;
@@ -85,10 +85,10 @@ public sealed class AppSettings
 
     public AirPlayStartDto ToAirPlayStartDto(bool loopbackOnly = false, bool suppressDiscovery = false) => new(
         ToVideoSettingsDto(),
-        AirPlayPinMode,
+        AirPlayPinMode == AirPlayPinMode.Off ? AirPlayPinMode.FirstTime : AirPlayPinMode,
         AirPlayAllowAudioOnly,
-        RequireApproval,
-        AskEveryTime,
+        true,
+        AskEveryTime || AirPlayPinMode == AirPlayPinMode.EveryTime,
         loopbackOnly,
         suppressDiscovery,
         AirPlayRaopPort,
@@ -131,6 +131,8 @@ public sealed class SettingsStore
                         loaded.DisplayName = Environment.MachineName;
                     // Old troubleshooting overrides persisted indefinitely, even after upgrades.
                     if (loaded.SettingsVersion == 0) loaded.ForceSoftwareDecode = false;
+                    loaded.RequireApproval = true;
+                    if (loaded.AirPlayPinMode == AirPlayPinMode.Off) loaded.AirPlayPinMode = AirPlayPinMode.FirstTime;
                     return loaded;
                 }
             }
