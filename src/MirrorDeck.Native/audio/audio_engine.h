@@ -59,6 +59,8 @@ private:
     float client_volume_linear_ = 1.0f;
     std::atomic<bool> device_reopen_requested_{false};
     int buffer_ms_ = AudioPlayoutBuffer::default_ms;
+    int effective_ms_ = AudioPlayoutBuffer::default_ms;
+    bool default_fallback_ = false;
 
     // Decoder state (accessed on audio input thread)
     std::mutex decode_mutex_;

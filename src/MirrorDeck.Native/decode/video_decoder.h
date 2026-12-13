@@ -42,6 +42,7 @@ public:
                               uint64_t ntp_local_ns, uint64_t ntp_remote_ns);
     bool flush_raw();
     void close_raw();
+    void end_session();
 
     // Local file playback through the exact same decoder + renderer pipeline
     bool play_file(const char* path, HANDLE stop_event, std::string& summary_or_error);
@@ -70,6 +71,7 @@ private:
     AVPacket* packet_ = nullptr;
     AVCodecID active_codec_id_ = AV_CODEC_ID_NONE;
     bool using_hw_ = false;
+    bool forced_at_open_ = false;
     int last_reported_w_ = 0;
     int last_reported_h_ = 0;
 

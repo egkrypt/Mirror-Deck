@@ -25,6 +25,11 @@ public partial class MainWindow : Window
     private WiredCaptureWindow? wiredCaptureWindow;
     private ApprovalDialog? activePinDialog;
     private ReceiverMode? activeMode;
+    private string? activeId;
+    private int sessionVersion;
+    private bool mirroringAvailable;
+    private bool closing;
+    private bool firstVideo;
     private bool loadingUi = true;
     private bool receiversPaused;
     private string airplayStatusSummary = "Stopped";
@@ -166,6 +171,13 @@ public partial class MainWindow : Window
         PulseRing.BeginAnimation(OpacityProperty, opacityAnim);
     }
 
+    private async Task StartAppleAsync()
+    {
+        if (!startReceivers || closing || receiversPaused || !settings.AirPlayEnabled || activeMode == ReceiverMode.Miracast) return;
+        if (activeMode == ReceiverMode.AirPlay) CloseLivePlayer();
+        await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto());
+    }
+
     private async Task StartLiveReceiversAsync()
     {
         bool ok = await engineHost.StartAsync(
@@ -184,7 +196,7 @@ public partial class MainWindow : Window
 
         if (settings.AirPlayEnabled && !receiversPaused)
         {
-            await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto());
+            await StartAppleAsync();
         }
         else
         {
@@ -213,8 +225,15 @@ public partial class MainWindow : Window
         MiracastCardStatus.Text = cap.StatusTitle;
         MiracastDetailsText.Text = cap.Detail;
         AndroidAdapterReport.Text = cap.DiagnosticReport.Trim();
-        MiracastCardToggle.IsEnabled = cap.IsSupported;
-        if (!cap.IsSupported) MiracastCardToggle.IsChecked = false;
+        mirroringAvailable = cap.IsSupported && !cap.HasExternalConflict;
+        AndroidEnableToggle.IsEnabled = MiracastCardToggle.IsEnabled = mirroringAvailable;
+        AndroidEnableToggle.IsChecked = MiracastCardToggle.IsChecked = mirroringAvailable && settings.MiracastEnabled;
+        if (!mirroringAvailable)
+        {
+            MiracastGuideText.Text = "Smart View is unavailable here. Use HDMI through a USB capture card if your phone supports video output.";
+            AndroidAdapterReport.Text = cap.Detail + "\n" + cap.DiagnosticReport.Trim();
+        }
+        else UpdateGuides();
 
         var net = await Task.Run(() => NetworkDiagnostics.Inspect(cap.IsSupported, cap.HasExternalConflict));
         lastNetworkSnapshot = net;
@@ -318,6 +337,7 @@ public partial class MainWindow : Window
             switch (ev.Type)
             {
                 case "AirPlayStatus":
+                    if (!ev.Active && activeMode == ReceiverMode.AirPlay) CloseLivePlayer();
                     airplayStatusSummary = ev.Active ? $"Ready — visible as {settings.DisplayName} (port {ev.Port})" : (ev.Message ?? "Off");
                     AirPlayCardStatus.Text = airplayStatusSummary;
                     trayIcon?.UpdateState(activePlayer is not null, receiversPaused, airplayStatusSummary);
@@ -365,12 +385,19 @@ public partial class MainWindow : Window
                     break;
 
                 case "VideoSizeChanged":
-                    activePlayer?.UpdateVideoSize(ev.Width, ev.Height);
+                    if (activeMode == ReceiverMode.AirPlay) activePlayer?.UpdateVideoSize(ev.Width, ev.Height);
                     break;
 
                 case "Stats":
-                    if (ev.Stats is not null)
+                    if (ev.Stats is not null && activeMode == ReceiverMode.AirPlay)
+                    {
+                        if (!firstVideo && ev.Stats.FramesDecoded > 0)
+                        {
+                            firstVideo = true;
+                            AppendLogLine($"First decode {ev.Stats.Width}x{ev.Stats.Height}, GPU={ev.Stats.HardwareDecode}.");
+                        }
                         activePlayer?.UpdateStats(ev.Stats);
+                    }
                     break;
 
                 case "ScreenshotSaved":
@@ -378,8 +405,8 @@ public partial class MainWindow : Window
                     break;
 
                 case "SessionEnded":
-                    AppendLogLine($"[App] Session ended for {ev.DeviceId} (code {ev.ExitCode}).");
-                    CloseLivePlayer();
+                    AppendLogLine($"[App] Session ended (code {ev.ExitCode}).");
+                    if (activeMode == ReceiverMode.AirPlay && activeId == ev.DeviceId) CloseLivePlayer();
                     break;
 
                 case "EngineCrashed":
@@ -388,7 +415,15 @@ public partial class MainWindow : Window
                     break;
 
                 case "Log":
-                    AppendLogLine($"[Native/{ev.LogLevel}] {ev.Message}");
+                    if (ev.Message?.StartsWith("Audio output ") == true)
+                    {
+                        AudioOutputStatus.Text = ev.Message;
+                        if (ev.Message.Contains("unavailable")) activePlayer?.ShowToast(ev.Message);
+                    }
+                    if (ev.Message?.Contains("paused by sender") == true && activeMode == ReceiverMode.AirPlay)
+                        activePlayer?.ShowToast("Paused by the sender. Unlock your device or resume playback.");
+                    if (ev.Message?.StartsWith("[UxPlay]") != true)
+                        AppendLogLine($"[Native/{ev.LogLevel}] {ev.Message}");
                     break;
 
                 case "Error":
@@ -433,19 +468,39 @@ public partial class MainWindow : Window
 
     private void OnMiracastFrameReady(object? sender, (nint SharedHandle, int Width, int Height) frame)
     {
-        _ = engineHost.SubmitExternalTextureAsync(frame.SharedHandle, frame.Width, frame.Height);
-        Dispatcher.BeginInvoke(() => activePlayer?.UpdateStats(miracast.SnapshotStats()));
+        var version = Volatile.Read(ref sessionVersion);
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (version != sessionVersion || activeMode != ReceiverMode.Miracast || activePlayer == null) return;
+            _ = engineHost.SubmitExternalTextureAsync(frame.SharedHandle, frame.Width, frame.Height);
+            activePlayer.UpdateStats(miracast.SnapshotStats());
+        });
     }
 
     private void OnMiracastSessionEnded(object? sender, string deviceId)
     {
-        Dispatcher.Invoke(CloseLivePlayer);
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (activeMode == ReceiverMode.Miracast && deviceId == activeId) CloseLivePlayer();
+        });
     }
 
     private async Task OpenLivePlayerAsync(string deviceId, string deviceName, ReceiverMode mode)
     {
+        if (closing || receiversPaused) return;
+        if (mode == ReceiverMode.AirPlay && activeMode == ReceiverMode.Miracast) return;
+        wiredCaptureWindow?.Close();
         CloseLivePlayer();
+        var version = ++sessionVersion;
+        firstVideo = false;
+        activeId = deviceId;
         activeMode = mode;
+        if (mode == ReceiverMode.Miracast)
+        {
+            await engineHost.StopAirPlayAsync();
+            if (version != sessionVersion) return;
+        }
+        AppendLogLine($"Opening {mode} session {version}, ForceSW={settings.ForceSoftwareDecode}, buffer={settings.AirPlayAudioBufferMs}ms.");
         string modeLabel = mode == ReceiverMode.AirPlay ? "AirPlay" : "Android Cast";
 
         var player = new PlayerWindow(deviceId, deviceName, modeLabel, trustStore, settings.AudioVolume, settings.AudioMuted);
@@ -466,31 +521,25 @@ public partial class MainWindow : Window
             settings.AudioMuted = audio.Muted;
             settings.AudioVolume = audio.Volume;
             settingsStore.Save(settings);
-            await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
+            if (activeMode == ReceiverMode.AirPlay && !audio.Muted && audio.Volume > 0 &&
+                (!settings.AudioEnabled || settings.AirPlayAudioRoute == AirPlayAudioRoute.DeviceOnly))
+                await SetAirPlayAudioRouteAsync(AirPlayAudioRoute.PcOnly);
+            else await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
             miracast.UpdateAudio(audio.Muted, audio.Volume);
         };
-        player.DisconnectRequested += async (_, _) => await DisconnectActiveSessionAsync();
         player.Closed += async (_, _) =>
         {
-            if (activePlayer == player)
-            {
-                var prevMode = activeMode;
-                activePlayer = null;
-                activeMode = null;
-                if (prevMode == ReceiverMode.AirPlay)
-                    await engineHost.DisconnectClientAsync();
-                else if (prevMode == ReceiverMode.Miracast)
-                    miracast.DisconnectCurrent();
-                await engineHost.DetachSurfaceAsync();
-                trayIcon?.UpdateState(false, receiversPaused, airplayStatusSummary);
-            }
+            if (activePlayer != player) return;
+            activePlayer = null;
+            await DisconnectActiveSessionAsync();
         };
-
         activePlayer = player;
         player.Show();
         nint hwnd = await player.WaitForSurfaceHandleAsync();
-        AppendLogLine($"[App] Attaching player surface HWND=0x{hwnd:X} for {deviceName} ({modeLabel}).");
+        if (version != sessionVersion || activePlayer != player) return;
+        AppendLogLine($"Attaching {mode} surface for session {version}.");
         await engineHost.AttachSurfaceAsync(hwnd);
+        if (version != sessionVersion) return;
         await engineHost.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto());
         trayIcon?.UpdateState(true, receiversPaused, $"Mirroring {deviceName}");
     }
@@ -511,22 +560,25 @@ public partial class MainWindow : Window
 
     private void CloseLivePlayer()
     {
-        if (activePlayer is not null)
-        {
-            var p = activePlayer;
-            activePlayer = null;
-            activeMode = null;
-            p.Close();
-        }
+        if (activeMode == null && activePlayer == null) return;
+        ++sessionVersion;
+        var old = activePlayer;
+        var mode = activeMode;
+        activePlayer = null;
+        activeId = null;
+        activeMode = null;
+        old?.Close();
+        _ = engineHost.DetachSurfaceAsync();
+        trayIcon?.UpdateState(false, receiversPaused, airplayStatusSummary);
+        if (mode == ReceiverMode.Miracast && !closing) _ = StartAppleAsync();
     }
 
     private async Task DisconnectActiveSessionAsync()
     {
-        if (activeMode == ReceiverMode.AirPlay)
-            await engineHost.DisconnectClientAsync();
-        else if (activeMode == ReceiverMode.Miracast)
-            miracast.DisconnectCurrent();
+        var mode = activeMode;
+        if (mode == ReceiverMode.Miracast) miracast.DisconnectCurrent();
         CloseLivePlayer();
+        if (mode == ReceiverMode.AirPlay) await engineHost.DisconnectClientAsync();
     }
 
     private async Task TogglePauseReceivingAsync()
@@ -534,6 +586,7 @@ public partial class MainWindow : Window
         receiversPaused = !receiversPaused;
         if (receiversPaused)
         {
+            await DisconnectActiveSessionAsync();
             await engineHost.StopAirPlayAsync();
             miracast.Stop();
             AirPlayCardStatus.Text = "Paused";
@@ -541,7 +594,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            if (settings.AirPlayEnabled) await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto());
+            if (settings.AirPlayEnabled) await StartAppleAsync();
             if (settings.MiracastEnabled) await miracast.StartAsync(settings.DisplayName, settings.ToVideoSettingsDto(), settings.RequireApproval, settings.AskEveryTime, trustStore);
             trayIcon?.UpdateState(false, false, "Ready");
         }
@@ -561,6 +614,7 @@ public partial class MainWindow : Window
             });
         }
         SelectComboByTag(AudioDeviceCombo, settings.AudioDeviceId ?? string.Empty);
+        if (AudioDeviceCombo.SelectedIndex < 0) AudioDeviceCombo.SelectedIndex = 0;
         loadingUi = false;
     }
 
@@ -672,7 +726,7 @@ public partial class MainWindow : Window
         UpdateGuides();
         await engineHost.SetDeviceNameAsync(name);
         if (settings.AirPlayEnabled && startReceivers && !receiversPaused)
-            await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto());
+            await StartAppleAsync();
     }
 
     private void OnSettingsDisplayNameCommitted(object sender, RoutedEventArgs e)
@@ -688,7 +742,7 @@ public partial class MainWindow : Window
         AppleEnableToggle.IsChecked = settings.AirPlayEnabled;
         settingsStore.Save(settings);
         if (settings.AirPlayEnabled)
-            await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto());
+            await StartAppleAsync();
         else
             await engineHost.StopAirPlayAsync();
     }
@@ -773,6 +827,7 @@ public partial class MainWindow : Window
     {
         if (loadingUi || AudioDeviceCombo.SelectedItem is not ComboBoxItem item) return;
         settings.AudioDeviceId = item.Tag?.ToString() ?? string.Empty;
+        AudioOutputStatus.Text = "Output selected. Playback requires PC audio and sound from the sender.";
         settingsStore.Save(settings);
         await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
     }
@@ -788,6 +843,8 @@ public partial class MainWindow : Window
     {
         if (settings.AirPlayAudioRoute == route) return;
         settings.AirPlayAudioRoute = route;
+        if (route != AirPlayAudioRoute.DeviceOnly)
+            { settings.AudioEnabled = true; AudioEnabledToggle.IsChecked = true; }
         SelectComboByTag(AirPlayAudioRouteCombo, route.ToString());
         UpdateAirPlayAudioRouteHint();
         if (activeMode == ReceiverMode.AirPlay) activePlayer?.SetAirPlayAudioRoute(route);
@@ -823,7 +880,7 @@ public partial class MainWindow : Window
         miracast.UpdateSuggestedQuality(settings.ToVideoSettingsDto());
         if (restartAirPlay && settings.AirPlayEnabled && startReceivers && !receiversPaused)
         {
-            await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto());
+            await StartAppleAsync();
         }
     }
 
@@ -836,7 +893,7 @@ public partial class MainWindow : Window
         AirPlayCardToggle.IsChecked = settings.AirPlayEnabled;
         settingsStore.Save(settings);
         if (settings.AirPlayEnabled && startReceivers)
-            await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto());
+            await StartAppleAsync();
         else
             await engineHost.StopAirPlayAsync();
     }
@@ -849,7 +906,7 @@ public partial class MainWindow : Window
             settings.AirPlayPinMode = pin;
             settingsStore.Save(settings);
             if (settings.AirPlayEnabled && startReceivers)
-                await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto());
+                await StartAppleAsync();
         }
     }
 
@@ -872,7 +929,7 @@ public partial class MainWindow : Window
         settings.AskEveryTime = AskEveryTimeToggle.IsChecked == true;
         settingsStore.Save(settings);
         if (settings.AirPlayEnabled && startReceivers)
-            await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto());
+            await StartAppleAsync();
     }
 
     private async void OnClearTrustClick(object sender, RoutedEventArgs e)
@@ -923,6 +980,7 @@ public partial class MainWindow : Window
 
     private async void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        closing = true;
         wiredCaptureWindow?.Close();
         CloseLivePlayer();
         activePinDialog?.Close();
@@ -931,8 +989,9 @@ public partial class MainWindow : Window
         await engineHost.DisposeAsync();
     }
 
-    private void OnOpenWiredCapture(object sender, RoutedEventArgs e)
+    private async void OnOpenWiredCapture(object sender, RoutedEventArgs e)
     {
+        await DisconnectActiveSessionAsync();
         if (wiredCaptureWindow is not null)
         {
             wiredCaptureWindow.Activate();

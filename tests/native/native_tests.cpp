@@ -161,6 +161,9 @@ void test_audio_playout() {
     buffer.set_target_ms(120);
     expect(buffer.queued_frames() == buffer.target_frames() && buffer.render(output, frames) == frames,
            "an explicit decrease removes the extra delay immediately");
+    expect(buffer.recover(120) == 220 && buffer.recover(400) == 450, "adaptive buffer grows with bounded recovery");
+    expect(buffer.gain(true, true, 1, 1) == 0 && buffer.gain(false, false, 1, 1) == 0 &&
+           buffer.gain(true, false, .5f, .5f) == .25f, "PC enable, mute and volume combine with sender gain");
     buffer.clear();
     for (size_t tick = 0; tick < 130; ++tick) push(tick);
     expect(buffer.queued_frames() <= mirrordeck::AudioPlayoutBuffer::sample_rate && buffer.dropped_frames() > 0,
@@ -323,6 +326,8 @@ void test_recorded_airplay_replay(const std::filesystem::path& fixtures_dir) {
 
     md_stats_t hw_stats{};
     expect(md_replay_end(&hw_stats) == MD_OK, "md_replay_end (HW) succeeds");
+    const auto stale = fixtures_dir / "stale.png";
+    expect(md_screenshot(stale.wstring().c_str()) != MD_OK, "disconnected receiver must not expose the previous screenshot");
     expect(hw_stats.hardware_decode == 1, "HW replay used D3D11VA");
     expect(hw_stats.frames_decoded >= p_pkts.size() + l_pkts.size() - 2, "HW replay decoded all frames");
     expect(hw_stats.last_frame_checksum != 0, "HW replay produced non-zero frame checksum");
@@ -354,6 +359,16 @@ void test_recorded_airplay_replay(const std::filesystem::path& fixtures_dir) {
            observed_sizes[0].first == 720 && observed_sizes[0].second == 1280 &&
            observed_sizes[1].first == 1280 && observed_sizes[1].second == 720,
            "SW fallback handled mid-stream size change cleanly");
+
+    // The same stream can leave troubleshooting mode without restarting the engine.
+    expect(md_replay_begin(nullptr, &vs, 0) == MD_OK, "start decoder mode transition");
+    for (const auto& pkt : p_pkts) md_replay_push_video(0, pkt.data(), static_cast<int>(pkt.size()), ts, ts);
+    vs.force_software_decode = 0;
+    md_set_video_settings(&vs);
+    for (const auto& pkt : l_pkts) md_replay_push_video(0, pkt.data(), static_cast<int>(pkt.size()), ts, ts);
+    md_stats_t auto_stats{};
+    md_replay_end(&auto_stats);
+    expect(auto_stats.hardware_decode && auto_stats.width == 1280, "automatic GPU mode recovers after CPU override");
 
     // Run 3: H.265 Annex-B replay if present
     if (std::filesystem::exists(hevc_path)) {

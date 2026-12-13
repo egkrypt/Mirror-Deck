@@ -95,6 +95,7 @@ private:
     int video_width_ = 0;
     int video_height_ = 0;
     bool has_frame_ = false;
+    bool presented_once_ = false;
     bool tearing_supported_ = false;
 
     md_scaling_t scaling_ = MD_SCALING_BICUBIC;

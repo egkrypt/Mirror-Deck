@@ -186,6 +186,7 @@ public partial class PlayerOverlayWindow : Window
     private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (suppressVolumeEvent) return;
+        if (e.NewValue > 0 && IsMuted) { IsMuted = false; MuteBtn.Content = "🔊"; }
         AudioChanged?.Invoke(this, (IsMuted, (float)e.NewValue));
     }
 }

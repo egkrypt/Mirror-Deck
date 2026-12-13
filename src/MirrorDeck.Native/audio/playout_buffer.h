@@ -27,6 +27,17 @@ public:
         target_ = updated_target;
     }
 
+    // Increase the floor only after starvation. The session owner resets it on disconnect.
+    int recover(int current_ms) {
+        const int next = std::min(max_ms, current_ms + 100);
+        set_target_ms(next);
+        return next;
+    }
+
+    static float gain(bool enabled, bool muted, float volume, float sender) {
+        return enabled && !muted ? std::clamp(volume, 0.0f, 1.0f) * std::clamp(sender, 0.0f, 1.0f) : 0.0f;
+    }
+
     size_t queued_frames() const { return queued_; }
     size_t target_frames() const { return target_; }
     bool playing() const { return playing_; }

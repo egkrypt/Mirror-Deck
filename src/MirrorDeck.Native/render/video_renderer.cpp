@@ -397,6 +397,12 @@ void VideoRenderer::detach_window() {
     std::lock_guard lock(mutex_);
     swapchain_.Reset();
     window_ = nullptr;
+    presented_once_ = has_frame_ = false;
+    video_width_ = video_height_ = 0;
+    last_checksum_ = 0;
+    intermediate_srv_.Reset();
+    intermediate_rtv_.Reset();
+    intermediate_tex_.Reset();
     swap_width_ = 0;
     swap_height_ = 0;
 }
@@ -873,6 +879,10 @@ bool VideoRenderer::render_intermediate_to_swapchain_locked(bool* device_lost) {
         last_error_ = buf;
         MD_LOGE("%s", buf);
         return false;
+    }
+    if (hr == S_OK && !presented_once_) {
+        presented_once_ = true;
+        MD_LOGI("First frame presented to player.");
     }
     return hr == S_OK || hr == DXGI_STATUS_OCCLUDED;
 }

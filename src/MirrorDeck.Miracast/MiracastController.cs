@@ -339,6 +339,8 @@ public sealed class MiracastController : IDisposable
 
         lock (gate)
         {
+            CleanupActivePlaybackLocked();
+            if (activeConnection != null && activeConnection != conn) activeConnection.Dispose();
             activeConnection = conn;
             if (suggestedQuality is not null)
             {
@@ -354,6 +356,7 @@ public sealed class MiracastController : IDisposable
         using var deferral = args.GetDeferral();
         lock (gate)
         {
+            if (args.Connection != activeConnection) return;
             CleanupActivePlaybackLocked();
             sharedSurface = new SharedD3DSurface();
             mediaPlayer = new MediaPlayer
@@ -389,7 +392,7 @@ public sealed class MiracastController : IDisposable
 
         lock (gate)
         {
-            if (sharedSurface is null || mediaPlayer is null) return;
+            if (sharedSurface is null || mediaPlayer != sender) return;
             w = (int)sender.PlaybackSession.NaturalVideoWidth;
             h = (int)sender.PlaybackSession.NaturalVideoHeight;
             if (w <= 0 || h <= 0)
@@ -419,6 +422,7 @@ public sealed class MiracastController : IDisposable
         string id = args.Connection?.Transmitter?.MacAddress ?? string.Empty;
         lock (gate)
         {
+            if (activeConnection == null || args.Connection != activeConnection) return;
             CleanupActivePlaybackLocked();
             activeConnection = null;
         }

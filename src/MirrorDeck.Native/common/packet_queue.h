@@ -12,6 +12,7 @@
 namespace mirrordeck {
 
 struct VideoPacket {
+    uint64_t generation = 0;
     bool is_h265 = false;
     int nal_count = 0;
     uint64_t ntp_local_ns = 0;
@@ -23,6 +24,7 @@ struct VideoPacket {
 };
 
 struct AudioPacket {
+    uint64_t generation = 0;
     uint8_t compression_type = 0; // 1=LPCM, 2=ALAC, 4=AAC-LC, 8=AAC-ELD
     uint64_t ntp_local_ns = 0;
     uint64_t ntp_remote_ns = 0;

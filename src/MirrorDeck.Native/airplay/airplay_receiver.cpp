@@ -439,7 +439,7 @@ void AirPlayReceiver::stop() {
     if (video_worker_.joinable()) video_worker_.join();
     if (audio_worker_.joinable()) audio_worker_.join();
     audio_.stop();
-    decoder_.close_raw();
+    clear_session();
 
     if (dnssd_) {
         dnssd_unregister(dnssd_);
@@ -458,12 +458,22 @@ void AirPlayReceiver::stop() {
     MD_LOGI("AirPlay receiver stopped.");
 }
 
+void AirPlayReceiver::clear_session() {
+    std::scoped_lock lock(video_gate_, audio_gate_);
+    ++generation_;
+    video_queue_.clear();
+    audio_queue_.clear();
+    video_seq_ = 0;
+    decoder_.end_session();
+    audio_.flush();
+    audio_.set_airplay_client_volume_db(0.0f);
+}
+
 bool AirPlayReceiver::disconnect_client() {
     if (!raop_) return false;
     raop_remove_known_connections(raop_);
-    video_queue_.clear();
-    audio_queue_.clear();
-    audio_.flush();
+    session_active_ = false;
+    clear_session();
     return true;
 }
 
@@ -482,7 +492,8 @@ bool AirPlayReceiver::respond_connection(const std::string& device_id, bool allo
 
 void AirPlayReceiver::handle_video_packet(bool is_h265, int nal_count, const uint8_t* data, int data_len,
                                           uint64_t ntp_local, uint64_t ntp_remote) {
-    if (!running_.load(std::memory_order_acquire) || !data || data_len < 4) {
+    const auto generation = generation_.load();
+    if (!session_active_ || !running_ || !data || data_len < 4 || data_len > 24 * 1024 * 1024) {
         return;
     }
     // UxPlay sets data[0] = 1 when decryption or NALU framing failed.
@@ -498,6 +509,7 @@ void AirPlayReceiver::handle_video_packet(bool is_h265, int nal_count, const uin
     }
 
     VideoPacket pkt;
+    pkt.generation = generation;
     pkt.is_h265 = is_h265;
     pkt.nal_count = nal_count;
     pkt.ntp_local_ns = AvSyncClock::now_ns();
@@ -510,10 +522,13 @@ void AirPlayReceiver::handle_video_packet(bool is_h265, int nal_count, const uin
 void AirPlayReceiver::handle_audio_packet(uint8_t ct, const uint8_t* data, int data_len,
                                           uint64_t ntp_local, uint64_t ntp_remote,
                                           uint32_t rtp_time, uint16_t seqnum) {
-    if (!running_.load(std::memory_order_acquire) || !data || data_len <= 0) {
+    const auto generation = generation_.load();
+    if (!session_active_ || !running_ || !data || data_len <= 0 || data_len > 1024 * 1024 ||
+        (!config_.allow_audio_only && !mirror_running_ && video_seq_ == 0)) {
         return;
     }
     AudioPacket pkt;
+    pkt.generation = generation;
     pkt.compression_type = ct;
     pkt.ntp_local_ns = ntp_local ? ntp_local : AvSyncClock::now_ns();
     pkt.ntp_remote_ns = ntp_remote;
@@ -528,6 +543,7 @@ int AirPlayReceiver::handle_video_codec_and_size(int codec, uint16_t width_src, 
     MD_LOGI("AirPlay video stream format: codec=%d src=%ux%u disp=%ux%u",
             codec, width_src, height_src, width, height);
     VideoPacket marker;
+    marker.generation = generation_.load();
     marker.is_h265 = (codec == VIDEO_CODEC_H265);
     marker.is_codec_reset = true;
     video_queue_.push(std::move(marker));
@@ -545,6 +561,7 @@ void AirPlayReceiver::handle_video_resume() {
 void AirPlayReceiver::handle_video_flush() {
     video_queue_.clear();
     VideoPacket marker;
+    marker.generation = generation_.load();
     marker.is_flush = true;
     video_queue_.push(std::move(marker));
 }
@@ -555,9 +572,7 @@ void AirPlayReceiver::handle_video_reset(int reset_type) {
         // Sender (iPhone/iPad/Mac) stopped Screen Mirroring via TEARDOWN
         mirror_running_.store(false, std::memory_order_release);
         const bool was_active = session_active_.exchange(false, std::memory_order_acq_rel);
-        video_queue_.clear();
-        audio_queue_.clear();
-        audio_.flush();
+        clear_session();
         std::string dev_id;
         md_callbacks_t cb{};
         {
@@ -579,6 +594,7 @@ void AirPlayReceiver::handle_video_reset(int reset_type) {
 void AirPlayReceiver::handle_audio_flush() {
     audio_queue_.clear();
     AudioPacket marker;
+    marker.generation = generation_.load();
     marker.is_flush = true;
     audio_queue_.push(std::move(marker));
 }
@@ -602,9 +618,7 @@ void AirPlayReceiver::handle_mirror_video_running(bool is_running) {
     if (prev && !is_running) {
         // Mirroring TCP stream actually stopped (user tapped Stop Mirroring or stream ended).
         const bool was_active = session_active_.exchange(false, std::memory_order_acq_rel);
-        video_queue_.clear();
-        audio_queue_.clear();
-        audio_.flush();
+        clear_session();
         std::string dev_id;
         md_callbacks_t cb{};
         {
@@ -637,9 +651,7 @@ void AirPlayReceiver::handle_conn_destroy() {
     }
 
     const bool was_active = session_active_.exchange(false, std::memory_order_acq_rel);
-    video_queue_.clear();
-    audio_queue_.clear();
-    audio_.flush();
+    clear_session();
     std::string dev_id;
     md_callbacks_t cb{};
     {
@@ -659,9 +671,7 @@ void AirPlayReceiver::handle_conn_reset(int reason) {
     MD_LOGI("AirPlay connection reset (reason=%d).", reason);
     mirror_running_.store(false, std::memory_order_release);
     const bool was_active = session_active_.exchange(false, std::memory_order_acq_rel);
-    video_queue_.clear();
-    audio_queue_.clear();
-    audio_.flush();
+    clear_session();
     std::string dev_id;
     md_callbacks_t cb{};
     {
@@ -745,6 +755,8 @@ void AirPlayReceiver::handle_client_request(const char* device_id, const char* m
 
     *admit = allowed;
     if (allowed) {
+        session_active_ = false;
+        clear_session();
         {
             std::lock_guard lock(state_mutex_);
             active_device_id_ = id;
@@ -776,7 +788,9 @@ void AirPlayReceiver::video_worker_main() {
         if (!maybe_pkt) {
             continue;
         }
+        std::lock_guard lock(video_gate_);
         const auto& pkt = *maybe_pkt;
+        if (!session_active_ || pkt.generation != generation_) continue;
         if (pkt.is_flush) {
             decoder_.flush_raw();
             continue;
@@ -798,7 +812,9 @@ void AirPlayReceiver::audio_worker_main() {
         if (!maybe_pkt) {
             continue;
         }
+        std::lock_guard lock(audio_gate_);
         const auto& pkt = *maybe_pkt;
+        if (!session_active_ || pkt.generation != generation_) continue;
         if (pkt.is_flush) {
             audio_.flush();
             continue;

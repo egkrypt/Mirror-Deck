@@ -274,6 +274,7 @@
 
                             <TextBlock Text="Audio output device" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
                             <ComboBox x:Name="AudioDeviceCombo" Width="340" HorizontalAlignment="Left" Margin="0,6,0,12" SelectionChanged="OnAudioDeviceChanged" />
+                            <TextBlock x:Name="AudioOutputStatus" Text="Windows output for AirPlay. Buffering increases after a dropout." TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <CheckBox x:Name="AudioEnabledToggle" Content="Enable AirPlay audio on this PC"
                                       Style="{DynamicResource ToggleSwitch}" Click="OnQualityToggleChanged" />
                             <TextBlock Text="AirPlay audio buffer" FontSize="13" Margin="0,15,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />

@@ -18,6 +18,7 @@ public sealed class AppSettings
     public bool LowLatency { get; set; } = true;
     public ScalingMode Scaling { get; set; } = ScalingMode.Bicubic;
     public bool ForceSoftwareDecode { get; set; }
+    public int SettingsVersion { get; set; }
 
     // Audio
     public bool AudioEnabled { get; set; } = true;
@@ -128,6 +129,8 @@ public sealed class SettingsStore
                 {
                     if (string.IsNullOrWhiteSpace(loaded.DisplayName))
                         loaded.DisplayName = Environment.MachineName;
+                    // Old troubleshooting overrides persisted indefinitely, even after upgrades.
+                    if (loaded.SettingsVersion == 0) loaded.ForceSoftwareDecode = false;
                     return loaded;
                 }
             }
@@ -141,6 +144,7 @@ public sealed class SettingsStore
 
     public void Save(AppSettings settings)
     {
+        settings.SettingsVersion = 1;
         Directory.CreateDirectory(DataDirectory);
         string temp = SettingsPath + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(settings, JsonOptions));

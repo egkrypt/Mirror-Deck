@@ -67,6 +67,9 @@ public:
 
 private:
     bool load_or_create_hw_addr(uint8_t out_mac[6], std::string& out_device_id);
+    void clear_session();
+    std::atomic<uint64_t> generation_{0};
+    std::mutex video_gate_, audio_gate_;
     void video_worker_main();
     void audio_worker_main();
 

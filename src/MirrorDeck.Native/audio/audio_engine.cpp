@@ -69,7 +69,7 @@ void AudioEngine::set_settings(const md_audio_settings_t& settings) {
     const bool dev_changed = std::strncmp(settings_.device_id, settings.device_id, sizeof(settings_.device_id)) != 0;
     settings_ = settings;
     settings_.volume = std::clamp(settings_.volume, 0.0f, 1.0f);
-    sync_clock_.set_playout_delay_ms(settings_.enabled ? buffer_ms_ : 0);
+    sync_clock_.set_playout_delay_ms(settings_.enabled ? effective_ms_ : 0);
     if (dev_changed) {
         device_reopen_requested_.store(true, std::memory_order_release);
     }
@@ -77,8 +77,10 @@ void AudioEngine::set_settings(const md_audio_settings_t& settings) {
 
 void AudioEngine::set_buffer_ms(int milliseconds) {
     std::lock_guard settings_lock(settings_mutex_);
-    buffer_ms_ = std::clamp(milliseconds, AudioPlayoutBuffer::min_ms, AudioPlayoutBuffer::max_ms);
-    sync_clock_.set_playout_delay_ms(settings_.enabled ? buffer_ms_ : 0);
+    const int requested = std::clamp(milliseconds, AudioPlayoutBuffer::min_ms, AudioPlayoutBuffer::max_ms);
+    if (requested == buffer_ms_) return; // Volume changes must not erase the adaptive buffer.
+    buffer_ms_ = effective_ms_ = requested;
+    sync_clock_.set_playout_delay_ms(settings_.enabled ? effective_ms_ : 0);
     std::lock_guard ring_lock(ring_mutex_);
     playout_.set_target_ms(buffer_ms_);
 }
@@ -125,12 +127,16 @@ void AudioEngine::stop() {
 void AudioEngine::flush() {
     std::lock_guard decode_lock(decode_mutex_);
     close_decoder();
+    std::lock_guard settings_lock(settings_mutex_);
     std::lock_guard ring_lock(ring_mutex_);
+    effective_ms_ = buffer_ms_;
+    sync_clock_.set_playout_delay_ms(settings_.enabled ? effective_ms_ : 0);
     if (playout_.queued_frames() || playout_.underruns() || playout_.dropped_frames()) {
         MD_LOGI("AirPlay audio totals: %zu underruns, %zu excess frames discarded.",
                 playout_.underruns(), playout_.dropped_frames());
     }
     playout_.clear();
+    playout_.set_target_ms(buffer_ms_);
     playout_.reset_counters();
 }
 
@@ -343,6 +349,11 @@ void AudioEngine::playback_thread_main() {
         if (!wanted_id.empty()) {
             hr = enumerator->GetDevice(wanted_id.c_str(), &endpoint);
         }
+        DWORD state = 0;
+        if (endpoint && (FAILED(endpoint->GetState(&state)) || !(state & DEVICE_STATE_ACTIVE))) endpoint.Reset();
+        const bool fallback = !wanted_id.empty() && !endpoint;
+        if (fallback && !default_fallback_) MD_LOGW("Audio output unavailable. Using system default.");
+        default_fallback_ = fallback;
         if (FAILED(hr) || !endpoint) {
             hr = enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &endpoint);
         }
@@ -401,8 +412,27 @@ void AudioEngine::playback_thread_main() {
             continue;
         }
 
+        MD_LOGI("Audio output ready (%s).", fallback ? "fallback" : wanted_id.empty() ? "default" : "selected");
+        auto check_default = GetTickCount64() + 1500;
         while (running_.load(std::memory_order_acquire) &&
                !device_reopen_requested_.load(std::memory_order_acquire)) {
+            if (GetTickCount64() >= check_default) {
+                check_default = GetTickCount64() + 1500;
+                if (fallback) {
+                    ComPtr<IMMDevice> desired;
+                    if (SUCCEEDED(enumerator->GetDevice(wanted_id.c_str(), &desired)) &&
+                        SUCCEEDED(desired->GetState(&state)) && (state & DEVICE_STATE_ACTIVE)) break;
+                }
+                if (wanted_id.empty() || fallback) {
+                    ComPtr<IMMDevice> current;
+                    LPWSTR a = nullptr, b = nullptr;
+                    const bool changed = SUCCEEDED(enumerator->GetDefaultAudioEndpoint(eRender, eConsole, &current)) &&
+                        SUCCEEDED(current->GetId(&a)) && SUCCEEDED(endpoint->GetId(&b)) && wcscmp(a, b) != 0;
+                    CoTaskMemFree(a);
+                    CoTaskMemFree(b);
+                    if (changed) break;
+                }
+            }
             const DWORD wait = WaitForSingleObject(ready_event, 100);
             if (wait == WAIT_TIMEOUT) {
                 continue;
@@ -434,15 +464,24 @@ void AudioEngine::playback_thread_main() {
                 std::lock_guard lock(settings_mutex_);
                 enabled = (settings_.enabled != 0);
                 muted = (settings_.muted != 0);
-                gain = settings_.volume * client_volume_linear_;
+                gain = AudioPlayoutBuffer::gain(enabled, muted, settings_.volume, client_volume_linear_);
             }
 
             auto* dst = reinterpret_cast<float*>(out_bytes);
             size_t frames = 0;
+            int recovered = 0;
             {
-                std::lock_guard lock(ring_mutex_);
+                std::lock_guard settings_lock(settings_mutex_);
+                std::lock_guard ring_lock(ring_mutex_);
+                const auto before = playout_.underruns();
                 frames = playout_.render(dst, available);
+                if (playout_.underruns() > before && settings_.enabled) {
+                    effective_ms_ = playout_.recover(effective_ms_);
+                    sync_clock_.set_playout_delay_ms(effective_ms_);
+                    recovered = effective_ms_;
+                }
             }
+            if (recovered) MD_LOGW("Audio rebuffering at %d ms.", recovered);
             const bool audible = frames > 0 && enabled && !muted && gain > 0.0001f;
             if (audible) {
                 for (size_t i = 0; i < frames * kOutputChannels; ++i) {

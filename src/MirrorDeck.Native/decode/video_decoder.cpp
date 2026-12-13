@@ -227,6 +227,14 @@ bool VideoDecoder::open_raw(AVCodecID codec_id, bool force_software) {
     return open_codec_context(codec_id, nullptr, !force_software);
 }
 
+void VideoDecoder::end_session() {
+    close_raw();
+    renderer_.detach_window();
+    reset_stats();
+    sync_clock_.reset();
+    MD_LOGI("Session cleared: decoder closed, surface detached and retained frame released.");
+}
+
 void VideoDecoder::close_raw() {
     close_codec_context();
 }
@@ -321,38 +329,32 @@ bool VideoDecoder::decode_annexb_packet(bool is_h265, const uint8_t* data, int s
         force_sw = (settings_.force_software_decode != 0);
     }
 
-    if (!ctx_ || active_codec_id_ != desired || (force_sw && using_hw_)) {
-        if (!open_codec_context(desired, nullptr, !force_sw)) {
-            return false;
-        }
+    if (!ctx_ || active_codec_id_ != desired || force_sw != forced_at_open_) {
+        if (!open_codec_context(desired, nullptr, !force_sw)) return false;
+        forced_at_open_ = force_sw;
     }
-
     update_rate_counters(size, false, false, 0.0, 0, 0, desired, using_hw_);
 
-    av_packet_unref(packet_);
-    if (av_new_packet(packet_, size) < 0) {
-        return false;
-    }
-    std::memcpy(packet_->data, data, static_cast<size_t>(size));
-    packet_->pts = static_cast<int64_t>(ntp_remote_ns);
-    packet_->dts = packet_->pts;
-
-    int rc = avcodec_send_packet(ctx_, packet_);
+    // A codec reopen also replaces packet_. Rebuild the padded packet on every retry.
+    auto send = [&]() {
+        av_packet_unref(packet_);
+        if (av_new_packet(packet_, size) < 0) return AVERROR(ENOMEM);
+        std::memcpy(packet_->data, data, static_cast<size_t>(size));
+        packet_->pts = packet_->dts = static_cast<int64_t>(ntp_remote_ns);
+        const int result = avcodec_send_packet(ctx_, packet_);
+        av_packet_unref(packet_);
+        return result;
+    };
+    int rc = send();
     if (rc < 0 && using_hw_) {
-        // First retry reopening D3D11VA cleanly (handles mid-stream rotation/profile changes on GPU),
-        // then fall back to multi-threaded software decode if the GPU rejects the stream.
-        MD_LOGW("D3D11VA packet error (%s); reopening D3D11VA decoder.", ffmpeg_error_string(rc).c_str());
-        if (open_codec_context(desired, nullptr, true)) {
-            rc = avcodec_send_packet(ctx_, packet_);
-        }
+        MD_LOGW("D3D11VA packet error (%s). Retrying decoder.", ffmpeg_error_string(rc).c_str());
+        if (open_codec_context(desired, nullptr, true)) rc = send();
         if (rc < 0) {
-            MD_LOGW("D3D11VA rejected stream (%s); switching to software decode.", ffmpeg_error_string(rc).c_str());
-            if (open_codec_context(desired, nullptr, false)) {
-                rc = avcodec_send_packet(ctx_, packet_);
-            }
+            MD_LOGW("GPU retry failed. Switching to software.");
+            if (!open_codec_context(desired, nullptr, false)) return false;
+            rc = send();
         }
     }
-    av_packet_unref(packet_);
     if (rc < 0) {
         return false;
     }
