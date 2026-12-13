@@ -7,6 +7,7 @@
 - Synthetic stereo gain, mono and balance, burst buffering and underrun recovery, output enumeration, loopback AirPlay startup, discovery tests and parser smoke tests with 22,000 malformed inputs.
 - Recorded H.264 replay, rotation, software fallback, PNG and video-only MP4. Two short isolated 4K60 clips using D3D11VA presented 240/240 frames each for H.264 and HEVC. These are file playback results.
 - WPF startup, crash recovery, light and dark sidebars, 960 × 600 and wider layouts, pin restore, name visibility, zoom limits, Fit/Fill/Stretch switching and percentage volume events. The corner-grip test resized the actual child video surface from 946 × 586 to 726 × 511 and kept the chosen size across a simulated orientation change.
+- The Windows x64 installer and portable ZIP both started using the bundled .NET runtime on the development PC. Engine crash recovery passed in each copy. The installer registered Krypt Technologies, added a Start menu shortcut and removed the installed folder, shortcut and uninstall entry on uninstall. This PC already had a development toolchain.
 - The verified x64 scrcpy download and device enumeration ran with no Android device attached.
 
 ## Still untested or unsupported

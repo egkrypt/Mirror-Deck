@@ -17,10 +17,10 @@ jobs:
     name: Build .NET 10 (x64 & ARM64) + Unit Tests
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Setup .NET 10 SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
 
@@ -40,7 +40,7 @@ jobs:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Setup MSYS2 UCRT64
         uses: msys2/setup-msys2@v2
@@ -56,21 +56,38 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-cmake
 
-      - name: Checkout pinned UxPlay & FFmpeg 7.1.6
+      - name: Cache LGPL FFmpeg shared build
+        uses: actions/cache@v5
+        id: ffmpeg
+        with:
+          path: .deps/ffmpeg-install
+          key: ucrt64-ffmpeg-7.1.6-${{ hashFiles('spikes/ffmpeg-build.sh') }}
+
+      - name: Locate MSYS2 and prepare pinned native dependencies
         shell: msys2 {0}
         run: |
           set -euo pipefail
-          mkdir -p .deps
+          mkdir -p .deps/openssl
+          echo "UCRT_ROOT=$(cygpath -m /ucrt64)" >> "$GITHUB_ENV"
+          curl --retry 3 -fsSL https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-openssl-3.6.5-1-any.pkg.tar.zst -o .deps/openssl.pkg.tar.zst
+          echo "773e021ebad83f14b5c103db467411e8ff064663e1c7e7f730e2be72f4117064  .deps/openssl.pkg.tar.zst" | sha256sum -c -
+          bsdtar -xf .deps/openssl.pkg.tar.zst -C .deps/openssl ucrt64
           git clone https://github.com/FDH2/UxPlay.git .deps/UxPlay
           git -C .deps/UxPlay checkout dcbeb072d537521037d9a3f99e9ce00cf0a93b71
-          curl -fL https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz -o .deps/ffmpeg-7.1.6.tar.xz
+
+      - name: Build pinned FFmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          curl --retry 3 -fL https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz -o .deps/ffmpeg-7.1.6.tar.xz
           echo "d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f  .deps/ffmpeg-7.1.6.tar.xz" | sha256sum -c -
           tar -xf .deps/ffmpeg-7.1.6.tar.xz -C .deps
           bash spikes/ffmpeg-build.sh .deps/ffmpeg-7.1.6 .deps/ffmpeg-install
 
       - name: Build MirrorDeck.Native & Run Native + Fuzz Smoke Tests
         run: |
-          .\scripts\build-native.ps1 -CMake C:\msys64\ucrt64\bin\cmake.exe -MinGW C:\msys64\ucrt64 -SkipStage
+          .\scripts\build-native.ps1 -CMake "$env:UCRT_ROOT/bin/cmake.exe" -MinGW $env:UCRT_ROOT -OpenSSLRoot .deps/openssl/ucrt64 -SkipStage
           & .\artifacts\native-x64\MirrorDeck.NativeTests.exe
           if ($LASTEXITCODE) { throw 'Native tests failed' }
           & .\artifacts\native-x64\MirrorDeck.FuzzSmoke.exe

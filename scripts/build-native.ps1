@@ -2,6 +2,7 @@ param(
     [string] $CMake,
     [string] $MinGW,
     [string] $FFmpegRoot,
+    [string] $OpenSSLRoot,
     [string] $UxPlayRoot,
     [string] $Configuration = 'Release',
     [switch] $SkipStage
@@ -28,6 +29,8 @@ if (!$UxPlayRoot) { $UxPlayRoot = Join-Path $root '.deps\UxPlay' }
 $MinGW = (Resolve-Path -LiteralPath $MinGW).Path
 $FFmpegRoot = (Resolve-Path -LiteralPath $FFmpegRoot).Path
 $UxPlayRoot = (Resolve-Path -LiteralPath $UxPlayRoot).Path
+if (!$OpenSSLRoot) { $OpenSSLRoot = $MinGW }
+$OpenSSLRoot = (Resolve-Path -LiteralPath $OpenSSLRoot).Path
 $bin = Join-Path $MinGW 'bin'
 $buildDir = Join-Path $root 'artifacts\native-x64'
 
@@ -43,10 +46,10 @@ try {
         -D CMAKE_BUILD_TYPE=$Configuration `
         "-DFFMPEG_ROOT=$FFmpegRoot" `
         "-DUXPLAY_ROOT=$UxPlayRoot" `
-        "-DOPENSSL_ROOT_DIR=$MinGW" `
-        "-DOPENSSL_CRYPTO_LIBRARY=$MinGW/lib/libcrypto.dll.a" `
-        "-DOPENSSL_SSL_LIBRARY=$MinGW/lib/libssl.dll.a" `
-        "-DOPENSSL_INCLUDE_DIR=$MinGW/include"
+        "-DOPENSSL_ROOT_DIR=$OpenSSLRoot" `
+        "-DOPENSSL_CRYPTO_LIBRARY=$OpenSSLRoot/lib/libcrypto.dll.a" `
+        "-DOPENSSL_SSL_LIBRARY=$OpenSSLRoot/lib/libssl.dll.a" `
+        "-DOPENSSL_INCLUDE_DIR=$OpenSSLRoot/include"
     if ($LASTEXITCODE) { throw 'MirrorDeck.Native CMake configuration failed.' }
 
     & $CMake --build $buildDir
@@ -58,7 +61,7 @@ try {
         'libcrypto-3-x64.dll', 'libssl-3-x64.dll', 'libplist-2.0.dll'
     )
     foreach ($dll in $mingwDlls) {
-        $p = Join-Path $bin $dll
+        $p = if ($dll -like 'libcrypto-*' -or $dll -like 'libssl-*') { Join-Path "$OpenSSLRoot/bin" $dll } else { Join-Path $bin $dll }
         if (Test-Path -LiteralPath $p) { $runtime += $p }
     }
 
