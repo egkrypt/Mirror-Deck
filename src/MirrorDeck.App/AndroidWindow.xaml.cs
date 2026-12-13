@@ -10,6 +10,8 @@ internal partial class AndroidWindow : Window
     private readonly AndroidTools tools;
     private readonly CancellationTokenSource lifetime = new();
     private Process? session;
+    private bool controlling;
+    private CancellationTokenSource? controlLifetime;
     private bool busy;
     private bool closed;
     public AndroidWindow(string directory)
@@ -27,6 +29,8 @@ internal partial class AndroidWindow : Window
         Setup.Visibility = tools.Installed ? Visibility.Collapsed : Visibility.Visible;
         Install.IsEnabled = !busy;
         Options.IsEnabled = tools.Installed && !busy && session == null;
+        Navigation.Visibility = session != null && controlling ? Visibility.Visible : Visibility.Collapsed;
+        Options.Visibility = session == null ? Visibility.Visible : Visibility.Collapsed;
         Start.Visibility = session == null ? Visibility.Visible : Visibility.Collapsed;
         Stop.Visibility = session != null ? Visibility.Visible : Visibility.Collapsed;
         Start.IsEnabled = Options.IsEnabled && Targets.SelectedItem is AndroidTarget { Authorized: true };
@@ -49,13 +53,30 @@ internal partial class AndroidWindow : Window
         await tools.InstallAsync(lifetime.Token);
         Status.Text = "Ready. Connect the phone and select Refresh.";
     });
+    private async void PairClick(object sender, RoutedEventArgs e) => await RunAsync(async () =>
+    {
+        var code = Code.Password;
+        Code.Clear();
+        Status.Text = "Pairing securely…";
+        await tools.PairAsync(Address.Text.Trim(), code, lifetime.Token);
+        Address.Clear();
+        Status.Text = "Paired. Wait a few seconds and refresh. Keep wireless debugging enabled while connected.";
+    });
+
+    private async void NavigateClick(object sender, RoutedEventArgs e) => await RunAsync(async () =>
+    {
+        if (session is not { HasExited: false } || !controlling || controlLifetime == null ||
+            sender is not Button { Tag: string key } || Targets.SelectedItem is not AndroidTarget target) return;
+        await tools.NavigateAsync(target, key, controlLifetime.Token);
+    });
+
     private async void RefreshClick(object sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
         Status.Text = "Looking for Android devices…";
         Targets.ItemsSource = null;
         var devices = await tools.ListAsync(lifetime.Token);
         Targets.ItemsSource = devices;
-        Status.Text = devices.Count == 0 ? "No USB phone found. Check the data cable and Samsung USB driver." : "Choose a phone.";
+        Status.Text = devices.Count == 0 ? "No phone found. Check the cable and USB driver or refresh after wireless pairing." : "Choose a phone.";
         if (devices.Count == 1) Targets.SelectedIndex = 0;
     });
     private void SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -69,7 +90,10 @@ internal partial class AndroidWindow : Window
     {
         if (Targets.SelectedItem is not AndroidTarget d || session != null) return;
         Status.Text = "Starting scrcpy…";
-        var worker = await tools.StartAsync(d, lifetime.Token);
+        controlling = AllowControl.IsChecked == true;
+        AllowControl.IsChecked = false;
+        var worker = await tools.StartAsync(d, controlling, lifetime.Token);
+        controlLifetime = new CancellationTokenSource();
         session = worker;
         if (closed) { Disconnect(); return; }
         _ = ObserveAsync(worker);
@@ -82,7 +106,7 @@ internal partial class AndroidWindow : Window
             for (int i = 0; i < 150 && worker == session && !worker.HasExited; ++i)
             {
                 worker.Refresh();
-                if (worker.MainWindowHandle != 0) { Status.Text = "Mirroring · View only"; break; }
+                if (worker.MainWindowHandle != 0) { Status.Text = controlling ? "Disconnect stops control. Revoke debugging access on the phone to forget this PC." : "Mirroring · View only"; break; }
                 await Task.Delay(100);
             }
             if (worker == session && !worker.HasExited && worker.MainWindowHandle == 0)
@@ -92,7 +116,7 @@ internal partial class AndroidWindow : Window
             }
             await worker.WaitForExitAsync();
             if (worker != session) return;
-            session = null;
+            Disconnect();
             Status.Text = worker.ExitCode == 0 ? "Disconnected." : "Connection lost. Check the phone, refresh and try again.";
             UpdateState();
         }
@@ -102,6 +126,10 @@ internal partial class AndroidWindow : Window
     private void StopClick(object sender, RoutedEventArgs e) => Disconnect();
     private void Disconnect()
     {
+        controlLifetime?.Cancel();
+        controlLifetime?.Dispose();
+        controlLifetime = null;
+        controlling = false;
         var worker = session;
         session = null;
         if (worker != null && !worker.HasExited)

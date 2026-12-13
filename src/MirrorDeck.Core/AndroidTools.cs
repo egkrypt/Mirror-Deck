@@ -89,13 +89,23 @@ public sealed class AndroidTools(string dataDirectory)
         return start;
     }
 
-    private async Task<string> AdbAsync(CancellationToken token, params string[] args)
+    private Task<string> AdbAsync(CancellationToken token, params string[] args) =>
+        RunAdbAsync(token, null, args);
+
+    private async Task<string> RunAdbAsync(CancellationToken token, string? secret, params string[] args)
     {
-        using var process = Process.Start(Command("adb.exe", args)) ?? throw new IOException("ADB did not start.");
+        var command = Command("adb.exe", args);
+        command.RedirectStandardInput = secret != null;
+        using var process = Process.Start(command) ?? throw new IOException("ADB did not start.");
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(TimeSpan.FromSeconds(15));
         try
         {
+            if (secret != null)
+            {
+                await process.StandardInput.WriteLineAsync(secret);
+                process.StandardInput.Close();
+            }
             var output = process.StandardOutput.ReadToEndAsync(limit.Token);
             var errors = process.StandardError.ReadToEndAsync(limit.Token);
             await process.WaitForExitAsync(limit.Token);
@@ -110,15 +120,59 @@ public sealed class AndroidTools(string dataDirectory)
         }
     }
 
-    public async Task<List<AndroidTarget>> ListAsync(CancellationToken token) =>
-        ParseDevices(await AdbAsync(token, "devices", "-l")).Where(d => !d.Wireless).ToList();
+    public static bool ValidPairing(string endpoint, string code)
+    {
+        var pair = endpoint.Split(':');
+        return pair.Length == 2 && System.Net.IPAddress.TryParse(pair[0], out var ip) &&
+            ip.ToString() == pair[0] && NetworkDiagnostics.IsPrivateIpv4(pair[0]) &&
+            ushort.TryParse(pair[1], out ushort port) && port > 0 && port.ToString() == pair[1] &&
+            Regex.IsMatch(code, @"\A[0-9]{6}\z");
+    }
 
-    public async Task<Process> StartAsync(AndroidTarget device, CancellationToken token)
+    public async Task PairAsync(string endpoint, string code, CancellationToken token)
+    {
+        if (!ValidPairing(endpoint, code)) throw new ArgumentException("Enter the private IP and pairing port shown on your phone, and its six-digit code.");
+        if (NetworkDiagnostics.Inspect(false, false).IsPublicNetworkProfile)
+            throw new InvalidOperationException("Pair on a trusted Private network.");
+        // Keep the pairing code out of the command line, settings and diagnostics.
+        var result = await RunAdbAsync(token, code, "pair", endpoint);
+        if (!result.Contains("Successfully paired", StringComparison.OrdinalIgnoreCase))
+            throw new IOException("Pairing failed. Get a fresh code and check the pairing port.");
+    }
+
+    public static bool Supported(AndroidTarget device) => !device.Wireless ||
+        device.Serial.TrimEnd('.').EndsWith("._adb-tls-connect._tcp", StringComparison.Ordinal);
+
+    public async Task<List<AndroidTarget>> ListAsync(CancellationToken token)
+    {
+        var devices = ParseDevices(await AdbAsync(token, "devices", "-l"));
+        bool wireless = devices.Any(d => d.Wireless) && !NetworkDiagnostics.Inspect(false, false).IsPublicNetworkProfile;
+        return devices.Where(d => Supported(d) && (wireless || !d.Wireless)).ToList();
+    }
+
+    public static string[] MirrorArguments(AndroidTarget target, bool control)
+    {
+        if (!Supported(target) || !target.Authorized) throw new InvalidOperationException("Device approval required.");
+        var args = new List<string> { "--serial=" + target.Serial, "--window-title=Mirror Deck · Android · " +
+            (control ? "PC is controlling this device" : "View only") };
+        if (control) args.AddRange(["--keyboard=sdk", "--mouse=sdk", "--shortcut-mod=lalt"]);
+        else args.Add("--no-control");
+        return args.ToArray();
+    }
+
+    public async Task NavigateAsync(AndroidTarget target, string key, CancellationToken token)
+    {
+        if (!Supported(target) || !target.Authorized || key is not ("3" or "4" or "187"))
+            throw new ArgumentException("Unrecognized navigation action.");
+        await AdbAsync(token, "-s", target.Serial, "shell", "input", "keyevent", key);
+    }
+
+    public async Task<Process> StartAsync(AndroidTarget device, bool control, CancellationToken token)
     {
         if (!device.Authorized || !(await ListAsync(token)).Contains(device))
             throw new InvalidOperationException("Unlock the phone, approve this PC, then refresh.");
         token.ThrowIfCancellationRequested();
-        var start = Command("scrcpy.exe", "--serial=" + device.Serial, "--window-title=Mirror Deck · Android · View only", "--no-control");
+        var start = Command("scrcpy.exe", MirrorArguments(device, control));
         var process = Process.Start(start) ?? throw new IOException("scrcpy could not start.");
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();

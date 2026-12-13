@@ -6,7 +6,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24">
             <TextBlock Text="Connect Android" FontSize="24" FontWeight="SemiBold"/>
-            <TextBlock Text="Use a USB data cable. No Wi-Fi adapter is needed." TextWrapping="Wrap" Margin="0,8,0,16"/>
+            <TextBlock Text="USB needs a data cable. Wi-Fi needs Android 11 or later on the same private network." TextWrapping="Wrap" Margin="0,8,0,16"/>
             <StackPanel x:Name="Setup">
                 <TextBlock Text="Download scrcpy 5.1 and ADB from Genymobile’s GitHub release. Mirror Deck verifies the archive and keeps the tools in your Windows profile." TextWrapping="Wrap"/>
                 <Button x:Name="Install" Content="Get scrcpy" HorizontalAlignment="Left" Click="InstallClick" Style="{DynamicResource AccentButton}" Margin="0,8,0,16"/>
@@ -14,11 +14,32 @@
             <StackPanel x:Name="Options">
                 <TextBlock Text="1. On Samsung, open Settings → About phone → Software information. Tap Build number seven times." TextWrapping="Wrap"/>
                 <TextBlock Text="2. In Developer options enable USB debugging. Connect the phone, unlock it and approve this PC only if you trust it." TextWrapping="Wrap" Margin="0,8"/>
-                <TextBlock Text="3. Refresh and choose the device. Turn off USB debugging after use to revoke access." TextWrapping="Wrap" Margin="0,0,0,16"/>
+                <TextBlock Text="3. Refresh and choose the device. Revoke debugging authorizations in Developer options when finished." TextWrapping="Wrap" Margin="0,0,0,16"/>
+                <Expander Header="Pair over Wi-Fi instead" Margin="0,0,0,16">
+                    <StackPanel Margin="0,8,0,0">
+                        <TextBlock Text="Enable Wireless debugging → Pair device with pairing code. Enter the pairing address and code. After pairing, wait a few seconds and refresh. Only secure ADB devices discovered automatically are shown." TextWrapping="Wrap"/>
+                        <TextBlock Text="IP address and port                              Pairing code" Margin="0,8,0,4"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBox x:Name="Address" Width="224" Padding="8" MaxLength="21" AutomationProperties.Name="Pairing IP address and port"/>
+                            <PasswordBox x:Name="Code" Width="100" Padding="8" MaxLength="6" Margin="8,0" AutomationProperties.Name="Pairing code"/>
+                            <Button Content="Pair" Style="{DynamicResource SecondaryButton}" Click="PairClick"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="Refresh" Click="RefreshClick" Margin="8,0,0,0" Style="{DynamicResource SecondaryButton}"/>
                     <ComboBox x:Name="Targets" MinHeight="36" AutomationProperties.Name="Android device" SelectionChanged="SelectionChanged"/>
                 </DockPanel>
+                <CheckBox x:Name="AllowControl" Margin="0,16,0,0" Content="Allow mouse and keyboard control for this session"/>
+            </StackPanel>
+            <StackPanel x:Name="Navigation" Visibility="Collapsed">
+                <TextBlock Text="PC is controlling this device" FontWeight="SemiBold" Margin="0,16,0,8" />
+                <TextBlock Text="Click to tap, drag to swipe, scroll or type in the phone window. Right-click goes back, middle-click opens Home." TextWrapping="Wrap"/>
+                <WrapPanel Margin="0,8,0,0">
+                    <Button Content="Back" Tag="4" Click="NavigateClick" Style="{DynamicResource SecondaryButton}"/>
+                    <Button Content="Home" Tag="3" Click="NavigateClick" Margin="8,0" Style="{DynamicResource SecondaryButton}"/>
+                    <Button Content="Recent apps" Tag="187" Click="NavigateClick" Style="{DynamicResource SecondaryButton}"/>
+                </WrapPanel>
             </StackPanel>
             <TextBlock x:Name="Status" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Margin="0,16"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

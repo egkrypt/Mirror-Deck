@@ -73,6 +73,7 @@ internal sealed partial class PlayerWindow : Window
         Content = surface;
 
         overlay = new PlayerOverlayWindow($"{deviceName} · {modeLabel}", initialVolume, initialMuted);
+        if (modeLabel == "AirPlay") overlay.SetTitle($"{deviceName} · Control is not available on iOS");
         overlay.FullscreenToggled += (_, _) => ToggleFullscreen();
         overlay.FillModeToggled += (_, _) => ToggleFillMode();
         overlay.TopmostToggled += (_, _) => ToggleTopmost();

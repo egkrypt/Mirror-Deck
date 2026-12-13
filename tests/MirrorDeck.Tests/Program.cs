@@ -75,6 +75,14 @@ try
     var usb = AndroidTools.ParseDevices("List of devices attached\nABC123 device model:Galaxy_Tab transport_id:1\nS9 unauthorized\n-arg device\n192.168.0.1:4321 device\n");
     Expect(usb.Count == 3 && usb[0].Authorized && usb[0].Model == "Galaxy Tab" && !usb[1].Authorized && usb[2].Wireless,
         "Android USB discovery distinguishes unauthorized targets, invalid IDs and network devices");
+    Expect(AndroidTools.ValidPairing("192.168.1.5:32123","001234") && !AndroidTools.ValidPairing("1.1.1.1:1234","001234")
+        && !AndroidTools.ValidPairing("192.168.1.5:123;cmd","001234"), "Pairing input validates private address, port and code");
+    Expect(AndroidTools.MirrorArguments(usb[0],false).Contains("--no-control") &&
+           AndroidTools.MirrorArguments(usb[0],true).Contains("--mouse=sdk") && !AndroidTools.Supported(usb[2]),
+           "Explicit control, no legacy wireless transport");
+    Expect(AndroidTools.Supported(new AndroidTarget("adb-unit._adb-tls-connect._tcp","Phone","device",true)), "Secure discovery target");
+    try { AndroidTools.MirrorArguments(usb[1],true); Expect(false, "unauthorized phone refused"); }
+    catch (InvalidOperationException) { }
     Console.WriteLine("[Test] EngineProtocol framing, round-trip, and bounds validation...");
     using (var ms = new MemoryStream())
     using (var writeLock = new SemaphoreSlim(1, 1))
