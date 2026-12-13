@@ -32,6 +32,7 @@ add_subdirectory("${UXPLAY_LIB}" uxplay_airplay)
 
 add_library(MirrorDeck.Native SHARED
     render/video_renderer.cpp
+    render/recorder.cpp
     decode/video_decoder.cpp
     audio/audio_engine.cpp
     discovery/dnssd_publisher.cpp
@@ -67,6 +68,9 @@ target_link_libraries(MirrorDeck.Native PRIVATE
     dxgi
     d3dcompiler_47
     windowscodecs
+    mfplat
+    mfreadwrite
+    mfuuid
     ole32
     uuid
     dnsapi

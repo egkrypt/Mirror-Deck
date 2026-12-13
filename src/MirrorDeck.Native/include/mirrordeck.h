@@ -157,6 +157,7 @@ MD_API int32_t md_attach_surface(void* hwnd);
 MD_API void    md_detach_surface(void);
 MD_API int32_t md_set_video_settings(const md_video_settings_t* settings);
 MD_API int32_t md_submit_external_texture(void* d3d11_shared_handle, int32_t width, int32_t height);
+MD_API int32_t md_record(const wchar_t* path);
 MD_API int32_t md_screenshot(const wchar_t* png_path);
 
 // Audio control

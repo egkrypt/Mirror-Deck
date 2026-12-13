@@ -22,6 +22,9 @@ internal sealed partial class PlayerWindow : Window
     private readonly string deviceId;
     private readonly string modeLabel;
 
+    private readonly PlayerPreferences preferences;
+    private bool recording;
+    public event EventHandler<string>? RecordRequested;
     private bool isFullscreen;
     private bool fillMode;
     private Rect restoreBounds;
@@ -49,6 +52,8 @@ internal sealed partial class PlayerWindow : Window
         this.deviceId = deviceId;
         this.modeLabel = modeLabel;
         this.trustStore = trustStore;
+        preferences = PlayerPreferences.Load(trustStore.PlayerPreferencesPath);
+        Topmost = preferences.Pinned;
 
         Title = $"MirrorDeck · {deviceName}";
         WindowStyle = WindowStyle.None;
@@ -74,6 +79,8 @@ internal sealed partial class PlayerWindow : Window
 
         overlay = new PlayerOverlayWindow($"{deviceName} · {modeLabel}", initialVolume, initialMuted);
         if (modeLabel == "AirPlay") overlay.SetTitle($"{deviceName} · Control is not available on iOS");
+        overlay.InitializeHeader(preferences, () => preferences.Save(trustStore.PlayerPreferencesPath));
+        overlay.RecordRequested += (_, _) => ToggleRecording();
         overlay.FullscreenToggled += (_, _) => ToggleFullscreen();
         overlay.FillModeToggled += (_, _) => ToggleFillMode();
         overlay.TopmostToggled += (_, _) => ToggleTopmost();
@@ -102,7 +109,11 @@ internal sealed partial class PlayerWindow : Window
             SyncOverlayBounds();
             ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode));
         };
-        StateChanged += (_, _) => SyncOverlayBounds();
+        StateChanged += (_, _) =>
+        {
+            SyncOverlayBounds();
+            if (WindowState != WindowState.Minimized) ApplyPin();
+        };
 
         Loaded += (_, _) =>
         {
@@ -110,6 +121,7 @@ internal sealed partial class PlayerWindow : Window
             overlay.Owner = this;
             SyncOverlayBounds();
             overlay.Show();
+            ApplyPin();
         };
 
         Closing += (_, _) =>
@@ -192,9 +204,41 @@ internal sealed partial class PlayerWindow : Window
 
     public void ToggleTopmost()
     {
-        Topmost = !Topmost;
+        preferences.Pinned = !preferences.Pinned;
+        preferences.Save(trustStore.PlayerPreferencesPath);
+        ApplyPin();
+    }
+
+    private void ApplyPin()
+    {
+        Topmost = preferences.Pinned;
         overlay.Topmost = Topmost;
         overlay.SetTopmostState(Topmost);
+    }
+
+    private void ToggleRecording()
+    {
+        if (recording) { RecordRequested?.Invoke(this, ""); return; }
+        try
+        {
+            var videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+            if (string.IsNullOrEmpty(videos)) throw new IOException();
+            string dir = Directory.CreateDirectory(Path.Combine(videos, "MirrorDeck")).FullName;
+            string path = Path.Combine(dir, $"MirrorDeck-{DateTime.Now:yyyyMMdd-HHmmss-fff}.mp4");
+            RecordRequested?.Invoke(this, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowToast("Cannot write to Videos. Check folder access.");
+        }
+    }
+
+    public void RecordingChanged(bool success, bool active)
+    {
+        recording = active;
+        overlay.SetRecording(active);
+        ShowToast(!success ? "Recording failed. Check for video, disk space and Windows Media Features." :
+            active ? "Recording video only" : "Saved to Videos / MirrorDeck");
     }
 
     public void Rotate90()
@@ -324,7 +368,12 @@ internal sealed partial class PlayerWindow : Window
     private void OnPlayerKeyDown(object sender, KeyEventArgs e)
     {
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        if (e.Key == Key.F11)
+        if (e.Key == Key.H && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            overlay.ToggleHeader();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.F11)
         {
             ToggleFullscreen();
             e.Handled = true;

@@ -197,6 +197,9 @@ internal sealed class EngineHost : IAsyncDisposable
             SharedTextureHandle: sharedHandle.ToInt64(), Width: width, Height: height));
     }
 
+    public Task RecordAsync(string path) =>
+        SendSafeAsync(new EngineCommand(EngineProtocol.Version, "Record", FilePath: path));
+
     public async Task TakeScreenshotAsync(string pngPath)
     {
         await SendSafeAsync(new EngineCommand(EngineProtocol.Version, "TakeScreenshot", FilePath: pngPath));

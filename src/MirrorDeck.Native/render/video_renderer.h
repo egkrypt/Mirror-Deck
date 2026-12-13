@@ -7,6 +7,7 @@
 #include <d3d11_4.h>
 #include <dxgi1_6.h>
 #include <wrl/client.h>
+#include "recorder.h"
 
 extern "C" {
 #include <libavutil/frame.h>
@@ -47,6 +48,7 @@ public:
     bool redraw_last();
 
     // Captures the last presented video frame as PNG using Windows Imaging Component (WIC).
+    bool record(const wchar_t* path);
     bool save_screenshot(const wchar_t* png_path);
 
     // Recovers from DXGI_ERROR_DEVICE_REMOVED / DXGI_ERROR_DEVICE_RESET.
@@ -89,6 +91,7 @@ private:
     uint64_t compute_intermediate_checksum_locked();
 
     mutable std::mutex mutex_;
+    Recorder recorder_;
     HWND window_ = nullptr;
     LONG swap_width_ = 0;
     LONG swap_height_ = 0;

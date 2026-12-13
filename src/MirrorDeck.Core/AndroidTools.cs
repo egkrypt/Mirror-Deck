@@ -167,12 +167,14 @@ public sealed class AndroidTools(string dataDirectory)
         await AdbAsync(token, "-s", target.Serial, "shell", "input", "keyevent", key);
     }
 
-    public async Task<Process> StartAsync(AndroidTarget device, bool control, CancellationToken token)
+    public async Task<Process> StartAsync(AndroidTarget device, bool control, bool pin, string? recording, CancellationToken token)
     {
         if (!device.Authorized || !(await ListAsync(token)).Contains(device))
             throw new InvalidOperationException("Unlock the phone, approve this PC, then refresh.");
         token.ThrowIfCancellationRequested();
         var start = Command("scrcpy.exe", MirrorArguments(device, control));
+        if (pin) start.ArgumentList.Add("--always-on-top");
+        if (recording != null) start.ArgumentList.Add("--record=" + recording);
         var process = Process.Start(start) ?? throw new IOException("scrcpy could not start.");
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();

@@ -27,6 +27,7 @@ public sealed class TrustStore
 
     private readonly object gate = new();
     private readonly string storePath;
+    public string PlayerPreferencesPath => Path.Combine(Path.GetDirectoryName(storePath)!, "player.json");
     private List<TrustedDevice> devices = new();
 
     public TrustStore(string? dataDirectory = null)

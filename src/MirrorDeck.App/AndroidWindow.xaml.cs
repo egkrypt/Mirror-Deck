@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Windows.Input;
 using System.Windows;
 using System.Windows.Controls;
 using MirrorDeck.Core;
@@ -11,11 +14,50 @@ internal partial class AndroidWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     private Process? session;
     private bool controlling;
+    private string? moviePath;
+    private readonly string preferencesPath;
+    private readonly PlayerPreferences preferences;
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool SetWindowText(nint hwnd, string text);
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
+    private void OnShortcut(object sender, KeyEventArgs e)
+    {
+        // Hotkey applies to this control panel. Typing in scrcpy always reaches Android.
+        if (session != null && e.Key == Key.H && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            ToggleName(sender, e);
+            e.Handled = true;
+        }
+    }
+    private void ToggleName(object sender, RoutedEventArgs e)
+    {
+        preferences.HeaderHidden = !preferences.HeaderHidden;
+        ApplyViewer();
+    }
+    private void TogglePin(object sender, RoutedEventArgs e)
+    {
+        preferences.Pinned = !preferences.Pinned;
+        ApplyViewer();
+    }
+    private void ApplyViewer()
+    {
+        if (session is not { HasExited: false } || session.MainWindowHandle == 0) return;
+        var handle = session.MainWindowHandle;
+        SetWindowText(handle, (preferences.HeaderHidden ? "" : "Mirror Deck · Android · ") +
+            (controlling ? "PC is controlling this device" : "View only") + (moviePath == null ? "" : " · Recording"));
+        SetWindowPos(handle, preferences.Pinned ? -1 : -2, 0, 0, 0, 0, 0x13);
+        PinButton.Content = preferences.Pinned ? "Unpin" : "Pin";
+        HeaderButton.Content = preferences.HeaderHidden ? "Show name (H)" : "Hide name (H)";
+        preferences.Save(preferencesPath);
+    }
     private CancellationTokenSource? controlLifetime;
     private bool busy;
     private bool closed;
     public AndroidWindow(string directory)
     {
+        preferencesPath = Path.Combine(directory, "player.json");
+        preferences = PlayerPreferences.Load(preferencesPath);
         tools = new AndroidTools(directory);
         InitializeComponent();
         Status.Text = tools.Installed ? "Connect the phone and select Refresh." : "Install the verified tools to continue.";
@@ -29,6 +71,7 @@ internal partial class AndroidWindow : Window
         Setup.Visibility = tools.Installed ? Visibility.Collapsed : Visibility.Visible;
         Install.IsEnabled = !busy;
         Options.IsEnabled = tools.Installed && !busy && session == null;
+        ViewerControls.Visibility = session == null ? Visibility.Collapsed : Visibility.Visible;
         Navigation.Visibility = session != null && controlling ? Visibility.Visible : Visibility.Collapsed;
         Options.Visibility = session == null ? Visibility.Visible : Visibility.Collapsed;
         Start.Visibility = session == null ? Visibility.Visible : Visibility.Collapsed;
@@ -92,7 +135,16 @@ internal partial class AndroidWindow : Window
         Status.Text = "Starting scrcpy…";
         controlling = AllowControl.IsChecked == true;
         AllowControl.IsChecked = false;
-        var worker = await tools.StartAsync(d, controlling, lifetime.Token);
+        moviePath = null;
+        if (SaveMovie.IsChecked == true)
+        {
+            var videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+            if (string.IsNullOrEmpty(videos)) throw new IOException("Videos folder unavailable.");
+            moviePath = Path.Combine(Directory.CreateDirectory(Path.Combine(videos, "MirrorDeck")).FullName,
+                $"Android-{DateTime.Now:yyyyMMdd-HHmmss-fff}.mp4");
+            SaveMovie.IsChecked = false;
+        }
+        var worker = await tools.StartAsync(d, controlling, preferences.Pinned, moviePath, lifetime.Token);
         controlLifetime = new CancellationTokenSource();
         session = worker;
         if (closed) { Disconnect(); return; }
@@ -106,7 +158,7 @@ internal partial class AndroidWindow : Window
             for (int i = 0; i < 150 && worker == session && !worker.HasExited; ++i)
             {
                 worker.Refresh();
-                if (worker.MainWindowHandle != 0) { Status.Text = controlling ? "Disconnect stops control. Revoke debugging access on the phone to forget this PC." : "Mirroring · View only"; break; }
+                if (worker.MainWindowHandle != 0) { ApplyViewer(); Status.Text = controlling ? "Disconnect stops control. Revoke debugging access on the phone to forget this PC." : "Mirroring · View only"; break; }
                 await Task.Delay(100);
             }
             if (worker == session && !worker.HasExited && worker.MainWindowHandle == 0)
@@ -134,7 +186,7 @@ internal partial class AndroidWindow : Window
         session = null;
         if (worker != null && !worker.HasExited)
         {
-            try { if (!worker.CloseMainWindow() || !worker.WaitForExit(1500)) worker.Kill(); }
+            try { if (!worker.CloseMainWindow() || !worker.WaitForExit(3000)) worker.Kill(); }
             catch (InvalidOperationException) { }
         }
         Status.Text = "Disconnected.";

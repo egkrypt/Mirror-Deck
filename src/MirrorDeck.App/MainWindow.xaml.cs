@@ -401,6 +401,10 @@ public partial class MainWindow : Window
                     }
                     break;
 
+                case "Recording":
+                    activePlayer?.RecordingChanged(ev.Success, ev.Active);
+                    break;
+
                 case "ScreenshotSaved":
                     activePlayer?.ShowToast(ev.Success ? $"Saved screenshot: {Path.GetFileName(ev.Message)}" : "Screenshot failed.");
                     break;
@@ -526,6 +530,7 @@ public partial class MainWindow : Window
         }
         player.ViewSettingsChanged += async (_, view) =>
             await engineHost.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto(view.RotationDegrees, view.FillMode));
+        player.RecordRequested += async (_, path) => await engineHost.RecordAsync(path);
         player.ScreenshotRequested += async (_, path) => await engineHost.TakeScreenshotAsync(path);
         player.AudioChanged += async (_, audio) =>
         {

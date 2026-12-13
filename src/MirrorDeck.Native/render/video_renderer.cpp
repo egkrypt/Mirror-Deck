@@ -397,6 +397,7 @@ void VideoRenderer::detach_window() {
     std::lock_guard lock(mutex_);
     swapchain_.Reset();
     window_ = nullptr;
+    recorder_.stop();
     presented_once_ = has_frame_ = false;
     video_width_ = video_height_ = 0;
     last_checksum_ = 0;
@@ -934,6 +935,7 @@ bool VideoRenderer::present_frame(const AVFrame& frame, bool* device_lost) {
     }
 
     has_frame_ = true;
+    recorder_.submit(intermediate_tex_.Get(), context_.Get());
     if (checksum_enabled_) {
         last_checksum_ = compute_intermediate_checksum_locked();
     }
@@ -969,6 +971,7 @@ bool VideoRenderer::present_shared_texture(HANDLE shared_handle, int width, int 
     }
     context_->CopyResource(intermediate_tex_.Get(), shared_tex.Get());
     has_frame_ = true;
+    recorder_.submit(intermediate_tex_.Get(), context_.Get());
     if (checksum_enabled_) {
         last_checksum_ = compute_intermediate_checksum_locked();
     }
@@ -983,6 +986,12 @@ bool VideoRenderer::redraw_last() {
     }
     bool lost = false;
     return render_intermediate_to_swapchain_locked(&lost);
+}
+
+bool VideoRenderer::record(const wchar_t* path) {
+    std::lock_guard lock(mutex_);
+    if (!path || !*path) return recorder_.stop();
+    return has_frame_ && recorder_.start(path, intermediate_tex_.Get(), context_.Get());
 }
 
 bool VideoRenderer::save_screenshot(const wchar_t* png_path) {

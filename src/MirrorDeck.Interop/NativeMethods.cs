@@ -202,6 +202,9 @@ public static unsafe partial class NativeMethods
     [LibraryImport(DllName, EntryPoint = "md_submit_external_texture")]
     public static partial int SubmitExternalTexture(nint sharedHandle, int width, int height);
 
+    [LibraryImport(DllName, EntryPoint = "md_record", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial int Record(string path);
+
     [LibraryImport(DllName, EntryPoint = "md_screenshot", StringMarshalling = StringMarshalling.Utf16)]
     public static partial int Screenshot(string pngPath);
 

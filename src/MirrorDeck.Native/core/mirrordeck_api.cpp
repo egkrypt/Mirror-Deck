@@ -162,6 +162,11 @@ MD_API int32_t md_submit_external_texture(void* d3d11_shared_handle, int32_t wid
     }
 }
 
+MD_API int32_t md_record(const wchar_t* path) {
+    try { return engine().renderer.record(path) ? MD_OK : MD_ERR_IO; }
+    catch (...) { return MD_ERR_INTERNAL; }
+}
+
 MD_API int32_t md_screenshot(const wchar_t* png_path) {
     if (!png_path || !png_path[0]) return MD_ERR_INVALID_ARG;
     try {

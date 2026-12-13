@@ -324,6 +324,20 @@ void test_recorded_airplay_replay(const std::filesystem::path& fixtures_dir) {
     expect(md_screenshot(png_path.wstring().c_str()) == MD_OK, "WIC PNG screenshot succeeds");
     expect(std::filesystem::exists(png_path) && std::filesystem::file_size(png_path) > 100, "PNG screenshot file non-empty");
 
+    const auto mp4 = fixtures_dir / "recording-test.mp4";
+    expect(md_record(mp4.wstring().c_str()) == MD_OK, "start MP4 recording");
+    for (size_t n = 0; n < std::min<size_t>(12, p_pkts.size()); ++n) {
+        Sleep(35);
+        md_replay_push_video(0, p_pkts[n].data(), static_cast<int>(p_pkts[n].size()), ts, ts);
+    }
+    expect(md_record(nullptr) == MD_OK, "finalize MP4");
+    AVFormatContext* movie = nullptr;
+    bool valid = avformat_open_input(&movie, mp4.string().c_str(), nullptr, nullptr) == 0 &&
+        avformat_find_stream_info(movie, nullptr) >= 0 && movie->nb_streams == 1 &&
+        movie->streams[0]->codecpar->codec_id == AV_CODEC_ID_H264 && movie->streams[0]->nb_frames > 1;
+    expect(valid, "MP4 reopens with multiple H.264 frames");
+    avformat_close_input(&movie);
+
     md_stats_t hw_stats{};
     expect(md_replay_end(&hw_stats) == MD_OK, "md_replay_end (HW) succeeds");
     const auto stale = fixtures_dir / "stale.png";

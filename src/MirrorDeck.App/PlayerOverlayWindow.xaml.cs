@@ -14,6 +14,17 @@ public partial class PlayerOverlayWindow : Window
     private bool toolbarVisible;
     private bool suppressVolumeEvent;
 
+    private PlayerPreferences preferences = new();
+    private Action? savePreferences;
+    private Point grab;
+    private readonly DispatcherTimer singleClick = new()
+    {
+        Interval = TimeSpan.FromMilliseconds(GetDoubleClickTime())
+    };
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDoubleClickTime();
+
+    public event EventHandler? RecordRequested;
     public event EventHandler? FullscreenToggled;
     public event EventHandler? FillModeToggled;
     public event EventHandler? TopmostToggled;
@@ -50,7 +61,66 @@ public partial class PlayerOverlayWindow : Window
             ToastBadge.Visibility = Visibility.Collapsed;
         };
 
+        singleClick.Tick += (_, _) => { singleClick.Stop(); ToggleHeader(); };
+        Closed += (_, _) => { hideTimer.Stop(); toastTimer.Stop(); singleClick.Stop(); };
         ShowToolbarTemporarily();
+    }
+
+    internal void InitializeHeader(PlayerPreferences saved, Action save)
+    {
+        preferences = saved;
+        savePreferences = save;
+        TopBar.Visibility = saved.HeaderHidden ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    public void ToggleHeader()
+    {
+        preferences.HeaderHidden = !preferences.HeaderHidden;
+        TopBar.Visibility = preferences.HeaderHidden ? Visibility.Collapsed : Visibility.Visible;
+        savePreferences?.Invoke();
+    }
+
+    private void OnHeaderClick(object sender, RoutedEventArgs e) => ToggleHeader();
+    private void OnRecordClick(object sender, RoutedEventArgs e) => RecordRequested?.Invoke(this, EventArgs.Empty);
+    public void SetRecording(bool active)
+    {
+        RecordButton.Content = active ? "Stop recording" : "Record";
+        RecordingBadge.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void HeaderBoundsChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (TopBar == null || RootGrid == null || RootGrid.ActualWidth == 0) return;
+        TopBar.MaxWidth = Math.Max(1, RootGrid.ActualWidth - 16);
+        PlaceHeader();
+    }
+
+    private void PlaceHeader()
+    {
+        Canvas.SetLeft(TopBar, 8 + preferences.X * Math.Max(0, RootGrid.ActualWidth - TopBar.ActualWidth - 16));
+        Canvas.SetTop(TopBar, 8 + preferences.Y * Math.Max(0, RootGrid.ActualHeight - TopBar.ActualHeight - 16));
+    }
+
+    private void BeginHeaderDrag(object sender, MouseButtonEventArgs e)
+    {
+        grab = e.GetPosition(TopBar);
+        TopBar.CaptureMouse();
+        e.Handled = true;
+    }
+
+    private void DragHeader(object sender, MouseEventArgs e)
+    {
+        if (!TopBar.IsMouseCaptured) return;
+        var point = e.GetPosition(RootGrid);
+        preferences.X = Math.Clamp((point.X - grab.X - 8) / Math.Max(1, RootGrid.ActualWidth - TopBar.ActualWidth - 16), 0, 1);
+        preferences.Y = Math.Clamp((point.Y - grab.Y - 8) / Math.Max(1, RootGrid.ActualHeight - TopBar.ActualHeight - 16), 0, 1);
+        PlaceHeader();
+    }
+
+    private void EndHeaderDrag(object sender, MouseButtonEventArgs e)
+    {
+        TopBar.ReleaseMouseCapture();
+        savePreferences?.Invoke();
     }
 
     public void SetTitle(string title) => DeviceTitle.Text = title;
@@ -134,12 +204,12 @@ public partial class PlayerOverlayWindow : Window
     {
         if (toolbarVisible == show) return;
         toolbarVisible = show;
+        FloatingToolbar.IsHitTestVisible = show;
 
         double target = show ? 1.0 : 0.0;
         if (ThemeManager.IsReducedMotion)
         {
             FloatingToolbar.Opacity = target;
-            TopBar.Opacity = target;
             return;
         }
 
@@ -149,23 +219,19 @@ public partial class PlayerOverlayWindow : Window
             EasingFunction = new CubicEase { EasingMode = show ? EasingMode.EaseOut : EasingMode.EaseIn }
         };
         FloatingToolbar.BeginAnimation(OpacityProperty, anim);
-        TopBar.BeginAnimation(OpacityProperty, anim);
+
     }
 
     private void OnOverlayMouseMove(object sender, MouseEventArgs e) => ShowToolbarTemporarily();
 
     private void OnOverlayMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.ClickCount == 2 && e.ChangedButton == MouseButton.Left)
-        {
-            FullscreenToggled?.Invoke(this, EventArgs.Empty);
-            e.Handled = true;
-            return;
-        }
-        if (e.ChangedButton == MouseButton.Left && e.OriginalSource == RootGrid)
-        {
-            DragMoveRequested?.Invoke(this, EventArgs.Empty);
-        }
+        if (e.OriginalSource != RootGrid || e.ChangedButton != MouseButton.Left) return;
+        singleClick.Stop();
+        if (e.ClickCount == 2) FullscreenToggled?.Invoke(this, EventArgs.Empty);
+        else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) DragMoveRequested?.Invoke(this, EventArgs.Empty);
+        else singleClick.Start();
+        e.Handled = true;
     }
 
     private void OnFullscreenClick(object sender, RoutedEventArgs e) => FullscreenToggled?.Invoke(this, EventArgs.Empty);

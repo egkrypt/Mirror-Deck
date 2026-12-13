@@ -97,6 +97,7 @@ internal sealed partial class WiredCaptureWindow : Window
             preview = window;
             window.ViewSettingsChanged += async (_, view) =>
                 await host.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto(view.RotationDegrees, view.FillMode));
+            window.RecordRequested += async (_, path) => await host.RecordAsync(path);
             window.ScreenshotRequested += async (_, path) => await host.TakeScreenshotAsync(path);
             window.AudioChanged += (_, state) => session.UpdateAudio(state.Muted, state.Volume);
             window.Closed += async (_, _) =>
@@ -112,7 +113,9 @@ internal sealed partial class WiredCaptureWindow : Window
             };
             host.EventReceived += (_, ev) =>
             {
-                if (ev.Type == "ScreenshotSaved")
+                if (ev.Type == "Recording")
+                    Dispatcher.BeginInvoke(() => window.RecordingChanged(ev.Success, ev.Active));
+                else if (ev.Type == "ScreenshotSaved")
                     Dispatcher.BeginInvoke(() => window.ShowToast(ev.Success ? "Screenshot saved" : "Screenshot failed"));
                 else if (ev.Type == "EngineCrashed")
                     Dispatcher.BeginInvoke(() => StopFailedPreviewAsync(session, "The video engine stopped. Start preview to reconnect."));

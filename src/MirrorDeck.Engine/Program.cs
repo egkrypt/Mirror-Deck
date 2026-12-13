@@ -239,6 +239,15 @@ internal static class EngineDaemon
                     break;
                 }
 
+                case "Record":
+                {
+                    var path = cmd.FilePath ?? "";
+                    int rc = NativeMethods.Record(path);
+                    await EmitAsync(new EngineEvent(EngineProtocol.Version, "Recording", cmd.RequestId, rc == 0, rc,
+                        Active: rc == 0 && path.Length > 0));
+                    break;
+                }
+
                 case "TakeScreenshot":
                 {
                     int rc = NativeMethods.Screenshot(cmd.FilePath ?? string.Empty);
