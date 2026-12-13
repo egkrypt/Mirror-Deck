@@ -1,0 +1,25 @@
+<Window x:Class="MirrorDeck.App.WiredCaptureWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal"
+        Title="MirrorDeck · Wired capture" Width="510" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" Background="{DynamicResource AppBgBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="Segoe UI Variable Text, Segoe UI">
+    <StackPanel Margin="26,22,26,25">
+        <TextBlock Text="Wired capture" FontSize="26" FontWeight="SemiBold" />
+        <TextBlock Text="Connect your device’s HDMI output to a USB capture card. Select that card’s video and audio inputs below."
+                   TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,20" />
+        <TextBlock Text="Video input" FontWeight="SemiBold" />
+        <ComboBox x:Name="VideoInput" MinHeight="34" Margin="0,5,0,15" DisplayMemberPath="Name" SelectionChanged="OnVideoInputChanged"
+                  AutomationProperties.Name="Capture video input" />
+        <TextBlock Text="Audio input" FontWeight="SemiBold" />
+        <ComboBox x:Name="AudioInput" MinHeight="34" Margin="0,5,0,17" DisplayMemberPath="Name"
+                  AutomationProperties.Name="Capture audio input" />
+        <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
+                   AutomationProperties.LiveSetting="Polite" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="RefreshButton" Content="Refresh inputs" Click="OnRefresh" Style="{DynamicResource SecondaryButton}" Margin="0,0,9,0" />
+            <Button x:Name="StartButton" Content="Start preview" IsEnabled="False" Click="OnStart" Style="{DynamicResource AccentButton}" />
+        </StackPanel>
+    </StackPanel>
+</Window>

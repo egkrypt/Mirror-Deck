@@ -1,0 +1,68 @@
+name: MirrorDeck CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  dotnet-build-and-test:
+    name: Build .NET 10 (x64 & ARM64) + Unit Tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build Windows x64
+        run: dotnet build src/MirrorDeck.App/MirrorDeck.App.csproj -c Release -a x64
+
+      - name: Build Windows ARM64
+        run: dotnet build src/MirrorDeck.App/MirrorDeck.App.csproj -c Release -a arm64
+
+      - name: Run C# Unit Tests
+        run: dotnet run --project tests/MirrorDeck.Tests/MirrorDeck.Tests.csproj -c Release
+
+  native-x64-build:
+    name: Build MirrorDeck.Native (x64) + Native & Fuzz Smoke Tests
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup MSYS2 UCRT64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            make diffutils
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-nasm
+            mingw-w64-ucrt-x86_64-libplist
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-cmake
+
+      - name: Checkout pinned UxPlay & FFmpeg 7.1.6
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          mkdir -p .deps
+          git clone https://github.com/FDH2/UxPlay.git .deps/UxPlay
+          git -C .deps/UxPlay checkout dcbeb072d537521037d9a3f99e9ce00cf0a93b71
+          curl -fL https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz -o .deps/ffmpeg-7.1.6.tar.xz
+          echo "d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f  .deps/ffmpeg-7.1.6.tar.xz" | sha256sum -c -
+          tar -xf .deps/ffmpeg-7.1.6.tar.xz -C .deps
+          bash spikes/ffmpeg-build.sh .deps/ffmpeg-7.1.6 .deps/ffmpeg-install
+
+      - name: Build MirrorDeck.Native & Run Native + Fuzz Smoke Tests
+        run: |
+          .\scripts\build-native.ps1 -CMake C:\msys64\ucrt64\bin\cmake.exe -MinGW C:\msys64\ucrt64 -SkipStage
+          & .\artifacts\native-x64\MirrorDeck.NativeTests.exe
+          & .\artifacts\native-x64\MirrorDeck.FuzzSmoke.exe

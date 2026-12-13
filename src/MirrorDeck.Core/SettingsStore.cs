@@ -1,0 +1,149 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace MirrorDeck.Core;
+
+public sealed class AppSettings
+{
+    public string DisplayName { get; set; } = Environment.MachineName;
+    public bool StartWithWindows { get; set; }
+    public ThemePreference Theme { get; set; } = ThemePreference.System;
+
+    // Quality
+    public QualityPreset Preset { get; set; } = QualityPreset.Balanced;
+    public int MaxWidth { get; set; } = 1920;
+    public int MaxHeight { get; set; } = 1080;
+    public int MaxFps { get; set; } = 60;
+    public bool AllowH265 { get; set; } = true;
+    public bool LowLatency { get; set; } = true;
+    public ScalingMode Scaling { get; set; } = ScalingMode.Bicubic;
+    public bool ForceSoftwareDecode { get; set; }
+
+    // Audio
+    public bool AudioEnabled { get; set; } = true;
+    public bool AudioMuted { get; set; }
+    public float AudioVolume { get; set; } = 1.0f;
+    public string AudioDeviceId { get; set; } = string.Empty;
+    public int AirPlayAudioBufferMs { get; set; } = 220;
+    public AirPlayAudioRoute AirPlayAudioRoute { get; set; } = AirPlayAudioRoute.PcOnly;
+
+    // Apple AirPlay
+    public bool AirPlayEnabled { get; set; } = true;
+    public AirPlayPinMode AirPlayPinMode { get; set; } = AirPlayPinMode.Off;
+    public bool AirPlayAllowAudioOnly { get; set; } = true;
+    public ushort AirPlayRaopPort { get; set; } = 7000;
+    public ushort AirPlayMirrorPort { get; set; } = 7100;
+    public string PreferredLanIpv4 { get; set; } = string.Empty;
+
+    // Android Miracast
+    public bool MiracastEnabled { get; set; } = true;
+
+    // Security
+    public bool RequireApproval { get; set; } = true;
+    public bool AskEveryTime { get; set; }
+
+    public void ApplyPreset(QualityPreset preset)
+    {
+        Preset = preset;
+        switch (preset)
+        {
+            case QualityPreset.Performance:
+                MaxWidth = 1280; MaxHeight = 720; MaxFps = 30; AllowH265 = false;
+                break;
+            case QualityPreset.Balanced:
+                MaxWidth = 1920; MaxHeight = 1080; MaxFps = 60; AllowH265 = false;
+                break;
+            case QualityPreset.Quality:
+                MaxWidth = 2560; MaxHeight = 1440; MaxFps = 60; AllowH265 = true;
+                break;
+            case QualityPreset.Ultra:
+                MaxWidth = 3840; MaxHeight = 2160; MaxFps = 60; AllowH265 = true;
+                break;
+            case QualityPreset.Custom:
+                break;
+        }
+    }
+
+    public VideoSettingsDto ToVideoSettingsDto(int rotationDegrees = 0, bool fillMode = false) => new(
+        Math.Clamp(MaxWidth, 640, 3840),
+        Math.Clamp(MaxHeight, 480, 2160),
+        Math.Clamp(MaxFps, 15, 60),
+        AllowH265,
+        LowLatency,
+        Scaling,
+        ForceSoftwareDecode,
+        rotationDegrees,
+        fillMode);
+
+    public AudioSettingsDto ToAudioSettingsDto() => new(
+        AudioEnabled && AirPlayAudioRoute != AirPlayAudioRoute.DeviceOnly,
+        AudioMuted,
+        Math.Clamp(AudioVolume, 0f, 1f),
+        AudioDeviceId ?? string.Empty,
+        Math.Clamp(AirPlayAudioBufferMs, 120, 450));
+
+    public AirPlayStartDto ToAirPlayStartDto(bool loopbackOnly = false, bool suppressDiscovery = false) => new(
+        ToVideoSettingsDto(),
+        AirPlayPinMode,
+        AirPlayAllowAudioOnly,
+        RequireApproval,
+        AskEveryTime,
+        loopbackOnly,
+        suppressDiscovery,
+        AirPlayRaopPort,
+        AirPlayMirrorPort,
+        new ushort[] { 6000, 6001, 7011 },
+        PreferredLanIpv4 ?? string.Empty,
+        false);
+}
+
+public sealed class SettingsStore
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() }
+    };
+
+    public string DataDirectory { get; }
+    public string SettingsPath { get; }
+
+    public SettingsStore(string? dataDirectory = null)
+    {
+        DataDirectory = string.IsNullOrWhiteSpace(dataDirectory)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MirrorDeck")
+            : dataDirectory;
+        SettingsPath = Path.Combine(DataDirectory, "settings.json");
+    }
+
+    public AppSettings Load()
+    {
+        try
+        {
+            if (File.Exists(SettingsPath))
+            {
+                string json = File.ReadAllText(SettingsPath);
+                var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+                if (loaded is not null)
+                {
+                    if (string.IsNullOrWhiteSpace(loaded.DisplayName))
+                        loaded.DisplayName = Environment.MachineName;
+                    return loaded;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            // Fall back to safe defaults if file is corrupted or unreadable
+        }
+        return new AppSettings();
+    }
+
+    public void Save(AppSettings settings)
+    {
+        Directory.CreateDirectory(DataDirectory);
+        string temp = SettingsPath + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(settings, JsonOptions));
+        File.Move(temp, SettingsPath, overwrite: true);
+    }
+}

@@ -1,0 +1,371 @@
+<Window x:Class="MirrorDeck.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MirrorDeck" Width="1000" Height="720" MinWidth="760" MinHeight="540"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        Background="{DynamicResource AppBgBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Minimal Navigation Header -->
+        <Border Grid.Row="0" Padding="28,18,28,14" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <!-- Right controls: Editable PC Name + Open test video -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Visible as:" VerticalAlignment="Center" Margin="0,0,8,0"
+                               FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBox x:Name="HeaderDisplayNameBox" Width="170" Padding="10,6" FontSize="13"
+                             Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                             BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                             LostFocus="OnDisplayNameCommitted" KeyDown="OnDisplayNameKeyDown"
+                             AutomationProperties.Name="PC Display Name" />
+                </StackPanel>
+
+                <!-- Left brand + Ready Pulse + Home/Settings switch -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Grid Width="28" Height="28" Margin="0,0,10,0" VerticalAlignment="Center">
+                        <Ellipse x:Name="PulseRing" Width="28" Height="28" Stroke="{DynamicResource AccentBrush}"
+                                 StrokeThickness="2" Opacity="0.0" RenderTransformOrigin="0.5,0.5">
+                            <Ellipse.RenderTransform>
+                                <ScaleTransform x:Name="PulseScale" ScaleX="0.6" ScaleY="0.6" />
+                            </Ellipse.RenderTransform>
+                        </Ellipse>
+                        <Ellipse x:Name="StatusDot" Width="10" Height="10" Fill="#3DDC84" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Grid>
+                    <TextBlock Text="MirrorDeck" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,22,0" />
+                    <RadioButton x:Name="HomeNavBtn" Content="Home" IsChecked="True" GroupName="MainNav"
+                                 Style="{DynamicResource NavTab}" Checked="OnNavChanged" Margin="0,0,4,0"
+                                 AutomationProperties.Name="Home view" />
+                    <RadioButton x:Name="SettingsNavBtn" Content="Settings" GroupName="MainNav"
+                                 Style="{DynamicResource NavTab}" Checked="OnNavChanged"
+                                 AutomationProperties.Name="Settings view" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main Content Host (animated transitions) -->
+        <Grid x:Name="ContentHost" Grid.Row="1">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="PageSlideTransform" Y="0" />
+            </Grid.RenderTransform>
+
+            <!-- HOME VIEW -->
+            <ScrollViewer x:Name="HomeView" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="32,24,32,24">
+                    <TextBlock x:Name="HeroTitle" Text="Connect a device" FontSize="34" FontWeight="SemiBold" />
+                    <TextBlock x:Name="HeroSubtitle" Text="Mirror from an Apple device, use Samsung Smart View, or open a wired capture input."
+                               FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,5,0,22" TextWrapping="Wrap" />
+
+                    <!-- Engine recovery / warning banner -->
+                    <Border x:Name="EngineStatusBanner" Visibility="Collapsed" Margin="0,0,0,16"
+                            Background="#33F59E0B" BorderBrush="#88F59E0B" BorderThickness="1"
+                            CornerRadius="12" Padding="14,10">
+                        <TextBlock x:Name="EngineStatusBannerText" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13.5" TextWrapping="Wrap" />
+                    </Border>
+
+                    <!-- Two Side-by-Side Mode Cards -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="18" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Apple AirPlay Card -->
+                        <Border Grid.Column="0" Background="{DynamicResource CardBgBrush}"
+                                BorderBrush="{DynamicResource AppleGlowBrush}" BorderThickness="1.5"
+                                CornerRadius="16" Padding="24">
+                            <StackPanel>
+                                <DockPanel>
+                                    <CheckBox x:Name="AirPlayCardToggle" DockPanel.Dock="Right" IsChecked="True"
+                                              Style="{DynamicResource ToggleSwitch}" Click="OnAirPlayToggleChanged"
+                                              AutomationProperties.Name="Enable Apple AirPlay receiver" />
+                                    <StackPanel>
+                                        <TextBlock Text="Apple · AirPlay" FontSize="22" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="AirPlayCardStatus" Text="Starting…" FontSize="13.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource AccentBrush}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="12" Padding="16" Margin="0,18,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="How to connect" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="AirPlayGuideText" FontSize="13.5" LineHeight="22" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock Text="AirPlay audio" FontSize="12.5" FontWeight="SemiBold" Margin="0,16,0,5" />
+                                <ComboBox x:Name="AirPlayAudioRouteCombo" SelectionChanged="OnAirPlayAudioRouteChanged"
+                                          AutomationProperties.Name="AirPlay audio route" MinHeight="30">
+                                    <ComboBoxItem Content="PC only" Tag="PcOnly" />
+                                    <ComboBoxItem Content="iPad / iPhone only · set on device" Tag="DeviceOnly" />
+                                    <ComboBoxItem Content="PC and iPad / iPhone · where supported" Tag="PcAndDevice" />
+                                </ComboBox>
+                                <TextBlock x:Name="AirPlayAudioRouteHint" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="0,7,0,0" TextWrapping="Wrap" />
+                                <TextBlock x:Name="AirPlayMetaText" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="0,12,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Android Miracast Card -->
+                        <Border Grid.Column="2" Background="{DynamicResource CardBgBrush}"
+                                BorderBrush="{DynamicResource AndroidGlowBrush}" BorderThickness="1.5"
+                                CornerRadius="16" Padding="24">
+                            <StackPanel>
+                                <DockPanel>
+                                    <CheckBox x:Name="MiracastCardToggle" DockPanel.Dock="Right" IsChecked="True"
+                                              Style="{DynamicResource ToggleSwitch}" Click="OnMiracastToggleChanged"
+                                              AutomationProperties.Name="Enable Android Miracast receiver" />
+                                    <StackPanel>
+                                        <TextBlock Text="Android · Cast" FontSize="22" FontWeight="SemiBold" />
+                                        <TextBlock x:Name="MiracastCardStatus" Text="Checking adapter…" FontSize="13.5" FontWeight="SemiBold"
+                                                   Foreground="#3DDC84" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="12" Padding="16" Margin="0,18,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="How to connect" FontSize="12.5" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="MiracastGuideText" FontSize="13.5" LineHeight="22" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+
+                                <TextBlock x:Name="MiracastDetailsText" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                                           Margin="0,12,0,0" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1" CornerRadius="16" Padding="22,17" Margin="0,16,0,0">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Open capture input" Click="OnOpenWiredCapture"
+                                    Style="{DynamicResource SecondaryButton}" Margin="14,0,0,0" VerticalAlignment="Center" />
+                            <StackPanel>
+                                <TextBlock Text="Wired capture" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="Connect the device’s HDMI output to a USB capture card on this PC."
+                                           FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- Actionable Network & Device Health Section -->
+                    <StackPanel x:Name="DiagnosticsSection" Margin="0,22,0,0">
+                        <DockPanel Margin="0,0,0,8">
+                            <Button DockPanel.Dock="Right" Content="Refresh check" Click="OnRefreshDiagnostics"
+                                    Style="{DynamicResource SecondaryButton}" Padding="10,4" MinHeight="28" FontSize="12" />
+                            <TextBlock Text="Network &amp; device health" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <StackPanel x:Name="DiagnosticsList" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- SETTINGS VIEW -->
+            <Grid x:Name="SettingsView" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="200" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Left Settings Categories -->
+                <Border Grid.Column="0" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,1,0" Padding="14,20">
+                    <StackPanel>
+                        <RadioButton x:Name="TabGeneral" Content="General" IsChecked="True" GroupName="SettingsNav" Style="{DynamicResource NavTab}" Checked="OnSettingsTabChanged" Margin="0,2" />
+                        <RadioButton x:Name="TabQuality" Content="Quality" GroupName="SettingsNav" Style="{DynamicResource NavTab}" Checked="OnSettingsTabChanged" Margin="0,2" />
+                        <RadioButton x:Name="TabApple" Content="Apple · AirPlay" GroupName="SettingsNav" Style="{DynamicResource NavTab}" Checked="OnSettingsTabChanged" Margin="0,2" />
+                        <RadioButton x:Name="TabAndroid" Content="Android · Cast" GroupName="SettingsNav" Style="{DynamicResource NavTab}" Checked="OnSettingsTabChanged" Margin="0,2" />
+                        <RadioButton x:Name="TabSecurity" Content="Security" GroupName="SettingsNav" Style="{DynamicResource NavTab}" Checked="OnSettingsTabChanged" Margin="0,2" />
+                        <RadioButton x:Name="TabAbout" Content="About" GroupName="SettingsNav" Style="{DynamicResource NavTab}" Checked="OnSettingsTabChanged" Margin="0,2" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Right Settings Panels -->
+                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="28,22">
+                    <StackPanel MaxWidth="640" HorizontalAlignment="Left">
+                        <!-- GENERAL -->
+                        <StackPanel x:Name="PanelGeneral">
+                            <TextBlock Text="General" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,16" />
+                            <TextBlock Text="PC display name" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <TextBox x:Name="SettingsDisplayNameBox" Margin="0,6,0,16" Padding="10,7" Width="320" HorizontalAlignment="Left"
+                                     Background="{DynamicResource SurfaceBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                     BorderBrush="{DynamicResource BorderSubtleBrush}" LostFocus="OnSettingsDisplayNameCommitted" />
+
+                            <CheckBox x:Name="StartWithWindowsToggle" Content="Start MirrorDeck with Windows (minimized to tray)"
+                                      Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,18" Click="OnStartWithWindowsChanged" />
+
+                            <TextBlock Text="Theme" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox x:Name="ThemeCombo" Width="220" HorizontalAlignment="Left" Margin="0,6,0,16"
+                                      SelectionChanged="OnThemeChanged">
+                                <ComboBoxItem Content="Follow Windows" Tag="System" />
+                                <ComboBoxItem Content="Dark" Tag="Dark" />
+                                <ComboBoxItem Content="Light" Tag="Light" />
+                            </ComboBox>
+
+                            <TextBlock x:Name="ReducedMotionNote" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- QUALITY -->
+                        <StackPanel x:Name="PanelQuality" Visibility="Collapsed">
+                            <TextBlock Text="Video &amp; Audio Quality" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,14" />
+
+                            <TextBlock Text="Preset" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox x:Name="PresetCombo" Width="280" HorizontalAlignment="Left" Margin="0,6,0,14" SelectionChanged="OnQualityChanged">
+                                <ComboBoxItem Content="Performance (720p · 30 fps)" Tag="Performance" />
+                                <ComboBoxItem Content="Balanced — Recommended (1080p · 60 fps)" Tag="Balanced" />
+                                <ComboBoxItem Content="Quality (1440p · 60 fps · H.265)" Tag="Quality" />
+                                <ComboBoxItem Content="Ultra (4K · 60 fps · H.265)" Tag="Ultra" />
+                                <ComboBoxItem Content="Custom" Tag="Custom" />
+                            </ComboBox>
+
+                            <Grid x:Name="CustomQualityRow" Margin="0,0,0,14">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Max resolution" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <ComboBox x:Name="ResolutionCombo" Width="170" Margin="0,4,0,0" SelectionChanged="OnQualityChanged">
+                                        <ComboBoxItem Content="1280 × 720 (720p)" Tag="1280x720" />
+                                        <ComboBoxItem Content="1920 × 1080 (1080p)" Tag="1920x1080" />
+                                        <ComboBoxItem Content="2560 × 1440 (1440p)" Tag="2560x1440" />
+                                        <ComboBoxItem Content="3840 × 2160 (4K)" Tag="3840x2160" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Max FPS" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <ComboBox x:Name="FpsCombo" Width="120" Margin="0,4,0,0" SelectionChanged="OnQualityChanged">
+                                        <ComboBoxItem Content="30 fps" Tag="30" />
+                                        <ComboBoxItem Content="60 fps" Tag="60" />
+                                    </ComboBox>
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="10" Padding="14" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                               Text="• AirPlay: advertises maximum resolution and FPS; iOS chooses the final stream dimensions and bitrate automatically (changing restarts the AirPlay listener)." />
+                                    <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                               Text="• Miracast: suggests target resolution and bitrate; your Android phone negotiates the final stream (typically up to 1080p60)." />
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Scaling filter (GPU shader)" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox x:Name="ScalingCombo" Width="240" HorizontalAlignment="Left" Margin="0,6,0,14" SelectionChanged="OnQualityChanged">
+                                <ComboBoxItem Content="Bilinear (fastest)" Tag="Bilinear" />
+                                <ComboBoxItem Content="Bicubic (default)" Tag="Bicubic" />
+                                <ComboBoxItem Content="Lanczos (sharpest)" Tag="Lanczos" />
+                            </ComboBox>
+
+                            <CheckBox x:Name="LowLatencyToggle" Content="Low-latency frame pacing (present immediately; uncheck for Smooth jitter buffer)"
+                                      Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,12" Click="OnQualityToggleChanged" />
+                            <CheckBox x:Name="ForceSwDecodeToggle" Content="Force software video decoding (troubleshooting fallback)"
+                                      Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,16" Click="OnQualityToggleChanged" />
+
+                            <TextBlock Text="Audio output device" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox x:Name="AudioDeviceCombo" Width="340" HorizontalAlignment="Left" Margin="0,6,0,12" SelectionChanged="OnAudioDeviceChanged" />
+                            <CheckBox x:Name="AudioEnabledToggle" Content="Enable AirPlay audio on this PC"
+                                      Style="{DynamicResource ToggleSwitch}" Click="OnQualityToggleChanged" />
+                            <TextBlock Text="AirPlay audio buffer" FontSize="13" Margin="0,15,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox x:Name="AirPlayAudioBufferCombo" Width="250" HorizontalAlignment="Left" Margin="0,6,0,7"
+                                      AutomationProperties.Name="AirPlay audio buffer" SelectionChanged="OnAirPlayAudioBufferChanged">
+                                <ComboBoxItem Content="120 ms · Lower delay" Tag="120" />
+                                <ComboBoxItem Content="220 ms · Stable" Tag="220" />
+                                <ComboBoxItem Content="350 ms · Unsteady Wi-Fi" Tag="350" />
+                            </ComboBox>
+                            <TextBlock Text="A larger buffer absorbs interruptions in packet delivery. The picture is paced to match."
+                                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12.5" TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- APPLE -->
+                        <StackPanel x:Name="PanelApple" Visibility="Collapsed">
+                            <TextBlock Text="Apple · AirPlay" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,14" />
+                            <CheckBox x:Name="AppleEnableToggle" Content="Enable AirPlay receiver on local network"
+                                      Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,16" Click="OnAppleSettingsChanged" />
+                            <TextBlock Text="Pairing PIN mode" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            <ComboBox x:Name="PinModeCombo" Width="260" HorizontalAlignment="Left" Margin="0,6,0,14" SelectionChanged="OnAppleComboChanged">
+                                <ComboBoxItem Content="Off (approval prompt only)" Tag="Off" />
+                                <ComboBoxItem Content="Show 4-digit PIN on first connection" Tag="FirstTime" />
+                                <ComboBoxItem Content="Show new PIN every connection" Tag="EveryTime" />
+                            </ComboBox>
+                            <CheckBox x:Name="AllowH265Toggle" Content="Advertise H.265 / HEVC (required for 4K AirPlay mirroring)"
+                                      Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,12" Click="OnAppleSettingsChanged" />
+                            <CheckBox x:Name="AllowAudioOnlyToggle" Content="Accept audio-only AirPlay streaming (music)"
+                                      Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,16" Click="OnAppleSettingsChanged" />
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                       Text="Default ports: TCP 7000, 7001, 7100 · UDP 5353 (mDNS), 6000, 6001, 7011. Firewall rules should be scoped to Private networks." />
+                            <Button Content="Configure Private Firewall Rules" Click="OnConfigureFirewallClick"
+                                    Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,12,0,0" />
+                        </StackPanel>
+
+                        <!-- ANDROID -->
+                        <StackPanel x:Name="PanelAndroid" Visibility="Collapsed">
+                            <TextBlock Text="Android · Cast (Miracast)" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,14" />
+                            <CheckBox x:Name="AndroidEnableToggle" Content="Enable Miracast receiver (Samsung Smart View)"
+                                      Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,16" Click="OnAndroidSettingsChanged" />
+                            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="10" Padding="14" Margin="0,0,0,14">
+                                <TextBlock x:Name="AndroidAdapterReport" FontFamily="Consolas" FontSize="12.5" TextWrapping="Wrap" />
+                            </Border>
+                            <TextBlock FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                                       Text="Miracast connects over Wi-Fi Direct and requires a Windows Wi-Fi adapter that supports Wireless Display reception. Samsung Galaxy (Smart View) and many Android phones support Miracast; Google Pixel phones only support Google Cast and cannot connect without a phone app." />
+                            <Button Content="Open Windows 'Projecting to this PC' settings" Click="OnOpenProjectingSettings"
+                                    Style="{DynamicResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,14,0,0" />
+                        </StackPanel>
+
+                        <!-- SECURITY -->
+                        <StackPanel x:Name="PanelSecurity" Visibility="Collapsed">
+                            <TextBlock Text="Security &amp; Trusted Devices" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,14" />
+                            <CheckBox x:Name="RequireApprovalToggle" Content="Require on-screen approval before a new device mirrors"
+                                      Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,12" Click="OnSecuritySettingsChanged" />
+                            <CheckBox x:Name="AskEveryTimeToggle" Content="Ask before every connection (even trusted devices)"
+                                      Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,18" Click="OnSecuritySettingsChanged" />
+
+                            <DockPanel Margin="0,0,0,10">
+                                <Button DockPanel.Dock="Right" Content="Clear all pairings" Click="OnClearTrustClick"
+                                        Style="{DynamicResource SecondaryButton}" Padding="10,4" MinHeight="30" FontSize="12.5" />
+                                <TextBlock Text="Trusted devices" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <StackPanel x:Name="TrustedDevicesPanel" />
+                        </StackPanel>
+
+                        <!-- ABOUT -->
+                        <StackPanel x:Name="PanelAbout" Visibility="Collapsed">
+                            <TextBlock Text="About MirrorDeck" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,8" />
+                            <TextBlock Text="Version 1.0.0 · Free &amp; Open Source (GPL-3.0) · Windows x64 / ARM64"
+                                       FontSize="13.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,16" />
+                            <TextBlock FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,16"
+                                       Text="Built with UxPlay core (GPL-3.0), FFmpeg 7.1.6 (LGPL-2.1+), OpenSSL 3 (Apache-2.0), libplist (LGPL-2.1+), Direct3D 11, WASAPI, and Windows Miracast. Local network only — no accounts, no cloud, and zero telemetry." />
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="CopyDiagBtn" Content="Copy diagnostics" Click="OnCopyDiagnosticsClick"
+                                        Style="{DynamicResource AccentButton}" Margin="0,0,10,0" />
+                                <Button Content="Open test video" Click="ChooseVideo" Style="{DynamicResource SecondaryButton}" Margin="0,0,8,0" />
+                                <Button Content="Open data &amp; logs folder" Click="OnOpenDataFolderClick"
+                                        Style="{DynamicResource SecondaryButton}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <!-- Minimal Footer Bar -->
+        <Border Grid.Row="2" Padding="28,10" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <TextBlock x:Name="FooterNetworkText" DockPanel.Dock="Right" FontSize="12"
+                           Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                <TextBlock x:Name="FooterQualityText" FontSize="12"
+                           Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

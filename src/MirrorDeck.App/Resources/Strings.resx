@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve"><value>MirrorDeck</value></data>
+  <data name="HomeReadyTitle" xml:space="preserve"><value>Ready to mirror</value></data>
+  <data name="AppleCardTitle" xml:space="preserve"><value>Apple · AirPlay</value></data>
+  <data name="AndroidCardTitle" xml:space="preserve"><value>Android · Cast</value></data>
+  <data name="AppleGuide" xml:space="preserve"><value>1. Open Control Center on iPhone, iPad, or Mac.&#x0A;2. Tap Screen Mirroring.&#x0A;3. Select this PC name to start mirroring.</value></data>
+  <data name="AndroidGuide" xml:space="preserve"><value>1. Open Quick Settings on your Samsung Galaxy phone.&#x0A;2. Tap Smart View (or Wireless Display / Cast).&#x0A;3. Select this PC name. Note: Google Pixel phones do not include Miracast.</value></data>
+  <data name="ProtectedContentHint" xml:space="preserve"><value>Some streaming and banking apps block screen sharing and appear black.</value></data>
+  <data name="ReconnectingEngine" xml:space="preserve"><value>Engine stopped unexpectedly — reconnecting…</value></data>
+  <data name="AirPlayQualityNote" xml:space="preserve"><value>AirPlay: advertises maximum resolution and FPS; iOS chooses the final stream and bitrate. Changing this restarts the AirPlay listener.</value></data>
+  <data name="MiracastQualityNote" xml:space="preserve"><value>Miracast: suggests target size and bitrate; the Android sender negotiates the final stream settings.</value></data>
+</root>

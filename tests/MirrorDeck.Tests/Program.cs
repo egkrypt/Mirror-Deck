@@ -1,0 +1,118 @@
+using System.Buffers.Binary;
+using MirrorDeck.Core;
+using MirrorDeck.Miracast;
+
+int failures = 0;
+
+void Expect(bool cond, string message)
+{
+    if (!cond)
+    {
+        Console.Error.WriteLine($"FAIL: {message}");
+        failures++;
+    }
+}
+
+string tempRoot = Path.Combine(Path.GetTempPath(), "MirrorDeck-Tests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(tempRoot);
+
+try
+{
+    Console.WriteLine("[Test] SettingsStore presets, persistence, and corrupt-file recovery...");
+    var store = new SettingsStore(tempRoot);
+    var s = store.Load();
+    Expect(s.Preset == QualityPreset.Balanced && s.MaxWidth == 1920 && s.MaxFps == 60, "Default preset is Balanced 1080p60");
+    Expect(s.AirPlayAudioRoute == AirPlayAudioRoute.PcOnly && s.ToAudioSettingsDto().BufferMs == 220,
+        "AirPlay defaults to PC output with stable buffering");
+
+    s.ApplyPreset(QualityPreset.Ultra);
+    Expect(s.MaxWidth == 3840 && s.MaxHeight == 2160 && s.MaxFps == 60 && s.AllowH265, "Ultra preset sets 4K60 H.265");
+    s.DisplayName = "LivingRoom-PC";
+    s.Scaling = ScalingMode.Lanczos;
+    s.AskEveryTime = true;
+    s.AirPlayAudioRoute = AirPlayAudioRoute.DeviceOnly;
+    s.AirPlayAudioBufferMs = 350;
+    store.Save(s);
+
+    var reloaded = store.Load();
+    Expect(reloaded.DisplayName == "LivingRoom-PC" && reloaded.Preset == QualityPreset.Ultra &&
+           reloaded.Scaling == ScalingMode.Lanczos && reloaded.AskEveryTime, "Settings persist across reloads");
+    Expect(reloaded.AirPlayAudioRoute == AirPlayAudioRoute.DeviceOnly && !reloaded.ToAudioSettingsDto().Enabled &&
+           reloaded.ToAudioSettingsDto().BufferMs == 350, "Device-only mutes PC output and preserves the buffer choice");
+    reloaded.AirPlayAudioRoute = AirPlayAudioRoute.PcAndDevice;
+    Expect(reloaded.ToAudioSettingsDto().Enabled, "Simultaneous routing keeps PC playback available");
+
+    File.WriteAllText(store.SettingsPath, "{ invalid json");
+    var recovered = store.Load();
+    Expect(!string.IsNullOrWhiteSpace(recovered.DisplayName), "Corrupted settings file falls back cleanly");
+
+    Console.WriteLine("[Test] TrustStore CRUD, AirPlay keys, and per-device window placement...");
+    var trust = new TrustStore(tempRoot);
+    trust.TrustDevice("AA:BB:CC:DD:EE:01", "pk-base64-one", "Demo iPhone", ReceiverMode.AirPlay);
+    trust.TrustDevice("AA:BB:CC:DD:EE:02", string.Empty, "Galaxy S25", ReceiverMode.Miracast);
+    Expect(trust.IsTrusted("AA:BB:CC:DD:EE:01", ReceiverMode.AirPlay), "AirPlay device trusted");
+    Expect(trust.IsTrusted("AA:BB:CC:DD:EE:02", ReceiverMode.Miracast), "Miracast device trusted");
+    Expect(!trust.IsTrusted("AA:BB:CC:DD:EE:02", ReceiverMode.AirPlay), "Mode separation enforced");
+    Expect(trust.GetAirPlayPublicKeys().Contains("pk-base64-one") &&
+           trust.GetAirPlayPublicKeys().Contains("AA:BB:CC:DD:EE:01"), "AirPlay public keys and device ID extracted");
+
+    trust.SaveWindowPlacement("AA:BB:CC:DD:EE:01", new WindowPlacement(120, 80, 1280, 720, false));
+    Expect(trust.Rename("AA:BB:CC:DD:EE:01", "Work iPhone"), "Rename succeeds");
+
+    var trustReloaded = new TrustStore(tempRoot);
+    var savedDevice = trustReloaded.GetAll().Single(d => d.DeviceId == "AA:BB:CC:DD:EE:01");
+    Expect(savedDevice.Name == "Work iPhone" && savedDevice.Placement is { Width: 1280, Height: 720 }, "TrustStore + placement persisted");
+    Expect(trustReloaded.Remove("AA:BB:CC:DD:EE:01") && !trustReloaded.IsTrusted("AA:BB:CC:DD:EE:01", ReceiverMode.AirPlay), "Remove deletes device");
+    trustReloaded.ClearAll();
+    Expect(trustReloaded.GetAll().Count == 0, "ClearAll removes all pairings");
+
+    Console.WriteLine("[Test] EngineProtocol framing, round-trip, and bounds validation...");
+    using (var ms = new MemoryStream())
+    using (var writeLock = new SemaphoreSlim(1, 1))
+    {
+        var cmd = new EngineCommand(EngineProtocol.Version, "StartAirPlay",
+            AirPlay: s.ToAirPlayStartDto(loopbackOnly: true));
+        await EngineProtocol.WriteAsync(ms, cmd, writeLock, CancellationToken.None);
+        ms.Position = 0;
+        var parsed = await EngineProtocol.ReadAsync<EngineCommand>(ms, CancellationToken.None);
+        Expect(parsed is not null && parsed.Type == "StartAirPlay" && parsed.AirPlay is { LoopbackOnly: true }, "EngineCommand round-trip");
+        Expect(await EngineProtocol.ReadAsync<EngineCommand>(ms, CancellationToken.None) is null, "Clean EOF returns null");
+    }
+
+    using (var badStream = new MemoryStream())
+    {
+        var badHeader = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(badHeader, 1024 * 1024); // > 256 KB max
+        badStream.Write(badHeader);
+        badStream.Position = 0;
+        bool threw = false;
+        try { await EngineProtocol.ReadAsync<EngineCommand>(badStream, CancellationToken.None); }
+        catch (InvalidDataException) { threw = true; }
+        Expect(threw, "Oversized IPC frame rejected");
+    }
+
+    Console.WriteLine("[Test] NetworkDiagnostics private IPv4 and diagnostics report...");
+    Expect(NetworkDiagnostics.IsPrivateIpv4("192.168.1.50"), "192.168/16 is private");
+    Expect(NetworkDiagnostics.IsPrivateIpv4("10.0.0.4"), "10/8 is private");
+    Expect(NetworkDiagnostics.IsPrivateIpv4("172.16.5.1"), "172.16/12 is private");
+    Expect(!NetworkDiagnostics.IsPrivateIpv4("8.8.8.8"), "8.8.8.8 is public");
+    Expect(!NetworkDiagnostics.IsPrivateIpv4("not-an-ip"), "invalid IP rejected");
+
+    var cap = MiracastController.InspectCapability();
+    var net = NetworkDiagnostics.Inspect(cap.IsSupported, cap.HasExternalConflict);
+    string report = NetworkDiagnostics.BuildDiagnosticsReport(s, net, cap.DiagnosticReport, "Ready", "1.0.0");
+    Expect(report.Contains("MirrorDeck Diagnostics", StringComparison.Ordinal) &&
+           report.Contains("Miracast:", StringComparison.Ordinal), "Diagnostics report formatted");
+}
+finally
+{
+    try { Directory.Delete(tempRoot, recursive: true); } catch { }
+}
+
+if (failures == 0)
+{
+    Console.WriteLine("ALL C# UNIT TESTS PASSED.");
+    return 0;
+}
+Console.Error.WriteLine($"C# UNIT TESTS FAILED ({failures} failure(s)).");
+return 1;

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WiX v5 MSI installer authoring for MirrorDeck.
+     Build after choosing MSI vs MSIX (item 4.3) with:
+       wix build installer/wix/MirrorDeck.wxs -ext WixToolset.Firewall.wixext -d PublishDir=artifacts/dist/MirrorDeck-1.0.0-win-x64 -o artifacts/dist/MirrorDeck-1.0.0-win-x64.msi
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
+  <Package Name="MirrorDeck"
+           Manufacturer="MirrorDeck Contributors"
+           Version="1.0.0.0"
+           UpgradeCode="7B64C5A1-6E79-4E37-A14E-3165B92C7B01"
+           Scope="perMachine">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of MirrorDeck is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Optional clean user-data removal when REMOVEUSERDATA=1 is passed at uninstall -->
+    <Property Id="REMOVEUSERDATA" Value="0" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="MirrorDeck" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="MirrorDeck" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Component Id="MainExe" Guid="9C24B4A2-19E1-4F90-9A05-06B47F60B001">
+        <File Id="MirrorDeckAppExe" Source="$(var.PublishDir)\MirrorDeck.App.exe" KeyPath="yes" />
+        <Shortcut Id="StartMenuShortcut"
+                  Directory="ApplicationProgramsFolder"
+                  Name="MirrorDeck"
+                  Description="Wireless screen-mirroring receiver (AirPlay &amp; Miracast)"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Advertise="yes" />
+      </Component>
+
+      <!-- Isolated engine executable with app-scoped Private-profile firewall rules -->
+      <Component Id="EngineExe" Guid="9C24B4A2-19E1-4F90-9A05-06B47F60B002">
+        <File Id="MirrorDeckEngineExe" Source="$(var.PublishDir)\MirrorDeck.Engine.exe" KeyPath="yes">
+          <fw:FirewallException Id="MirrorDeckAirPlayTcp"
+                                Name="MirrorDeck Engine (AirPlay TCP)"
+                                Description="Inbound AirPlay RTSP and mirroring TCP ports on Private networks."
+                                Protocol="tcp"
+                                Port="7000"
+                                Profile="private"
+                                Scope="localSubnet"
+                                IgnoreFailure="yes" />
+          <fw:FirewallException Id="MirrorDeckAirPlayMirrorTcp"
+                                Name="MirrorDeck Engine (AirPlay Mirror TCP)"
+                                Protocol="tcp"
+                                Port="7100"
+                                Profile="private"
+                                Scope="localSubnet"
+                                IgnoreFailure="yes" />
+          <fw:FirewallException Id="MirrorDeckAirPlayUdp"
+                                Name="MirrorDeck Engine (AirPlay UDP)"
+                                Protocol="udp"
+                                Port="6000"
+                                Profile="private"
+                                Scope="localSubnet"
+                                IgnoreFailure="yes" />
+        </File>
+      </Component>
+
+      <Files Include="$(var.PublishDir)\**">
+        <Exclude Files="$(var.PublishDir)\MirrorDeck.App.exe" />
+        <Exclude Files="$(var.PublishDir)\MirrorDeck.Engine.exe" />
+      </Files>
+    </ComponentGroup>
+
+    <Component Id="RemoveStartMenuFolder" Directory="ApplicationProgramsFolder" Guid="9C24B4A2-19E1-4F90-9A05-06B47F60B003">
+      <RemoveFolder Id="CleanStartMenuFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\MirrorDeck" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+    <Feature Id="MainFeature" Title="MirrorDeck" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="RemoveStartMenuFolder" />
+    </Feature>
+  </Package>
+</Wix>

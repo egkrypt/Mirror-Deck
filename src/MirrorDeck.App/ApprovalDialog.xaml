@@ -1,0 +1,49 @@
+<Window x:Class="MirrorDeck.App.ApprovalDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="MirrorDeck Connection Request"
+        Width="440" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        Topmost="True" ShowInTaskbar="False"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+    <Border Background="{DynamicResource CardBgBrush}"
+            BorderBrush="{DynamicResource BorderSubtleBrush}"
+            BorderThickness="1" CornerRadius="16" Padding="24" Margin="12">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.35" />
+        </Border.Effect>
+        <StackPanel>
+            <TextBlock x:Name="TitleText" Text="Connection Request"
+                       FontSize="20" FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock x:Name="MessageText" Margin="0,8,0,0" TextWrapping="Wrap"
+                       FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" />
+
+            <Border x:Name="PinContainer" Visibility="Collapsed" Margin="0,16,0,0"
+                    Background="{DynamicResource SurfaceBrush}" CornerRadius="12" Padding="18">
+                <StackPanel HorizontalAlignment="Center">
+                    <TextBlock Text="Enter this PIN on your device" HorizontalAlignment="Center"
+                               FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock x:Name="PinText" Text="0 0 0 0" HorizontalAlignment="Center"
+                               FontSize="38" FontWeight="Bold" Margin="0,6,0,0"
+                               Foreground="{DynamicResource AccentBrush}"
+                               AutomationProperties.Name="Pairing PIN" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel x:Name="ActionButtons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
+                <Button x:Name="DenyBtn" Content="Deny" Click="OnDeny" Margin="0,0,8,0"
+                        Style="{DynamicResource SecondaryButton}" AutomationProperties.Name="Deny connection" />
+                <Button x:Name="AllowOnceBtn" Content="Allow" Click="OnAllow" Margin="0,0,8,0"
+                        Style="{DynamicResource SecondaryButton}" AutomationProperties.Name="Allow once" />
+                <Button x:Name="AlwaysAllowBtn" Content="Always allow" Click="OnAlwaysAllow"
+                        Style="{DynamicResource AccentButton}" AutomationProperties.Name="Always allow device" />
+            </StackPanel>
+
+            <Button x:Name="DismissPinBtn" Visibility="Collapsed" Content="Close" Click="OnDeny"
+                    HorizontalAlignment="Right" Margin="0,18,0,0"
+                    Style="{DynamicResource SecondaryButton}" AutomationProperties.Name="Close PIN window" />
+        </StackPanel>
+    </Border>
+</Window>

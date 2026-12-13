@@ -1,0 +1,33 @@
+Remaining work for MirrorDeck (items completed and verified on this PC have been removed; see HANDOFF.md for the verified baseline).
+
+1. Live Apple AirPlay validation (same LAN)
+   1.1. Verify live iPad and iPhone mirroring on the same router after the HWND-readiness (`WaitForSurfaceHandleAsync`) and secondary-socket (`nohold=0` + `mirror_video_running`) fixes. Confirm picture renders immediately, stays connected after exiting Control Center, and handles audio lip-sync, orientation/rotation, disconnect, and reconnect cleanly.
+   1.2. Test audio-only AirPlay, PIN modes (First-time and Every-time), Always-allow trusted reconnection, and advertised resolution/FPS limits (H.264 and 4K60 H.265 on capable Apple devices).
+   1.3. Verify DNS-SD discovery and service removal from a second device on the LAN, adapter changes, and simultaneous Ethernet + Wi-Fi paths (both Bonjour and Windows DNS-SD API).
+   1.4. Test switching the PC network profile from Public to Private and validate the app-scoped Private-profile firewall rules (`scripts/configure-firewall.ps1`) with a live sender.
+   1.5. Repeat live AirPlay validation on iPad and Mac, including live timing and soak tests.
+   1.6. Recheck iPad audio on the audio-update build. Compare the 220 ms and 350 ms buffers with continuous speech or music, check lip-sync, and check which iPad speaker routes the sender actually offers. The native playout regression covers 120 ms delivery bursts and recovery after a real underrun.
+   1.7. Validate the new wired inputs with a USB HDMI capture card. Check video, the optional audio input, latency, unplug/replug, and clean stop. Built-in AirPlay still uses the network and does not provide iPad mouse or touch control.
+
+2. Native ARM64 & OS compatibility
+   2.1. Build native `MirrorDeck.Native.dll` (and pinned FFmpeg 7.1.6 / UxPlay / OpenSSL / libplist) for Windows ARM64 and extend `.github/workflows/ci.yml` to build and test ARM64 native binaries.
+   2.2. Verify x64 and ARM64 runtime behavior, Mica fallback, high contrast, screen-reader navigation, and multi-display/GPU hot-plug handling on physical Windows 11 ARM64 and Windows 10 22H2 machines.
+
+3. Live Miracast validation and installer format choice (hardware-blocked on this Ethernet-only PC)
+   3.1. Test on a Windows PC with a Wi-Fi Direct / Miracast-capable adapter (`netsh wlan show drivers` -> Wireless Display Supported: Yes/Yes).
+   3.2. Run `MirrorDeck.App.exe --miracast-session-test <report>` unpackaged vs packaged (using `installer/msix/Package.appxmanifest` with a dev test cert), and with the Windows Wireless Display optional feature absent vs installed. Verify actual listening status and coexistence with Project to this PC.
+   3.3. Choose MSI (`installer/wix/MirrorDeck.wxs`) or MSIX (`installer/msix/Package.appxmanifest`) based on item 3.2.
+   3.4. Validate the implemented `MirrorDeck.Miracast` receiver (`MiracastController` + `SharedD3DSurface` -> `MirrorDeck.Native` renderer), incoming authorization/PIN prompts, negotiated stream quality, and audio with live Samsung Smart View senders.
+
+4. Acceptance, security, fuzzing, and performance measurements
+   4.1. Measure live discovery and time-to-first-picture (<= 3 s) and glass-to-glass latency (<= 250 ms AirPlay, <= 200 ms Miracast).
+   4.2. Measure sustained 1080p60 CPU (<= 10%, 0 drops over 10 min), 4K60 CPU (<= 15%), and 4K memory (<= 300 MB) during live mirroring.
+   4.3. Run the full Apple, Samsung, Windows, and network matrix in `docs/PROJECT-PLAN.md` (2.4/5 GHz, Wi-Fi 6, mesh, guest/AP isolation, 2% packet loss / 50 ms jitter, reconnect, rotation).
+   4.4. Run 24-hour libFuzzer/ASan campaigns against `tests/fuzz/fuzz_dnssd_txt.cpp`, `tests/fuzz/fuzz_annexb.cpp`, and UxPlay RTSP/plist parsers, plus 4-hour live playback soak tests per mode (checking memory growth <= 20 MB).
+   4.5. Verify protected DRM content handling (Netflix / Apple TV+ / banking apps) live and perform a pre-release security/privacy audit.
+
+5. Final packaging and release
+   5.1. Build the chosen MSI or MSIX installer (x64 + ARM64) and ARM64 portable ZIP. Validate app-scoped Private-profile firewall rules, clean uninstall, and optional user-data removal on clean Windows 10 and 11 machines.
+   5.2. Resolve release code signing with the owner before public distribution (keep dev builds unsigned; use a self-signed test cert if testing MSIX).
+   5.3. Complete final v1.0 release checklist and publish GPL-3.0 corresponding source alongside release binaries.
+   5.4. Post-v1 backlog (tracked, out of v1 scope): MP4 recording, multi-device grid, best-effort AirPlay HLS.
