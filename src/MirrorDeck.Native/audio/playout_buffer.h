@@ -38,6 +38,17 @@ public:
         return enabled && !muted ? std::clamp(volume, 0.0f, 1.0f) * std::clamp(sender, 0.0f, 1.0f) : 0.0f;
     }
 
+    static void mix(float* samples, size_t frames, float gain, float balance, bool mono) {
+        const float left = gain * std::clamp(1.f - balance, 0.f, 1.f);
+        const float right = gain * std::clamp(1.f + balance, 0.f, 1.f);
+        for (size_t i = 0; i < frames; ++i) {
+            float l = samples[2*i], r = samples[2*i+1];
+            if (mono) l = r = (l + r) * 0.5f;
+            samples[2*i] = std::clamp(l * left, -1.f, 1.f);
+            samples[2*i+1] = std::clamp(r * right, -1.f, 1.f);
+        }
+    }
+
     size_t queued_frames() const { return queued_; }
     size_t target_frames() const { return target_; }
     bool playing() const { return playing_; }

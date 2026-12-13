@@ -6,6 +6,8 @@ using MirrorDeck.Core;
 using MirrorDeck.Engine;
 using MirrorDeck.Interop;
 
+using var installationLock = new Mutex(false, @"Local\MirrorDeck.KryptTechnologies.Running");
+
 if (args is ["--playback-pipe", var legacyPipe] &&
     legacyPipe.StartsWith(PlaybackProtocol.PipePrefix, StringComparison.Ordinal) &&
     Guid.TryParseExact(legacyPipe.AsSpan(PlaybackProtocol.PipePrefix.Length), "N", out _))

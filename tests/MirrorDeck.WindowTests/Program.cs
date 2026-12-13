@@ -1,4 +1,6 @@
 using System.IO;
+using System.Windows.Controls.Primitives;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -9,6 +11,9 @@ using MirrorDeck.Core;
 
 class Check
 {
+    [DllImport("user32.dll")]
+    private static extern bool GetClientRect(nint handle, out System.Drawing.Rectangle bounds);
+
     [STAThread]
     static int Main()
     {
@@ -48,6 +53,36 @@ class Check
                pl.Left = -12000;
                pl.Show();
                var ov = (PlayerOverlayWindow)type.GetField("overlay", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(pl);
+               await Task.Delay(180);
+               nint surface = (nint)type.GetProperty("SurfaceHandle").GetValue(pl);
+               if (!GetClientRect(surface, out var before)) throw new Exception("Missing video HWND");
+               var grip = (Thumb)ov.FindName("WindowGrip");
+               grip.RaiseEvent(new DragDeltaEventArgs(-220, -75) { RoutedEvent = Thumb.DragDeltaEvent });
+               type.GetMethod("UpdateVideoSize").Invoke(pl, [1080, 1920]);
+               await Task.Delay(400);
+               if (!GetClientRect(surface, out var after) || after.Width >= before.Width || after.Height >= before.Height ||
+                   pl.Width != 740 || pl.Height != 525 || Math.Abs(ov.ActualWidth - pl.ActualWidth) > 1)
+                   throw new Exception($"Video window resize failed {before} to {after} at {pl.Width}x{pl.Height}");
+               Console.WriteLine($"Video HWND resized {before.Width}x{before.Height} to {after.Width}x{after.Height}");
+               var level = (Slider)ov.FindName("VolumeSlider");
+               float volume = -1;
+               ov.AudioChanged += (_, a) => volume = a.Volume;
+               foreach (int percent in new[] { 0, 1, 25, 51, 99, 100 })
+               {
+                   level.Value = percent;
+                   if (Math.Abs(volume - percent / 100f) > .0001f) throw new Exception("Volume step failed");
+               }
+               foreach (string mode in new[] { "Fill", "Stretch", "Fit" })
+               {
+                   type.GetMethod("ToggleFillMode").Invoke(pl, null);
+                   if ((string)((Button)ov.FindName("FillModeBtn")).Content != mode) throw new Exception("Layout");
+               }
+               foreach (var (delta, label) in new[] { (500, "400%"), (-500, "50%"), (0, "100%") })
+               {
+                   type.GetMethod("ChangeZoom").Invoke(pl, [delta]);
+                   if ((string)((Button)ov.FindName("ZoomBtn")).Content != label) throw new Exception("Zoom");
+               }
+               Console.WriteLine("Volume, fit, fill, stretch and zoom controls OK");
                type.GetMethod("ToggleTopmost").Invoke(pl, null);
                pl.WindowState = WindowState.Minimized;
                await Task.Delay(100);
@@ -63,12 +98,28 @@ class Check
                if (((Border)ov.FindName("TopBar")).Visibility != Visibility.Collapsed) throw new Exception("header lost");
                pl.Close();
                Console.WriteLine("Player pin, restore and header persistence OK");
-               void Shot(string name)
+               void Shot(string name, params (string target, double dx, double dy)[] markers)
                {
                    win.UpdateLayout();
                    var el = (FrameworkElement)win.Content;
                    var image = new RenderTargetBitmap((int)el.ActualWidth, (int)el.ActualHeight, 96, 96, PixelFormats.Pbgra32);
                    image.Render(el);
+                   // Place numbered callouts on the live WPF render for the tutorial.
+                   var overlay = new DrawingVisual();
+                   using (var dc = overlay.RenderOpen())
+                   {
+                       int count = 0;
+                       foreach (var (target, dx, dy) in markers)
+                       {
+                           var element = (FrameworkElement)win.FindName(target);
+                           var point = element.TranslatePoint(new Point(dx, dy), el);
+                           var glyph = new FormattedText((++count).ToString(), System.Globalization.CultureInfo.InvariantCulture,
+                               FlowDirection.LeftToRight, new Typeface("Segoe UI Semibold"), 15, Brushes.White, 1);
+                           dc.DrawEllipse(new SolidColorBrush(Color.FromRgb(91,63,166)), new Pen(Brushes.White,2), point, 14,14);
+                           dc.DrawText(glyph, new Point(point.X-glyph.Width/2, point.Y-glyph.Height/2));
+                       }
+                   }
+                   image.Render(overlay);
                    var png = new PngBitmapEncoder();
                    png.Frames.Add(BitmapFrame.Create(image));
                    using var output = File.Create("artifacts/" + name + ".png");
@@ -83,6 +134,9 @@ class Check
                win.Width = 1120;
                win.Height = 800; await Task.Delay(180);
                Shot("wide");
+               Shot("connect", ("HeaderDisplayNameBox", -134, 16), ("AirPlayCardToggle", -24, 12), ("MiracastCardToggle", -24, 12), ("AirPlayAudioRouteCombo", -28, 17));
+               var rail = (Border)win.FindName("NavigationPanel");
+               if (((SolidColorBrush)rail.Background).Color.R < 240) throw new Exception("Light sidebar");
                var android = (Window)Activator.CreateInstance(typeof(App).Assembly.GetType("MirrorDeck.App.AndroidWindow"), root);
                android.ShowInTaskbar = false;
                android.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -99,6 +153,7 @@ class Check
                win.Height = 600;
                Apply(ThemePreference.Dark);
                await Task.Delay(200); Shot("dark");
+               if (((SolidColorBrush)rail.Background).Color.R > 90) throw new Exception("Dark sidebar");
                Apply(ThemePreference.Light);
                foreach (var n in new[] { "HistoryNavBtn", "SettingsNavBtn", "TabQuality", "TabSecurity" })
                {
@@ -106,6 +161,13 @@ class Check
                    b.IsChecked = true;
                    await Task.Delay(350);
                    Shot(n);
+                   if (n == "TabQuality")
+                   {
+                       var mix = (Slider)win.FindName("MixerBuffer");
+                       mix.BringIntoView();
+                       await Task.Delay(250);
+                       Shot("audio", ("MixerVolume", -18, 10), ("MixerBalance", -18, 10), ("MixerBuffer", -18, 10));
+                   }
                }
                Console.WriteLine("Window checks OK");
                win.Close();

@@ -3,7 +3,7 @@
 #include <wincrypt.h>
 
 static int md_save_key(const char *path, EVP_PKEY *key) {
-    unsigned char raw[32];
+    unsigned char raw[32] = {0};
     size_t len = sizeof(raw);
     DATA_BLOB input = {sizeof(raw), raw}, output = {0};
     BOOL ok = EVP_PKEY_get_raw_private_key(key, raw, &len) == 1 && len == sizeof(raw) &&

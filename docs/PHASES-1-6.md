@@ -1,6 +1,6 @@
 # Mirror Deck development handoff · December 13, 2026
 
-Local branch `codex/release` · unsigned Windows x64 test build · hold public distribution.
+Historical checkpoint before security and packaging. See [beta test coverage](TESTING.md) for current status.
 
 ## What changed
 

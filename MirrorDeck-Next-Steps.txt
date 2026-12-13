@@ -1,9 +1,11 @@
-Mirror Deck remaining work as of December 13, 2026
-1. Run the device checklist in docs/PHASES-1-6.md, especially iPad audio, iPhone first picture, switching to Samsung USB and a separate Miracast-capable PC.
-2. Finish the security review in Phase 7 before distribution. Do not send raw logs.
-3. Complete the Phase 8 installer, clean-PC test, licensing and release tasks after security review.
+Mirror Deck 1.0 beta 1 remaining work
+1. Run the physical-device checklist in docs/TESTING.md and file reproducible problems without personal data.
+2. Verify live network restrictions, user approval, encrypted key migration and opt-in firewall rollback. Review SECURITY.md before distribution.
+3. Test clean Windows 10 and 11 installation, upgrade and uninstall. Acquire a trusted publisher signing certificate before a signed release.
+4. Verify Windows ARM64 native support, accessibility, long recordings and synchronized audio recording.
+5. Keep the private .NET runtime and native dependencies patched. Update GitHub milestones with test evidence.
 
-Earlier detailed acceptance backlog follows. The current checklist takes precedence.
+The following is the historical acceptance backlog. Use docs/TESTING.md for current status.
 
 1. Live Apple AirPlay validation (same LAN)
    1.1. Verify live iPad and iPhone mirroring on the same router after the HWND-readiness (`WaitForSurfaceHandleAsync`) and secondary-socket (`nohold=0` + `mirror_video_running`) fixes. Confirm picture renders immediately, stays connected after exiting Control Center, and handles audio lip-sync, orientation/rotation, disconnect, and reconnect cleanly.

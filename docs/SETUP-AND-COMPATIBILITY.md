@@ -2,7 +2,7 @@
 
 ## Quick start
 
-1. On Windows x64 with the .NET 10 Desktop Runtime, extract the portable ZIP and open **MirrorDeck.App.exe**. Use only a trusted private network. This build has not completed its security review.
+1. On Windows x64, extract the full portable ZIP and open **MirrorDeck.App.exe**. The beta includes the desktop runtime. Use a trusted private network and read the [security notes](../SECURITY.md).
 2. Under **Devices**, switch on the receiver you need. On iPhone or iPad use **Control Center → Screen Mirroring**. For Samsung **Smart View**, check PC compatibility first. Select the name shown in Mirror Deck and complete the PIN and approval prompts.
 3. If Smart View is unavailable, select **Connect Android → Get scrcpy**. Use a USB data cable, enable Developer options and USB debugging, then accept the PC prompt on the unlocked phone. Select **Refresh**, choose the phone and press **Mirror phone**. Control and recording are optional. Disconnect and revoke debugging authorizations on the phone when finished.
 

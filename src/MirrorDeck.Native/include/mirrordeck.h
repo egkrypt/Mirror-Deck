@@ -82,7 +82,8 @@ typedef struct md_video_settings_s {
     int32_t scaling;              // md_scaling_t: 0 bilinear, 1 bicubic, 2 lanczos
     int32_t force_software_decode;// 1 = force CPU decode, 0 = D3D11VA with SW fallback
     int32_t rotation_degrees;     // 0, 90, 180, 270
-    int32_t fill_mode;            // 0 = Fit (letterbox), 1 = Fill (aspect-preserving center crop)
+    int32_t fill_mode;            // 0 Fit, 1 Fill, 2 Stretch
+    int32_t zoom_percent;         // 50..400, zero selects 100%
 } md_video_settings_t;
 
 typedef struct md_audio_settings_s {
@@ -90,6 +91,8 @@ typedef struct md_audio_settings_s {
     int32_t muted;                // 1 = mute output
     float   volume;               // 0.0 to 1.0
     char    device_id[256];       // UTF-8 WASAPI endpoint ID, empty = system default
+    float balance;               // -1 left to +1 right
+    int32_t mono;
 } md_audio_settings_t;
 
 typedef struct md_airplay_config_s {

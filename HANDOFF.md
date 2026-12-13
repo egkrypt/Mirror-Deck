@@ -1,6 +1,10 @@
-# MirrorDeck development handoff
+# Mirror Deck handoff
 
-**December 13, 2026 update** — Start with [Phases 1–6 and the device test checklist](docs/PHASES-1-6.md). Earlier implementation notes below describe the previous baseline. AirPlay and Miracast hardware validation, the security review and the public release remain open.
+**1.0.0-beta.1 · Krypt Technologies** — Start with [test coverage and open items](docs/TESTING.md), [security](SECURITY.md), [build instructions](docs/BUILD.md) and [release milestones](https://github.com/egkrypt/Mirror-Deck/milestones). The supported installer is installer/MirrorDeck.iss and the release command is scripts/build-release.ps1. WiX and MSIX were experiments and have not been validated for distribution. The portable script is a developer helper.
+
+The private-network checks, approval and pairing protection, resizable video overlay, continuous audio controls, complete light theme, GitHub packaging and installer supersede the earlier notes. Use the GitHub release assets, including the full source archive. Never upload artifacts, data files, logs or signing materials to the Git tree.
+
+## Historical baseline
 
 ## Product and scope
 

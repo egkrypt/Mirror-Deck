@@ -502,9 +502,10 @@ void VideoRenderer::set_rotation(int rotation_degrees) {
     rotation_degrees_ = (normalized / 90) * 90;
 }
 
-void VideoRenderer::set_fill_mode(bool fill_crop) {
+void VideoRenderer::set_fill_mode(int mode, int zoom_percent) {
     std::lock_guard lock(mutex_);
-    fill_mode_ = fill_crop;
+    fill_mode_ = std::clamp(mode, 0, 2);
+    zoom_ = zoom_percent ? std::clamp(zoom_percent, 50, 400) / 100.0f : 1.f;
 }
 
 void VideoRenderer::set_checksum_enabled(bool enabled) {
@@ -796,36 +797,25 @@ bool VideoRenderer::render_intermediate_to_swapchain_locked(bool* device_lost) {
     const bool swapped_axes = (rotation_degrees_ == 90 || rotation_degrees_ == 270);
     const double eff_w = static_cast<double>(swapped_axes ? video_height_ : video_width_);
     const double eff_h = static_cast<double>(swapped_axes ? video_width_ : video_height_);
-    const double video_aspect = eff_w / std::max(1.0, eff_h);
-    const double target_aspect = static_cast<double>(swap_width_) / std::max(1.0, static_cast<double>(swap_height_));
 
     D3D11_VIEWPORT vp{};
     vp.MaxDepth = 1.0f;
     float uv_scale_x = 1.0f;
     float uv_scale_y = 1.0f;
 
-    if (fill_mode_) {
-        // Aspect-preserving Fill (center-crop edges, zero stretching)
-        vp.TopLeftX = 0.0f;
-        vp.TopLeftY = 0.0f;
-        vp.Width = static_cast<float>(swap_width_);
-        vp.Height = static_cast<float>(swap_height_);
-        if (video_aspect > target_aspect) {
-            uv_scale_x = static_cast<float>(target_aspect / video_aspect);
-        } else if (target_aspect > video_aspect) {
-            uv_scale_y = static_cast<float>(video_aspect / target_aspect);
-        }
-    } else {
-        // Aspect-preserving Fit (letterbox/pillarbox, full frame visible)
-        const double scale = std::min(static_cast<double>(swap_width_) / eff_w,
-                                      static_cast<double>(swap_height_) / eff_h);
-        const float disp_w = static_cast<float>(eff_w * scale);
-        const float disp_h = static_cast<float>(eff_h * scale);
-        vp.TopLeftX = (static_cast<float>(swap_width_) - disp_w) * 0.5f;
-        vp.TopLeftY = (static_cast<float>(swap_height_) - disp_h) * 0.5f;
-        vp.Width = disp_w;
-        vp.Height = disp_h;
-    }
+    // Zoom the chosen layout, clipping texture coordinates instead of creating
+    // an oversized D3D viewport. This keeps portrait video centered on rotation.
+    const double sx = static_cast<double>(swap_width_) / eff_w;
+    const double sy = static_cast<double>(swap_height_) / eff_h;
+    const double scale = fill_mode_ == 1 ? std::max(sx, sy) : std::min(sx, sy);
+    const float w = static_cast<float>((fill_mode_ == 2 ? swap_width_ : eff_w * scale) * zoom_);
+    const float h = static_cast<float>((fill_mode_ == 2 ? swap_height_ : eff_h * scale) * zoom_);
+    vp.Width = std::min(w, static_cast<float>(swap_width_));
+    vp.Height = std::min(h, static_cast<float>(swap_height_));
+    vp.TopLeftX = (swap_width_ - vp.Width) * .5f;
+    vp.TopLeftY = (swap_height_ - vp.Height) * .5f;
+    uv_scale_x = vp.Width / w;
+    uv_scale_y = vp.Height / h;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (SUCCEEDED(context_->Map(constant_buffer_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {

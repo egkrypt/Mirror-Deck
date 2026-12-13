@@ -459,11 +459,14 @@ void AudioEngine::playback_thread_main() {
 
             bool muted = false;
             bool enabled = true;
-            float gain = 1.0f;
+            float gain = 1.0f, balance = 0;
+            bool mono = false;
             {
                 std::lock_guard lock(settings_mutex_);
                 enabled = (settings_.enabled != 0);
                 muted = (settings_.muted != 0);
+                balance = settings_.balance;
+                mono = settings_.mono != 0;
                 gain = AudioPlayoutBuffer::gain(enabled, muted, settings_.volume, client_volume_linear_);
             }
 
@@ -484,9 +487,7 @@ void AudioEngine::playback_thread_main() {
             if (recovered) MD_LOGW("Audio rebuffering at %d ms.", recovered);
             const bool audible = frames > 0 && enabled && !muted && gain > 0.0001f;
             if (audible) {
-                for (size_t i = 0; i < frames * kOutputChannels; ++i) {
-                    dst[i] = std::clamp(dst[i] * gain, -1.0f, 1.0f);
-                }
+                AudioPlayoutBuffer::mix(dst, frames, gain, balance, mono);
             }
             active_.store(audible, std::memory_order_relaxed);
             if (FAILED(sink->ReleaseBuffer(available, audible ? 0 : AUDCLNT_BUFFERFLAGS_SILENT))) {

@@ -17,6 +17,7 @@ public struct MdVideoSettings
     public int ForceSoftwareDecode;
     public int RotationDegrees;
     public int FillMode;
+    public int ZoomPercent;
 
     public static MdVideoSettings FromDto(VideoSettingsDto dto) => new()
     {
@@ -28,7 +29,8 @@ public struct MdVideoSettings
         Scaling = (int)dto.Scaling,
         ForceSoftwareDecode = dto.ForceSoftwareDecode ? 1 : 0,
         RotationDegrees = dto.RotationDegrees,
-        FillMode = dto.FillMode ? 1 : 0
+        FillMode = dto.FillMode,
+        ZoomPercent = dto.ZoomPercent
     };
 }
 
@@ -39,6 +41,8 @@ public unsafe struct MdAudioSettings
     public int Muted;
     public float Volume;
     public fixed byte DeviceId[256];
+    public float Balance;
+    public int Mono;
 
     public static MdAudioSettings FromDto(AudioSettingsDto dto)
     {
@@ -46,7 +50,9 @@ public unsafe struct MdAudioSettings
         {
             Enabled = dto.Enabled ? 1 : 0,
             Muted = dto.Muted ? 1 : 0,
-            Volume = dto.Volume
+            Volume = dto.Volume,
+            Balance = dto.Balance,
+            Mono = dto.Mono ? 1 : 0
         };
         WriteUtf8Fixed(dto.DeviceId, native.DeviceId, 256);
         return native;

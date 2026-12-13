@@ -25,7 +25,8 @@ Use the supplied overlapping-screen logo concept and the name **Mirror Deck**. K
 
 | Role | Value |
 |---|---|
-| Sidebar and header | `#1C1A27` |
+| Navigation panel | Matches the active theme panel, white in light mode and `#252332` in dark mode |
+| Video overlay | `#1C1A27` |
 | Main button, active tab and links | `#5B3FA6` |
 | Selected or hovered surface | `#EFEBF8` |
 | Page background | `#F7F7F8` |

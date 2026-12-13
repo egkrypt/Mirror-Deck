@@ -98,7 +98,7 @@ internal sealed partial class WiredCaptureWindow : Window
             var window = new PlayerWindow("wired:" + video.Id, video.Name, "Wired capture", trustStore, settings.AudioVolume, settings.AudioMuted);
             preview = window;
             window.ViewSettingsChanged += async (_, view) =>
-                await host.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto(view.RotationDegrees, view.FillMode));
+                await host.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto(view.RotationDegrees, view.FillMode, view.ZoomPercent));
             window.RecordRequested += async (_, path) => await host.RecordAsync(path);
             window.ScreenshotRequested += async (_, path) => await host.TakeScreenshotAsync(path);
             window.AudioChanged += (_, state) => session.UpdateAudio(state.Muted, state.Volume);

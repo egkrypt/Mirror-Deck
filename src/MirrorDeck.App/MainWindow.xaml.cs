@@ -111,7 +111,7 @@ public partial class MainWindow : Window
         SelectComboByTag(ScalingCombo, settings.Scaling.ToString());
         SelectComboByTag(PinModeCombo, settings.AirPlayPinMode.ToString());
         SelectComboByTag(AirPlayAudioRouteCombo, settings.AirPlayAudioRoute.ToString());
-        SelectComboByTag(AirPlayAudioBufferCombo, settings.AirPlayAudioBufferMs.ToString());
+        ShowMix();
         UpdateAirPlayAudioRouteHint();
 
         LowLatencyToggle.IsChecked = settings.LowLatency;
@@ -610,13 +610,14 @@ public partial class MainWindow : Window
             };
         }
         player.ViewSettingsChanged += async (_, view) =>
-            await engineHost.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto(view.RotationDegrees, view.FillMode));
+            await engineHost.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto(view.RotationDegrees, view.FillMode, view.ZoomPercent));
         player.RecordRequested += async (_, path) => await engineHost.RecordAsync(path);
         player.ScreenshotRequested += async (_, path) => await engineHost.TakeScreenshotAsync(path);
         player.AudioChanged += async (_, audio) =>
         {
             settings.AudioMuted = audio.Muted;
             settings.AudioVolume = audio.Volume;
+            ShowMix();
             settingsStore.Save(settings);
             if (activeMode == ReceiverMode.AirPlay && !audio.Muted && audio.Volume > 0 &&
                 (!settings.AudioEnabled || settings.AirPlayAudioRoute == AirPlayAudioRoute.DeviceOnly))
@@ -997,13 +998,45 @@ public partial class MainWindow : Window
         };
     }
 
-    private async void OnAirPlayAudioBufferChanged(object sender, SelectionChangedEventArgs e)
+    private bool updatingMix;
+    private void ShowMix()
     {
-        if (loadingUi || AirPlayAudioBufferCombo.SelectedItem is not ComboBoxItem item ||
-            !int.TryParse(item.Tag?.ToString(), out int buffer)) return;
-        settings.AirPlayAudioBufferMs = buffer;
+        updatingMix = true;
+        MixerVolume.Value = Math.Round(settings.AudioVolume * 100);
+        MixerBalance.Value = Math.Round(settings.AudioBalance * 100);
+        MixerMono.IsChecked = settings.MonoAudio;
+        MixerBuffer.Value = settings.AirPlayAudioBufferMs;
+        BalanceReadout.Text = BalanceLabel();
+        updatingMix = false;
+    }
+
+    private string BalanceLabel() => MixerBalance.Value == 0 ? "Center" :
+        $"{(MixerBalance.Value < 0 ? "L" : "R")} {Math.Abs(MixerBalance.Value):0}%";
+
+    private async void OnMixChanged(object sender, RoutedEventArgs e)
+    {
+        if (loadingUi || updatingMix) return;
+        BalanceReadout.Text = BalanceLabel();
+        settings.AudioVolume = (float)(MixerVolume.Value / 100);
+        settings.AudioBalance = (float)(MixerBalance.Value / 100);
+        settings.MonoAudio = MixerMono.IsChecked == true;
+        settings.AirPlayAudioBufferMs = (int)MixerBuffer.Value;
+        if (sender == MixerVolume && settings.AudioVolume > 0) settings.AudioMuted = false;
         settingsStore.Save(settings);
+        activePlayer?.SetMix(settings.AudioVolume, settings.AudioMuted);
+        miracast.UpdateAudio(settings.AudioMuted, settings.AudioVolume);
         await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
+    }
+
+    private void OnResetMix(object sender, RoutedEventArgs e)
+    {
+        updatingMix = true;
+        MixerVolume.Value = 75;
+        MixerBuffer.Value = 220;
+        MixerBalance.Value = 0;
+        MixerMono.IsChecked = false;
+        updatingMix = false;
+        OnMixChanged(MixerVolume, e);
     }
 
     private async Task ApplyQualityAndRestartIfNeededAsync(bool restartAirPlay)
@@ -1122,7 +1155,9 @@ public partial class MainWindow : Window
 
     private async void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (closing) { e.Cancel = true; return; }
         closing = true;
+        e.Cancel = startReceivers;
         networkWatch.Stop();
         android?.Close();
         wiredCaptureWindow?.Close();
@@ -1131,6 +1166,12 @@ public partial class MainWindow : Window
         miracast.Dispose();
         trayIcon?.Dispose();
         await engineHost.DisposeAsync();
+        if (startReceivers)
+        {
+            Closing -= OnWindowClosing;
+            // Always complete the original Closing notification before closing again.
+            await Dispatcher.InvokeAsync(Close, System.Windows.Threading.DispatcherPriority.Background);
+        }
     }
 
     private async void OpenAndroid(object sender, RoutedEventArgs e) => await OpenAndroidAsync(null);

@@ -30,7 +30,7 @@ New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
 Copy-Item -Path (Join-Path $appDir '*') -Destination $stageDir -Recurse -Exclude '*.pdb','MirrorDeck.PlaybackProbe.dll'
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $stageDir
-Copy-Item -LiteralPath (Join-Path $root 'THIRD-PARTY-NOTICES.md') -Destination $stageDir
+Copy-Item -LiteralPath (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination $stageDir
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $stageDir
 $docsDir = (New-Item -ItemType Directory -Path (Join-Path $stageDir 'docs')).FullName
 foreach ($file in @('SETUP-AND-COMPATIBILITY.md', 'PHASES-1-6.md', 'RELEASE-AUDIT.md', 'PROJECT-PLAN.md')) {

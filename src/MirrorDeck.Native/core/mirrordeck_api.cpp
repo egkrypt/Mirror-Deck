@@ -151,7 +151,8 @@ MD_API int32_t md_set_video_settings(const md_video_settings_t* settings) {
 }
 
 MD_API int32_t md_submit_external_texture(void* d3d11_shared_handle, int32_t width, int32_t height) {
-    if (!d3d11_shared_handle || width <= 0 || height <= 0) return MD_ERR_INVALID_ARG;
+    if (!d3d11_shared_handle || width <= 0 || height <= 0 || width > 8192 || height > 8192 ||
+        static_cast<int64_t>(width) * height > 4096LL * 2304) return MD_ERR_INVALID_ARG;
     try {
         auto& st = engine();
         return st.renderer.present_shared_texture(static_cast<HANDLE>(d3d11_shared_handle), width, height)

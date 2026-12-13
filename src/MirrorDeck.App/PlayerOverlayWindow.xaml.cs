@@ -33,7 +33,7 @@ public partial class PlayerOverlayWindow : Window
     public event EventHandler? DisconnectRequested;
     public event EventHandler<(bool Muted, float Volume)>? AudioChanged;
     public event EventHandler<AirPlayAudioRoute>? AirPlayAudioRouteChanged;
-    public event EventHandler? DragMoveRequested;
+    public event Action<int>? ZoomRequested;
 
     public bool IsMuted { get; private set; }
 
@@ -43,7 +43,7 @@ public partial class PlayerOverlayWindow : Window
         DeviceTitle.Text = title;
         IsMuted = initialMuted;
         suppressVolumeEvent = true;
-        VolumeSlider.Value = Math.Clamp(initialVolume, 0f, 1f);
+        VolumeSlider.Value = Math.Round(Math.Clamp(initialVolume, 0f, 1f) * 100);
         suppressVolumeEvent = false;
         MuteBtn.Content = IsMuted ? "🔇" : "🔊";
 
@@ -51,7 +51,8 @@ public partial class PlayerOverlayWindow : Window
         hideTimer.Tick += (_, _) =>
         {
             hideTimer.Stop();
-            SetToolbarVisibility(false);
+            if (FloatingToolbar.IsMouseOver || FloatingToolbar.IsKeyboardFocusWithin) hideTimer.Start();
+            else SetToolbarVisibility(false);
         };
 
         toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.6) };
@@ -152,11 +153,43 @@ public partial class PlayerOverlayWindow : Window
     public void SetTopmostState(bool active) =>
         TopmostBtn.Content = active ? "📌 Pinned" : "📌 Pin";
 
-    public void SetFullscreenState(bool active) =>
+    public void SetFullscreenState(bool active)
+    {
         FullscreenBtn.Content = active ? "🗗 Windowed" : "⛶ Fullscreen";
+        WindowGrip.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
+    }
 
-    public void SetFillModeState(bool fill) =>
-        FillModeBtn.Content = fill ? "⊞ Fill" : "⊡ Fit";
+    private void ResizePictureWindow(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
+    {
+        if (Owner is not PlayerWindow player || player.WindowState != WindowState.Normal) return;
+        player.BeginManualResize();
+        player.Width = Math.Max(player.MinWidth, player.Width + e.HorizontalChange);
+        player.Height = Math.Max(player.MinHeight, player.Height + e.VerticalChange);
+        e.Handled = true;
+    }
+
+    public void SetFillModeState(int mode) =>
+        FillModeBtn.Content = mode switch { 1 => "Fill", 2 => "Stretch", _ => "Fit" };
+
+    public void SetMix(float volume, bool muted)
+    {
+        suppressVolumeEvent = true;
+        VolumeSlider.Value = Math.Round(Math.Clamp(volume, 0f, 1f) * 100);
+        IsMuted = muted;
+        MuteBtn.Content = muted ? "🔇" : "🔊";
+        suppressVolumeEvent = false;
+    }
+
+    public void SetZoom(int value) => ZoomBtn.Content = $"{value}%";
+    private void ZoomIn(object sender, RoutedEventArgs e) => ZoomRequested?.Invoke(10);
+    private void ZoomOut(object sender, RoutedEventArgs e) => ZoomRequested?.Invoke(-10);
+    private void ZoomReset(object sender, RoutedEventArgs e) => ZoomRequested?.Invoke(0);
+    private void OnPictureWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (e.OriginalSource != RootGrid) return;
+        ZoomRequested?.Invoke(Math.Sign(e.Delta) * 10);
+        e.Handled = true;
+    }
 
     public void ToggleStats()
     {
@@ -222,15 +255,77 @@ public partial class PlayerOverlayWindow : Window
 
     }
 
-    private void OnOverlayMouseMove(object sender, MouseEventArgs e) => ShowToolbarTemporarily();
+    private Point? down;
+    private Rect initial;
+    private int edgeX, edgeY;
+    private bool moved;
+
+    private (int x, int y) Edge(Point p) => Owner?.WindowState != WindowState.Normal ? (0, 0) :
+        (p.X < 9 ? -1 : p.X >= ActualWidth - 9 ? 1 : 0, p.Y < 9 ? -1 : p.Y >= ActualHeight - 9 ? 1 : 0);
+
+    private void OnOverlayMouseMove(object sender, MouseEventArgs e)
+    {
+        ShowToolbarTemporarily();
+        Point point = e.GetPosition(RootGrid);
+        if (down is not Point origin || !RootGrid.IsMouseCaptured || Owner == null)
+        {
+            var (x, y) = Edge(point);
+            RootGrid.Cursor = x != 0 && y != 0 ? (x == y ? Cursors.SizeNWSE : Cursors.SizeNESW)
+                : x != 0 ? Cursors.SizeWE : y != 0 ? Cursors.SizeNS : Cursors.Arrow;
+            return;
+        }
+
+        Vector delta = RootGrid.PointToScreen(point) - origin;
+        delta = PresentationSource.FromVisual(this)!.CompositionTarget.TransformFromDevice.Transform(delta);
+        if (!moved && Math.Abs(delta.X) < SystemParameters.MinimumHorizontalDragDistance &&
+            Math.Abs(delta.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        moved = true;
+        if (Owner.WindowState != WindowState.Normal) return;
+        if (edgeX == 0 && edgeY == 0)
+        {
+            RootGrid.Cursor = Cursors.SizeAll;
+            Owner.Left = Math.Clamp(initial.Left + delta.X, SystemParameters.VirtualScreenLeft - initial.Width + 48,
+                SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 48);
+            Owner.Top = Math.Clamp(initial.Top + delta.Y, SystemParameters.VirtualScreenTop,
+                SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 48);
+            return;
+        }
+        if (Owner is PlayerWindow player) player.BeginManualResize();
+        if (edgeX != 0)
+        {
+            Owner.Width = Math.Max(Owner.MinWidth, initial.Width + delta.X * edgeX);
+            if (edgeX < 0) Owner.Left = initial.Right - Owner.Width;
+        }
+        if (edgeY != 0)
+        {
+            Owner.Height = Math.Max(Owner.MinHeight, initial.Height + delta.Y * edgeY);
+            if (edgeY < 0) Owner.Top = initial.Bottom - Owner.Height;
+        }
+    }
 
     private void OnOverlayMouseDown(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource != RootGrid || e.ChangedButton != MouseButton.Left) return;
+        if (e.OriginalSource != RootGrid || e.ChangedButton != MouseButton.Left || Owner == null) return;
         singleClick.Stop();
         if (e.ClickCount == 2) FullscreenToggled?.Invoke(this, EventArgs.Empty);
-        else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) DragMoveRequested?.Invoke(this, EventArgs.Empty);
-        else singleClick.Start();
+        else
+        {
+            Point p = e.GetPosition(RootGrid);
+            (edgeX, edgeY) = Edge(p);
+            moved = false;
+            initial = new Rect(Owner.Left, Owner.Top, Owner.ActualWidth, Owner.ActualHeight);
+            if (RootGrid.CaptureMouse()) down = RootGrid.PointToScreen(p);
+        }
+        e.Handled = true;
+    }
+
+    private void EndPictureDrag(object sender, MouseButtonEventArgs e)
+    {
+        if (down == null) return;
+        down = null;
+        RootGrid.ReleaseMouseCapture();
+        RootGrid.Cursor = Cursors.Arrow;
+        if (!moved && edgeX == 0 && edgeY == 0) singleClick.Start();
         e.Handled = true;
     }
 
@@ -246,13 +341,13 @@ public partial class PlayerOverlayWindow : Window
     {
         IsMuted = !IsMuted;
         MuteBtn.Content = IsMuted ? "🔇" : "🔊";
-        AudioChanged?.Invoke(this, (IsMuted, (float)VolumeSlider.Value));
+        AudioChanged?.Invoke(this, (IsMuted, (float)(VolumeSlider.Value / 100)));
     }
 
     private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (suppressVolumeEvent) return;
         if (e.NewValue > 0 && IsMuted) { IsMuted = false; MuteBtn.Content = "🔊"; }
-        AudioChanged?.Invoke(this, (IsMuted, (float)e.NewValue));
+        AudioChanged?.Invoke(this, (IsMuted, (float)(e.NewValue / 100)));
     }
 }

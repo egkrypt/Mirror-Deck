@@ -178,12 +178,15 @@ public static partial class NetworkDiagnostics
                 "$ports=if ($proto -eq 'TCP') {7000,7100} else {5353,6000,6001,7011}; " +
                 "New-NetFirewallRule -Name $n -DisplayName $n -Direction Inbound -Action Allow -Protocol $proto -LocalPort $ports -Program $p -RemoteAddress LocalSubnet -Profile Private | Out-Null }}";
             var shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
-            var psi = new ProcessStartInfo(shell, "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script)))
+            var psi = new ProcessStartInfo(shell)
             {
                 UseShellExecute = true,
-                Verb = "runas",
-                WindowStyle = ProcessWindowStyle.Hidden
+                Verb = "runas"
             };
+            psi.ArgumentList.Add("-NoProfile");
+            psi.ArgumentList.Add("-NonInteractive");
+            psi.ArgumentList.Add("-Command");
+            psi.ArgumentList.Add(script);
             using var p = Process.Start(psi);
             p?.WaitForExit(15000);
             return p is { ExitCode: 0 };

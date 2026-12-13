@@ -1,0 +1,20 @@
+# Third-party notices
+
+Mirror Deck 1.0.0-beta.1 · Krypt Technologies and contributors · [GNU GPL version 3](LICENSE).
+
+This distribution includes GPL components. An MIT-only license would not cover the combined application. The [release source archive](https://github.com/egkrypt/Mirror-Deck/releases/download/v1.0.0-beta.1/MirrorDeck-1.0.0-beta.1-source.zip) includes the corresponding project source, build scripts, pinned UxPlay tree, FFmpeg, libplist and OpenSSL sources and MSYS2 package recipes. See [build instructions](docs/BUILD.md). The automatically generated GitHub archives contain the repository only.
+
+| Component | License and distribution |
+|---|---|
+| [UxPlay](https://github.com/FDH2/UxPlay/tree/dcbeb072d537521037d9a3f99e9ce00cf0a93b71) | GPLv3 including playfair. Also includes LGPL sections, mdnsd and MIT llhttp by Fedor Indutny. Preserve upstream headers. Mirror Deck modifies key storage during compilation using the scripts in src/MirrorDeck.Native/airplay. |
+| [FFmpeg 7.1.6](https://ffmpeg.org/legal.html) | Uses shared FFmpeg libraries under LGPL 2.1 or later. The build disables GPL, nonfree, network protocols and unused modules. See spikes/ffmpeg-build.sh for options. |
+| [libplist 2.7.0](https://github.com/libimobiledevice/libplist) | LGPL 2.1 or later, dynamically linked. |
+| [OpenSSL 3.6.5](https://openssl-library.org/source/license/index.html) | Apache 2.0. Copyright The OpenSSL Project Authors. |
+| [GCC 16.2](https://gcc.gnu.org/releases.html) and [MinGW-w64](https://www.mingw-w64.org/) | MSYS2 UCRT64 libstdc++ and libgcc with GPLv3 GCC Runtime Library Exception 3.1. libwinpthread includes MIT and BSD-style notices. |
+| [.NET and Windows Desktop 10.0.16](https://github.com/dotnet/runtime) | Microsoft and .NET Foundation contributors. MIT and component-specific notices in runtime/LICENSE.txt and runtime/ThirdPartyNotices.txt. Includes ProtectedData for Windows. |
+| [Windows SDK .NET projection 10.0.19041.57](https://learn.microsoft.com/en-us/legal/windows-sdk/redist#microsoftwindowssdknetref) | Microsoft.Windows.SDK.NET.dll distributed under [Windows SDK terms](https://aka.ms/WinSDKLicenseURL). WinRT.Runtime.dll uses [CsWinRT MIT terms](https://github.com/microsoft/CsWinRT/blob/master/LICENSE). |
+| [Inno Setup](https://jrsoftware.org/) | Setup built with Inno Setup 7.1.1, copyright Jordan Russell and Martijn Laan. Compiler excluded. |
+
+The binary archives include license texts under licenses and runtime. You may replace the compatible shared LGPL libraries and debug your changes. Preserve the applicable notices on redistribution.
+
+[scrcpy](https://github.com/Genymobile/scrcpy/releases/tag/v5.1) and its Android platform tools are optional, downloaded separately from Genymobile on request and subject to their own terms. No Apple Bonjour installer, Android debugging tools or third-party device drivers are bundled. Apple, Samsung, Android and Windows names belong to their respective owners. This is an independent project.

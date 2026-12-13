@@ -6,6 +6,9 @@ namespace MirrorDeck.App;
 
 public partial class App : Application
 {
+    // The installer checks this handle before replacing or uninstalling running files.
+    private readonly Mutex installationLock = new(false, @"Local\MirrorDeck.KryptTechnologies.Running");
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -79,6 +82,12 @@ public partial class App : Application
     private async void RunEngineRecoveryTest(string reportPath)
     {
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        int result = await CheckRecoveryAsync(reportPath);
+        Shutdown(result);
+    }
+
+    private static async Task<int> CheckRecoveryAsync(string reportPath)
+    {
         try
         {
             var dataDir = Path.Combine(Path.GetTempPath(), "MirrorDeck-RecoveryTest-" + Guid.NewGuid().ToString("N"));
@@ -102,8 +111,7 @@ public partial class App : Application
             if (!started || host.ProcessId is not int firstPid)
             {
                 File.WriteAllText(reportPath, "FAILED: initial engine start failed.");
-                Shutdown(1);
-                return;
+                return 1;
             }
 
             var cfg = new AppSettings().ToAirPlayStartDto(loopbackOnly: true, suppressDiscovery: true);
@@ -111,8 +119,7 @@ public partial class App : Application
             if (await Task.WhenAny(initialReady.Task, Task.Delay(TimeSpan.FromSeconds(5))) != initialReady.Task)
             {
                 File.WriteAllText(reportPath, "FAILED: initial AirPlay start did not confirm.");
-                Shutdown(1);
-                return;
+                return 1;
             }
 
             // Force-kill the worker process to verify live automatic crash recovery
@@ -123,12 +130,12 @@ public partial class App : Application
             File.WriteAllText(reportPath, ok
                 ? $"PASSED: engine recovered automatically (pid {firstPid} -> {host.ProcessId}) and restored AirPlay."
                 : "FAILED: engine did not recover within timeout.");
-            Shutdown(ok ? 0 : 1);
+            return ok ? 0 : 1;
         }
         catch (Exception ex)
         {
             File.WriteAllText(reportPath, $"FAILED: {ex.Message}");
-            Shutdown(1);
+            return 1;
         }
     }
 }

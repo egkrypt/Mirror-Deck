@@ -7,9 +7,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <AssemblyTitle>MirrorDeck</AssemblyTitle>
-    <Product>MirrorDeck</Product>
-    <Version>1.0.0</Version>
+    <AssemblyTitle>Mirror Deck</AssemblyTitle>
+    <Description>View a phone or tablet on your Windows PC</Description>
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Resources/Logo.png" />

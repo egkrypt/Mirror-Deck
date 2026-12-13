@@ -5,6 +5,13 @@ on:
     branches: [ main, master ]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   dotnet-build-and-test:
     name: Build .NET 10 (x64 & ARM64) + Unit Tests
@@ -40,7 +47,7 @@ jobs:
         with:
           msystem: UCRT64
           install: >-
-            make diffutils
+            git curl tar xz make diffutils
             mingw-w64-ucrt-x86_64-gcc
             mingw-w64-ucrt-x86_64-nasm
             mingw-w64-ucrt-x86_64-libplist
@@ -65,4 +72,6 @@ jobs:
         run: |
           .\scripts\build-native.ps1 -CMake C:\msys64\ucrt64\bin\cmake.exe -MinGW C:\msys64\ucrt64 -SkipStage
           & .\artifacts\native-x64\MirrorDeck.NativeTests.exe
+          if ($LASTEXITCODE) { throw 'Native tests failed' }
           & .\artifacts\native-x64\MirrorDeck.FuzzSmoke.exe
+          if ($LASTEXITCODE) { throw 'Malformed input tests failed' }

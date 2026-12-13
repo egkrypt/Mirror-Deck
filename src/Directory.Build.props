@@ -1,5 +1,10 @@
 <Project>
   <PropertyGroup>
+    <Company>Krypt Technologies</Company>
+    <Authors>Krypt Technologies</Authors>
+    <Product>Mirror Deck</Product>
+    <Copyright>Copyright © 2026 Krypt Technologies and contributors</Copyright>
+    <RepositoryUrl>https://github.com/egkrypt/Mirror-Deck</RepositoryUrl>
     <Version>1.0.0-beta.1</Version>
     <PathMap>$(MSBuildThisFileDirectory)..\=/_/</PathMap>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>

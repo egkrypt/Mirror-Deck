@@ -317,7 +317,7 @@
             </Setter>
         </Style>
         <Style x:Key="SideNav" TargetType="RadioButton" BasedOn="{StaticResource NavTab}">
-            <Setter Property="Foreground" Value="{DynamicResource OnSidebar}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
             <Setter Property="Margin" Value="0,0,0,8"/>
             <Setter Property="Template">
                 <Setter.Value>

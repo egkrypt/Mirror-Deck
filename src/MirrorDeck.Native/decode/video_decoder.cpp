@@ -76,7 +76,7 @@ void VideoDecoder::set_settings(const md_video_settings_t& settings) {
     renderer_.set_scaling(static_cast<md_scaling_t>(settings.scaling));
     renderer_.set_low_latency(settings.low_latency != 0);
     renderer_.set_rotation(settings.rotation_degrees);
-    renderer_.set_fill_mode(settings.fill_mode != 0);
+    renderer_.set_fill_mode(settings.fill_mode, settings.zoom_percent);
 }
 
 void VideoDecoder::reset_stats() {

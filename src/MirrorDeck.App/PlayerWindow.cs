@@ -26,13 +26,15 @@ internal sealed partial class PlayerWindow : Window
     private bool recording;
     public event EventHandler<string>? RecordRequested;
     private bool isFullscreen;
-    private bool fillMode;
+    private int fillMode;
+    private int zoomPercent = 100;
+    private bool manuallySized;
     private Rect restoreBounds;
     private int rotationDegrees;
     private int videoWidth = 16;
     private int videoHeight = 9;
 
-    public event EventHandler<(int RotationDegrees, bool FillMode)>? ViewSettingsChanged;
+    public event EventHandler<(int RotationDegrees, int FillMode, int ZoomPercent)>? ViewSettingsChanged;
     public event EventHandler<string>? ScreenshotRequested;
     public event EventHandler<(bool Muted, float Volume)>? AudioChanged;
     public event EventHandler<AirPlayAudioRoute>? AirPlayAudioRouteChanged;
@@ -71,6 +73,7 @@ internal sealed partial class PlayerWindow : Window
             WindowStartupLocation = WindowStartupLocation.Manual;
             Left = saved.Left;
             Top = saved.Top;
+            manuallySized = true;
             Width = saved.Width;
             Height = saved.Height;
         }
@@ -93,13 +96,7 @@ internal sealed partial class PlayerWindow : Window
             DisconnectRequested?.Invoke(this, EventArgs.Empty);
             Close();
         };
-        overlay.DragMoveRequested += (_, _) =>
-        {
-            if (!isFullscreen)
-            {
-                try { DragMove(); } catch { }
-            }
-        };
+        overlay.ZoomRequested += ChangeZoom;
 
         KeyDown += OnPlayerKeyDown;
         overlay.KeyDown += OnPlayerKeyDown;
@@ -107,7 +104,7 @@ internal sealed partial class PlayerWindow : Window
         SizeChanged += (_, _) =>
         {
             SyncOverlayBounds();
-            ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode));
+            ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
         };
         StateChanged += (_, _) =>
         {
@@ -131,6 +128,13 @@ internal sealed partial class PlayerWindow : Window
         };
     }
 
+    internal void BeginManualResize()
+    {
+        manuallySized = true;
+        BeginAnimation(WidthProperty, null);
+        BeginAnimation(HeightProperty, null);
+    }
+
     public void UpdateVideoSize(int width, int height)
     {
         if (width <= 0 || height <= 0) return;
@@ -141,13 +145,13 @@ internal sealed partial class PlayerWindow : Window
         if (isFullscreen)
         {
             // Keep exact aspect-preserving Fill/Fit immediately without jumping out of fullscreen
-            ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode));
+            ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
             if (orientationChanged)
             {
                 overlay.ShowToast(width > height ? "Landscape" : "Portrait");
             }
         }
-        else if (WindowState == WindowState.Normal)
+        else if (!manuallySized && WindowState == WindowState.Normal)
         {
             AnimateToVideoAspect();
         }
@@ -161,10 +165,20 @@ internal sealed partial class PlayerWindow : Window
 
     public void ToggleFillMode()
     {
-        fillMode = !fillMode;
+        fillMode = (fillMode + 1) % 3;
         overlay.SetFillModeState(fillMode);
-        overlay.ShowToast(fillMode ? "Fill screen (aspect crop)" : "Fit screen (full frame)");
-        ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode));
+        overlay.ShowToast(fillMode switch { 1 => "Fill · crop edges", 2 => "Stretch · match window", _ => "Fit · full picture" });
+        ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
+    }
+
+    public void SetMix(float volume, bool muted) => overlay.SetMix(volume, muted);
+
+    public void ChangeZoom(int delta)
+    {
+        zoomPercent = delta == 0 ? 100 : Math.Clamp(zoomPercent + delta, 50, 400);
+        overlay.SetZoom(zoomPercent);
+        overlay.ShowToast($"Zoom · {zoomPercent}%");
+        ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
     }
 
     public void ToggleFullscreen()
@@ -180,8 +194,6 @@ internal sealed partial class PlayerWindow : Window
             restoreBounds = new Rect(Left, Top, ActualWidth > 0 ? ActualWidth : Width, ActualHeight > 0 ? ActualHeight : Height);
             WindowState = WindowState.Maximized;
             isFullscreen = true;
-            // Fullscreen defaults to aspect-preserving Fill (crops edges evenly, zero stretching)
-            fillMode = true;
         }
         else
         {
@@ -194,12 +206,11 @@ internal sealed partial class PlayerWindow : Window
                 Height = restoreBounds.Height;
             }
             isFullscreen = false;
-            fillMode = false;
         }
         overlay.SetFullscreenState(isFullscreen);
         overlay.SetFillModeState(fillMode);
         SyncOverlayBounds();
-        ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode));
+        ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
     }
 
     public void ToggleTopmost()
@@ -244,8 +255,8 @@ internal sealed partial class PlayerWindow : Window
     public void Rotate90()
     {
         rotationDegrees = (rotationDegrees + 90) % 360;
-        ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode));
-        if (!isFullscreen && WindowState == WindowState.Normal)
+        ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
+        if (!manuallySized && !isFullscreen && WindowState == WindowState.Normal)
         {
             AnimateToVideoAspect();
         }
@@ -381,6 +392,11 @@ internal sealed partial class PlayerWindow : Window
         else if (e.Key == Key.Escape && isFullscreen)
         {
             ToggleFullscreen();
+            e.Handled = true;
+        }
+        else if (ctrl && e.Key is Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus or Key.D0 or Key.NumPad0)
+        {
+            ChangeZoom(e.Key is Key.D0 or Key.NumPad0 ? 0 : e.Key is Key.Add or Key.OemPlus ? 10 : -10);
             e.Handled = true;
         }
         else if (ctrl && e.Key == Key.F)

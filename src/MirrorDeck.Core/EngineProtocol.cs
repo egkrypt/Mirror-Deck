@@ -59,14 +59,17 @@ public sealed record VideoSettingsDto(
     ScalingMode Scaling,
     bool ForceSoftwareDecode,
     int RotationDegrees,
-    bool FillMode = false);
+    int FillMode = 0,
+    int ZoomPercent = 100);
 
 public sealed record AudioSettingsDto(
     bool Enabled,
     bool Muted,
     float Volume,
     string DeviceId,
-    int BufferMs = 220);
+    int BufferMs = 220,
+    float Balance = 0,
+    bool Mono = false);
 
 public sealed record AirPlayStartDto(
     VideoSettingsDto Video,

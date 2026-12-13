@@ -7,6 +7,8 @@
 #include <winsock2.h>
 #include <windows.h>
 #include <ws2tcpip.h>
+#include <openssl/pem.h>
+#include "airplay/protected_key.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -127,6 +129,11 @@ void test_av_sync() {
 void test_audio_playout() {
     std::puts("[Test] Buffered stereo audio under bursty delivery and dropouts...");
     mirrordeck::AudioPlayoutBuffer buffer;
+    float samples[] = { 1.f, 0.5f };
+    buffer.mix(samples, 1, .5f, -.5f, false);
+    expect(samples[0] == .5f && samples[1] == .125f, "volume and stereo balance");
+    buffer.mix(samples, 1, 1.f, 0.f, true);
+    expect(samples[0] == .3125f && samples[0] == samples[1], "mono downmix");
     constexpr size_t frames = 480;
     float input[frames * 2];
     float output[frames * 2];
@@ -412,6 +419,27 @@ int main(int argc, char** argv) {
     test_packet_queue();
     test_av_sync();
     test_dnssd_txt_parser();
+    // Exercise the real DPAPI key store without advertising a receiver.
+    {
+        char folder[MAX_PATH], path[MAX_PATH];
+        expect(GetTempPathA(MAX_PATH, folder) && GetTempFileNameA(folder, "mdk", 0, path), "temporary key file");
+        EVP_PKEY* key = EVP_PKEY_Q_keygen(nullptr, nullptr, "ED25519");
+        expect(key && md_save_key(path, key), "save protected receiver identity");
+        EVP_PKEY* restored = md_load_key(path);
+        expect(restored && EVP_PKEY_eq(key, restored) == 1, "reload receiver identity");
+        EVP_PKEY_free(restored);
+        FILE* old = fopen(path, "wb");
+        expect(old && PEM_write_PrivateKey(old, key, nullptr, nullptr, 0, nullptr, nullptr) == 1, "create legacy test key");
+        fclose(old);
+        restored = md_load_key(path);
+        expect(restored && EVP_PKEY_eq(key, restored) == 1, "migrate legacy identity");
+        EVP_PKEY_free(restored);
+        EVP_PKEY_free(key);
+        std::ifstream saved(path, std::ios::binary);
+        expect(saved.peek() != '-', "no PEM on disk after migration");
+        saved.close();
+        DeleteFileA(path);
+    }
     test_audio_devices();
     test_audio_playout();
     test_airplay_loopback();

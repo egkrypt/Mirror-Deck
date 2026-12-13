@@ -1,6 +1,6 @@
 # Mirror Deck release audit · Phase 0
 
-**Decision — hold the public release.** The x64 baseline passes automated playback tests. The live logs show audio buffer starvation and an iPhone pause followed by a timeout. The renderer can show retained content from a previous session. Windows reports no Miracast receiver support on this PC. No product code, personal settings or firewall rules changed in this phase.
+**Historical Phase 0 decision — hold the public release.** See [the current review](../SECURITY.md) and [beta test report](TESTING.md) for changes since then. The x64 baseline passes automated playback tests. The live logs show audio buffer starvation and an iPhone pause followed by a timeout. The renderer can show retained content from a previous session. Windows reports no Miracast receiver support on this PC. No product code, personal settings or firewall rules changed in this phase.
 
 ## Baseline and evidence
 

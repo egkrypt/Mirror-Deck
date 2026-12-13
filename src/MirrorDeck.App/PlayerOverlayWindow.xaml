@@ -4,7 +4,7 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False"
         FontFamily="Segoe UI Variable Text, Segoe UI">
-    <Grid x:Name="RootGrid" Background="{StaticResource HitSurface}" MouseMove="OnOverlayMouseMove" MouseDown="OnOverlayMouseDown">
+    <Grid x:Name="RootGrid" Background="{StaticResource HitSurface}" MouseMove="OnOverlayMouseMove" MouseDown="OnOverlayMouseDown" MouseLeftButtonUp="EndPictureDrag" MouseWheel="OnPictureWheel">
         <!-- Top-left Live Stats HUD (Ctrl+I) -->
         <Border x:Name="StatsHud" Visibility="Collapsed"
                 HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16"
@@ -47,8 +47,13 @@
                         Style="{DynamicResource OverlayButton}" ToolTip="Toggle Fullscreen (F11)"
                         AutomationProperties.Name="Toggle Fullscreen" />
                 <Button x:Name="FillModeBtn" Content="⊡ Fit" Click="OnFillModeClick"
-                        Style="{DynamicResource OverlayButton}" ToolTip="Toggle Aspect Fill (Crop) vs Fit (Ctrl+F)"
-                        AutomationProperties.Name="Toggle Fill or Fit Scaling" />
+                        Style="{DynamicResource OverlayButton}" ToolTip="Cycle Fit, Fill and Stretch (Ctrl+F). Drag the picture to move, or drag an edge to resize."
+                        AutomationProperties.Name="Cycle Fit Fill and Stretch" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="−" Style="{DynamicResource OverlayButton}" Click="ZoomOut" ToolTip="Zoom out (Ctrl+−)" AutomationProperties.Name="Zoom out"/>
+                    <Button x:Name="ZoomBtn" Content="100%" Style="{DynamicResource OverlayButton}" Click="ZoomReset" ToolTip="Reset zoom (Ctrl+0)" AutomationProperties.Name="Reset zoom"/>
+                    <Button Content="+" Style="{DynamicResource OverlayButton}" Click="ZoomIn" ToolTip="Zoom in (Ctrl++)" AutomationProperties.Name="Zoom in"/>
+                </StackPanel>
                 <Button x:Name="TopmostBtn" Content="📌 Pin" Click="OnTopmostClick"
                         Style="{DynamicResource OverlayButton}" ToolTip="Pin above normal windows (Ctrl+T). Other topmost windows, exclusive fullscreen and security prompts can cover the player."
                         AutomationProperties.Name="Always on Top" />
@@ -76,9 +81,10 @@
                     <Button x:Name="MuteBtn" Content="🔊" Click="OnMuteClick"
                             Style="{DynamicResource OverlayButton}" ToolTip="Mute / Unmute"
                             AutomationProperties.Name="Mute Audio" />
-                    <Slider x:Name="VolumeSlider" Width="68" Minimum="0" Maximum="1" Value="1"
+                    <Slider x:Name="VolumeSlider" Width="128" Minimum="0" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
                             VerticalAlignment="Center" Margin="2,0,8,0" ValueChanged="OnVolumeChanged"
-                            AutomationProperties.Name="Audio Volume" />
+                            AutomationProperties.Name="Audio volume percent" />
+                    <TextBlock Width="42" VerticalAlignment="Center" Foreground="{StaticResource OnSidebar}" Text="{Binding ElementName=VolumeSlider, Path=Value, StringFormat={}{0:0}%}"/>
                 </StackPanel>
 
                 <Button Content="Disconnect" Click="OnDisconnectClick"
@@ -86,5 +92,17 @@
                         AutomationProperties.Name="Disconnect" />
             </WrapPanel>
         </Border>
+        <Thumb x:Name="WindowGrip" HorizontalAlignment="Right" VerticalAlignment="Bottom" Width="26" Height="26"
+               Cursor="SizeNWSE" DragDelta="ResizePictureWindow" AutomationProperties.Name="Resize mirroring window"
+               ToolTip="Drag to resize the video window. Drag the picture to move it.">
+            <Thumb.Template>
+                <ControlTemplate TargetType="Thumb">
+                    <Border Background="{StaticResource Sidebar}" CornerRadius="6,0,0,0" Opacity="0.86">
+                        <Path Stroke="{StaticResource OnSidebar}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                              Data="M 6,20 L 20,6 M 13,20 L 20,13 M 19,20 L 20,19"/>
+                    </Border>
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
     </Grid>
 </Window>

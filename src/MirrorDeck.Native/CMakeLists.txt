@@ -108,6 +108,7 @@ endif()
 # Native automated test suite (replay, mid-stream resize, software fallback, A/V sync, TXT parser, loopback AirPlay)
 option(MIRRORDECK_BUILD_TESTS "Build native unit and integration tests" ON)
 if(MIRRORDECK_BUILD_TESTS)
+    find_package(OpenSSL 3 REQUIRED)
     add_executable(MirrorDeck.NativeTests
         "${CMAKE_CURRENT_SOURCE_DIR}/../../tests/native/native_tests.cpp"
         discovery/dnssd_publisher.cpp
@@ -120,6 +121,8 @@ if(MIRRORDECK_BUILD_TESTS)
     )
     target_link_libraries(MirrorDeck.NativeTests PRIVATE
         MirrorDeck.Native
+        OpenSSL::Crypto
+        crypt32
         "${AVFORMAT}"
         "${AVCODEC}"
         "${AVUTIL}"

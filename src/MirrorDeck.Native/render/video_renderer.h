@@ -34,7 +34,7 @@ public:
     void set_scaling(md_scaling_t scaling);
     void set_low_latency(bool low_latency);
     void set_rotation(int rotation_degrees);
-    void set_fill_mode(bool fill_crop);
+    void set_fill_mode(int mode, int zoom_percent);
     void set_checksum_enabled(bool enabled);
 
     // Presents a decoded FFmpeg frame (D3D11VA zero-copy OR software YUV/NV12).
@@ -104,7 +104,8 @@ private:
     md_scaling_t scaling_ = MD_SCALING_BICUBIC;
     bool low_latency_ = true;
     int rotation_degrees_ = 0;
-    bool fill_mode_ = false;
+    int fill_mode_ = 0;
+    float zoom_ = 1.0f;
     bool checksum_enabled_ = false;
     uint64_t last_checksum_ = 0;
     std::string last_error_;

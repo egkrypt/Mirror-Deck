@@ -26,6 +26,8 @@ public sealed class AppSettings
     public bool AudioMuted { get; set; }
     public float AudioVolume { get; set; } = 1.0f;
     public string AudioDeviceId { get; set; } = string.Empty;
+    public float AudioBalance { get; set; }
+    public bool MonoAudio { get; set; }
     public int AirPlayAudioBufferMs { get; set; } = 220;
     public AirPlayAudioRoute AirPlayAudioRoute { get; set; } = AirPlayAudioRoute.PcOnly;
 
@@ -66,7 +68,7 @@ public sealed class AppSettings
         }
     }
 
-    public VideoSettingsDto ToVideoSettingsDto(int rotationDegrees = 0, bool fillMode = false) => new(
+    public VideoSettingsDto ToVideoSettingsDto(int rotationDegrees = 0, int fillMode = 0, int zoomPercent = 100) => new(
         Math.Clamp(MaxWidth, 640, 3840),
         Math.Clamp(MaxHeight, 480, 2160),
         Math.Clamp(MaxFps, 15, 60),
@@ -75,14 +77,17 @@ public sealed class AppSettings
         Scaling,
         ForceSoftwareDecode,
         rotationDegrees,
-        fillMode);
+        Math.Clamp(fillMode, 0, 2),
+        Math.Clamp(zoomPercent, 50, 400));
 
     public AudioSettingsDto ToAudioSettingsDto() => new(
         AudioEnabled && AirPlayAudioRoute != AirPlayAudioRoute.DeviceOnly,
         AudioMuted,
         Math.Clamp(AudioVolume, 0f, 1f),
         AudioDeviceId ?? string.Empty,
-        Math.Clamp(AirPlayAudioBufferMs, 120, 450));
+        Math.Clamp(AirPlayAudioBufferMs, 120, 450),
+        Math.Clamp(AudioBalance, -1f, 1f),
+        MonoAudio);
 
     public AirPlayStartDto ToAirPlayStartDto(bool loopbackOnly = false, bool suppressDiscovery = false) => new(
         ToVideoSettingsDto(),

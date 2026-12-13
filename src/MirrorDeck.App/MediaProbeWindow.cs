@@ -17,6 +17,7 @@ internal sealed partial class MediaProbeWindow : Window
     public MediaProbeWindow(string path)
     {
         Title = $"MirrorDeck playback test · {System.IO.Path.GetFileName(path)}";
+        ResizeMode = ResizeMode.CanResizeWithGrip;
         Width = 960;
         Height = 600;
         MinWidth = 320;
