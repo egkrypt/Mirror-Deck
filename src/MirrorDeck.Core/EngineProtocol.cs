@@ -45,7 +45,9 @@ public enum ReceiverMode
 {
     LocalFile = 0,
     AirPlay = 1,
-    Miracast = 2
+    Miracast = 2,
+    AndroidUsb = 3,
+    AndroidWifi = 4
 }
 
 public sealed record VideoSettingsDto(

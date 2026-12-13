@@ -10,6 +10,10 @@ namespace MirrorDeck.App;
 
 internal partial class AndroidWindow : Window
 {
+    public event Action<AndroidTarget, bool>? Connected;
+    public event Action? Disconnected;
+    public string? ActiveId { get; private set; }
+    public string? PreferredId { get; init; }
     private readonly AndroidTools tools;
     private readonly CancellationTokenSource lifetime = new();
     private Process? session;
@@ -44,7 +48,8 @@ internal partial class AndroidWindow : Window
     {
         if (session is not { HasExited: false } || session.MainWindowHandle == 0) return;
         var handle = session.MainWindowHandle;
-        SetWindowText(handle, (preferences.HeaderHidden ? "" : "Mirror Deck · Android · ") +
+        var name = (Targets.SelectedItem as AndroidTarget)?.Model ?? "Android";
+        SetWindowText(handle, (preferences.HeaderHidden ? "" : $"Mirror Deck · {name} · ") +
             (controlling ? "PC is controlling this device" : "View only") + (moviePath == null ? "" : " · Recording"));
         SetWindowPos(handle, preferences.Pinned ? -1 : -2, 0, 0, 0, 0, 0x13);
         PinButton.Content = preferences.Pinned ? "Unpin" : "Pin";
@@ -61,7 +66,11 @@ internal partial class AndroidWindow : Window
         tools = new AndroidTools(directory);
         InitializeComponent();
         Status.Text = tools.Installed ? "Connect the phone and select Refresh." : "Install the verified tools to continue.";
-        Loaded += (_, _) => UpdateState();
+        Loaded += (_, _) =>
+        {
+            UpdateState();
+            if (PreferredId != null && tools.Installed) RefreshClick(this, new RoutedEventArgs());
+        };
         Closed += (_, _) => { closed = true; lifetime.Cancel(); Disconnect(); };
     }
 
@@ -120,7 +129,12 @@ internal partial class AndroidWindow : Window
         var devices = await tools.ListAsync(lifetime.Token);
         Targets.ItemsSource = devices;
         Status.Text = devices.Count == 0 ? "No phone found. Check the cable and USB driver or refresh after wireless pairing." : "Choose a phone.";
-        if (devices.Count == 1) Targets.SelectedIndex = 0;
+        if (PreferredId != null)
+        {
+            Targets.SelectedItem = devices.FirstOrDefault(d => d.LocalId == PreferredId);
+            if (Targets.SelectedIndex < 0) Status.Text = "This device is offline. Connect the saved phone or select another one.";
+        }
+        else if (devices.Count == 1) Targets.SelectedIndex = 0;
     });
     private void SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -148,17 +162,25 @@ internal partial class AndroidWindow : Window
         controlLifetime = new CancellationTokenSource();
         session = worker;
         if (closed) { Disconnect(); return; }
-        _ = ObserveAsync(worker);
+        _ = ObserveAsync(worker, d);
     });
 
-    private async Task ObserveAsync(Process worker)
+    private async Task ObserveAsync(Process worker, AndroidTarget target)
     {
         try
         {
             for (int i = 0; i < 150 && worker == session && !worker.HasExited; ++i)
             {
                 worker.Refresh();
-                if (worker.MainWindowHandle != 0) { ApplyViewer(); Status.Text = controlling ? "Disconnect stops control. Revoke debugging access on the phone to forget this PC." : "Mirroring · View only"; break; }
+                if (worker.MainWindowHandle != 0)
+                {
+                    ApplyViewer();
+                    ActiveId = target.LocalId;
+                    Connected?.Invoke(target, Remember.IsChecked == true);
+                    Remember.IsChecked = false;
+                    Status.Text = controlling ? "Disconnect stops control. Revoke debugging access on the phone to forget this PC." : "Mirroring · View only";
+                    break;
+                }
                 await Task.Delay(100);
             }
             if (worker == session && !worker.HasExited && worker.MainWindowHandle == 0)
@@ -189,6 +211,7 @@ internal partial class AndroidWindow : Window
             try { if (!worker.CloseMainWindow() || !worker.WaitForExit(3000)) worker.Kill(); }
             catch (InvalidOperationException) { }
         }
+        if (ActiveId != null) { ActiveId = null; Disconnected?.Invoke(); }
         Status.Text = "Disconnected.";
         UpdateState();
     }

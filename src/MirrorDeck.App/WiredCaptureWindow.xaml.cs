@@ -65,6 +65,8 @@ internal sealed partial class WiredCaptureWindow : Window
         }
     }
 
+    public event Action<string>? SessionOpened;
+
     private async void OnStart(object sender, RoutedEventArgs e)
     {
         if (busy || closed) return;
@@ -141,6 +143,7 @@ internal sealed partial class WiredCaptureWindow : Window
             };
             session.UpdateAudio(settings.AudioMuted, settings.AudioVolume);
             session.Start();
+            SessionOpened?.Invoke("HDMI capture");
             Status.Text = $"Previewing {video.Name}.";
         }
         catch (Exception error)

@@ -12,6 +12,7 @@
     <Version>1.0.0</Version>
   </PropertyGroup>
   <ItemGroup>
+    <Resource Include="Resources/Logo.png" />
     <ProjectReference Include="../MirrorDeck.Core/MirrorDeck.Core.csproj" />
     <ProjectReference Include="../MirrorDeck.Miracast/MirrorDeck.Miracast.csproj" />
     <ProjectReference Include="../MirrorDeck.Engine/MirrorDeck.Engine.csproj" ReferenceOutputAssembly="false" />

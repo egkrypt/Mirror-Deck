@@ -6,8 +6,9 @@ namespace MirrorDeck.Core;
 public sealed class AppSettings
 {
     public string DisplayName { get; set; } = Environment.MachineName;
+    public bool GuideDismissed { get; set; }
     public bool StartWithWindows { get; set; }
-    public ThemePreference Theme { get; set; } = ThemePreference.System;
+    public ThemePreference Theme { get; set; } = ThemePreference.Light;
 
     // Quality
     public QualityPreset Preset { get; set; } = QualityPreset.Balanced;
@@ -85,7 +86,7 @@ public sealed class AppSettings
 
     public AirPlayStartDto ToAirPlayStartDto(bool loopbackOnly = false, bool suppressDiscovery = false) => new(
         ToVideoSettingsDto(),
-        AirPlayPinMode == AirPlayPinMode.Off ? AirPlayPinMode.FirstTime : AirPlayPinMode,
+        AskEveryTime ? AirPlayPinMode.EveryTime : AirPlayPinMode == AirPlayPinMode.Off ? AirPlayPinMode.FirstTime : AirPlayPinMode,
         AirPlayAllowAudioOnly,
         true,
         AskEveryTime || AirPlayPinMode == AirPlayPinMode.EveryTime,

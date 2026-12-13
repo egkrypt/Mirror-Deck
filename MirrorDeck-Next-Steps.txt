@@ -1,4 +1,9 @@
-Remaining work for MirrorDeck (items completed and verified on this PC have been removed; see HANDOFF.md for the verified baseline).
+Mirror Deck remaining work as of December 13, 2026
+1. Run the device checklist in docs/PHASES-1-6.md, especially iPad audio, iPhone first picture, switching to Samsung USB and a separate Miracast-capable PC.
+2. Finish the security review in Phase 7 before distribution. Do not send raw logs.
+3. Complete the Phase 8 installer, clean-PC test, licensing and release tasks after security review.
+
+Earlier detailed acceptance backlog follows. The current checklist takes precedence.
 
 1. Live Apple AirPlay validation (same LAN)
    1.1. Verify live iPad and iPhone mirroring on the same router after the HWND-readiness (`WaitForSurfaceHandleAsync`) and secondary-socket (`nohold=0` + `mirror_video_running`) fixes. Confirm picture renders immediately, stays connected after exiting Control Center, and handles audio lip-sync, orientation/rotation, disconnect, and reconnect cleanly.

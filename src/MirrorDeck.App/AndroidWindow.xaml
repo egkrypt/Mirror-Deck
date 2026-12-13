@@ -30,6 +30,7 @@
                     <Button DockPanel.Dock="Right" Content="Refresh" Click="RefreshClick" Margin="8,0,0,0" Style="{DynamicResource SecondaryButton}"/>
                     <ComboBox x:Name="Targets" MinHeight="36" AutomationProperties.Name="Android device" SelectionChanged="SelectionChanged"/>
                 </DockPanel>
+                <CheckBox x:Name="Remember" Content="Remember this device in Mirror Deck" Margin="0,16,0,0"/>
                 <CheckBox x:Name="SaveMovie" Margin="0,16,0,0" Content="Record this session to Videos / MirrorDeck"/>
                 <CheckBox x:Name="AllowControl" Margin="0,16,0,0" Content="Allow mouse and keyboard control for this session"/>
             </StackPanel>

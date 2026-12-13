@@ -11,8 +11,6 @@ internal static partial class ThemeManager
 {
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaWindowCornerPreference = 33;
-    private const int DwmwaSystemBackdropType = 38;
-    private const int DwmsbtMainWindow = 2; // Mica
 
     public static bool IsReducedMotion => !SystemParameters.ClientAreaAnimation;
 
@@ -40,38 +38,15 @@ internal static partial class ThemeManager
             res["TextPrimaryBrush"] = SystemColors.WindowTextBrush;
             res["TextSecondaryBrush"] = SystemColors.GrayTextBrush;
             res["AccentBrush"] = SystemColors.HighlightBrush;
-            res["AppleGlowBrush"] = SystemColors.ActiveBorderBrush;
-            res["AndroidGlowBrush"] = SystemColors.ActiveBorderBrush;
+            res["SelectedBrush"] = SystemColors.ControlBrush;
+            res["Action"] = SystemColors.HighlightBrush;
+            res["SuccessBrush"] = SystemColors.WindowTextBrush;
             return;
         }
 
-        bool dark = IsDarkEffective(pref);
-        bool win11Mica = Environment.OSVersion.Version.Build >= 22621;
-
-        if (dark)
-        {
-            res["AppBgBrush"] = new SolidColorBrush(win11Mica ? Color.FromArgb(0xD8, 0x16, 0x18, 0x1D) : Color.FromRgb(0x16, 0x18, 0x1D));
-            res["CardBgBrush"] = new SolidColorBrush(Color.FromArgb(0xE8, 0x20, 0x23, 0x2B));
-            res["SurfaceBrush"] = new SolidColorBrush(Color.FromRgb(0x28, 0x2C, 0x36));
-            res["BorderSubtleBrush"] = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
-            res["TextPrimaryBrush"] = new SolidColorBrush(Color.FromRgb(0xF3, 0xF5, 0xF9));
-            res["TextSecondaryBrush"] = new SolidColorBrush(Color.FromRgb(0xA6, 0xAF, 0xBF));
-            res["AccentBrush"] = new SolidColorBrush(Color.FromRgb(0x4F, 0x9C, 0xFF));
-            res["AppleGlowBrush"] = new SolidColorBrush(Color.FromArgb(0x55, 0xD8, 0xE2, 0xF0));
-            res["AndroidGlowBrush"] = new SolidColorBrush(Color.FromArgb(0x55, 0x3D, 0xDC, 0x84));
-        }
-        else
-        {
-            res["AppBgBrush"] = new SolidColorBrush(win11Mica ? Color.FromArgb(0xE0, 0xF5, 0xF7, 0xFA) : Color.FromRgb(0xF5, 0xF7, 0xFA));
-            res["CardBgBrush"] = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF));
-            res["SurfaceBrush"] = new SolidColorBrush(Color.FromRgb(0xED, 0xF0, 0xF5));
-            res["BorderSubtleBrush"] = new SolidColorBrush(Color.FromArgb(0x22, 0x00, 0x00, 0x00));
-            res["TextPrimaryBrush"] = new SolidColorBrush(Color.FromRgb(0x18, 0x1B, 0x22));
-            res["TextSecondaryBrush"] = new SolidColorBrush(Color.FromRgb(0x5A, 0x62, 0x72));
-            res["AccentBrush"] = new SolidColorBrush(Color.FromRgb(0x00, 0x67, 0xC0));
-            res["AppleGlowBrush"] = new SolidColorBrush(Color.FromArgb(0x40, 0x60, 0x75, 0x90));
-            res["AndroidGlowBrush"] = new SolidColorBrush(Color.FromArgb(0x48, 0x24, 0xB4, 0x63));
-        }
+        string palette = IsDarkEffective(pref) ? "Dark" : "Light";
+        foreach (string role in new[] { "AppBg", "CardBg", "Surface", "BorderSubtle", "TextPrimary", "TextSecondary", "Accent", "Selected", "Success", "Warning", "Error" })
+            res[role + "Brush"] = res[palette + role];
     }
 
     public static void ApplyWindowBackdrop(Window window, ThemePreference pref)
@@ -89,12 +64,6 @@ internal static partial class ThemeManager
             _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref round, sizeof(int));
         }
 
-        // Mica backdrop on Windows 11 22H2+ (solid neutral fallback on Windows 10 22H2)
-        if (Environment.OSVersion.Version.Build >= 22621 && !SystemParameters.HighContrast)
-        {
-            int mica = DwmsbtMainWindow;
-            _ = DwmSetWindowAttribute(hwnd, DwmwaSystemBackdropType, ref mica, sizeof(int));
-        }
     }
 
     private static bool IsWindowsDarkTheme()

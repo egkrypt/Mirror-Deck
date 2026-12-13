@@ -311,7 +311,8 @@ public sealed class MiracastController : IDisposable
         string pin = args.Pin ?? string.Empty;
 
         bool alreadyTrusted = !askEveryTime && trustStore.IsTrusted(deviceId, ReceiverMode.Miracast);
-        bool allow = alreadyTrusted;
+        // Even a remembered sender needs to see a fresh PIN when Windows issues one.
+        bool allow = alreadyTrusted && string.IsNullOrEmpty(pin);
 
         if (!allow && ConnectionRequested is not null)
         {

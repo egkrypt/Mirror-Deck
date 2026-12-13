@@ -1,5 +1,7 @@
 # MirrorDeck development handoff
 
+**December 13, 2026 update** — Start with [Phases 1–6 and the device test checklist](docs/PHASES-1-6.md). Earlier implementation notes below describe the previous baseline. AirPlay and Miracast hardware validation, the security review and the public release remain open.
+
 ## Product and scope
 
 MirrorDeck is a GPL-3.0 Windows wireless-display receiver for built-in AirPlay (iPhone, iPad, Mac) and built-in Miracast (Samsung Smart View and other Miracast-capable Android phones) with **no app installed on the phone**. AirPlay works over the local network (Ethernet or Wi-Fi). Miracast requires a Windows Wi-Fi adapter and driver supporting Wi-Fi Direct reception. Targets: Windows 10 22H2 and Windows 11 on x64 and ARM64. Development builds are unsigned.

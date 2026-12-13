@@ -72,9 +72,16 @@ try
     trustReloaded.ClearAll();
     Expect(trustReloaded.GetAll().Count == 0, "ClearAll removes all pairings");
 
+    var history = new SessionHistory(tempRoot);
+    for (int i = 0; i < 52; i++) history.Add("Test " + i);
+    Expect(history.Read().Count == 50 && history.Read().First().Method == "Test 51", "History is newest-first and bounded");
+    history.Clear();
+    Expect(history.Read().Count == 0, "Clear history removes all entries");
     var usb = AndroidTools.ParseDevices("List of devices attached\nABC123 device model:Galaxy_Tab transport_id:1\nS9 unauthorized\n-arg device\n192.168.0.1:4321 device\n");
     Expect(usb.Count == 3 && usb[0].Authorized && usb[0].Model == "Galaxy Tab" && !usb[1].Authorized && usb[2].Wireless,
         "Android USB discovery distinguishes unauthorized targets, invalid IDs and network devices");
+    Expect(usb[0].LocalId == AndroidTools.ParseDevices("ABC123 device")[0].LocalId && !usb[0].LocalId.Contains("ABC123") &&
+           usb[0].Mode == ReceiverMode.AndroidUsb, "Android remembered ID is stable and pseudonymous");
     Expect(AndroidTools.ValidPairing("192.168.1.5:32123","001234") && !AndroidTools.ValidPairing("1.1.1.1:1234","001234")
         && !AndroidTools.ValidPairing("192.168.1.5:123;cmd","001234"), "Pairing input validates private address, port and code");
     Expect(AndroidTools.MirrorArguments(usb[0],false).Contains("--no-control") &&

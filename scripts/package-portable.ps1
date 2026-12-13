@@ -32,7 +32,13 @@ Copy-Item -Path (Join-Path $appDir '*') -Destination $stageDir -Recurse -Exclude
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $stageDir
 Copy-Item -LiteralPath (Join-Path $root 'THIRD-PARTY-NOTICES.md') -Destination $stageDir
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $stageDir
-Copy-Item -LiteralPath (Join-Path $root 'docs\SETUP-AND-COMPATIBILITY.md') -Destination $stageDir
+$docsDir = (New-Item -ItemType Directory -Path (Join-Path $stageDir 'docs')).FullName
+foreach ($file in @('SETUP-AND-COMPATIBILITY.md', 'PHASES-1-6.md', 'RELEASE-AUDIT.md', 'PROJECT-PLAN.md')) {
+    Copy-Item -LiteralPath (Join-Path $root "docs\$file") -Destination $docsDir
+}
+foreach ($file in @('HANDOFF.md', 'MirrorDeck-Next-Steps.txt')) {
+    Copy-Item -LiteralPath (Join-Path $root $file) -Destination $stageDir
+}
 Copy-Item -LiteralPath (Join-Path $root 'scripts\configure-firewall.ps1') -Destination $stageDir
 
 $zipPath = Join-Path $distDir "MirrorDeck-$Version-win-x64-portable.zip"

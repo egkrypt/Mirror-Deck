@@ -1,9 +1,8 @@
-# MirrorDeck
+# Mirror Deck
 
-MirrorDeck is a free, open-source (GPL-3.0) Windows wireless-display receiver for **Apple AirPlay** (iPhone, iPad, Mac) and **Android Miracast** (Samsung Smart View and other Miracast-capable phones) — with **no app installed on the phone**.
+Mirror Deck is a free GPL-3.0 Windows app for viewing a phone or tablet on a PC. AirPlay and Smart View use the sender’s built-in mirroring. Android USB and wireless debugging use the optional scrcpy viewer.
 
-- **Apple · AirPlay:** works over Wi-Fi or wired Ethernet on the same local network, up to 4K60 (H.265) / 1080p60 (H.264), with hardware D3D11VA decoding, audio, and approval/PIN protection.
-- **Android · Cast (Miracast):** works over Wi-Fi Direct with built-in Samsung Smart View on PCs with a Miracast-capable Wi-Fi adapter.
+**Development build** · Windows x64 with the .NET 10 Desktop Runtime. Extract the entire ZIP and open **MirrorDeck.App.exe**. Use a trusted private network. This unsigned build still needs live device tests and security review. See the [test checklist](docs/PHASES-1-6.md).
 
 | Connection | What you need | Interaction |
 |---|---|---|

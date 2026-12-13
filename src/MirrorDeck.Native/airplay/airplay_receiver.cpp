@@ -127,6 +127,12 @@ bool cb_check_register(void* cls, const char* pk_str) {
 
 void cb_raop_log(void*, int level, const char* msg) {
     if (!msg) return;
+    if (std::strstr(msg, "timeout_limit")) {
+        MD_LOGW("AirPlay control connection timed out after inactivity.");
+        return;
+    }
+    // Never send raw pairing material to the UI or its diagnostic log.
+    if (std::strstr(msg, "PIN") || std::strstr(msg, "pin") || std::strstr(msg, "password")) return;
     md_log_level_t mapped = MD_LOG_DEBUG;
     if (level <= 3) mapped = MD_LOG_ERROR;
     else if (level <= 4) mapped = MD_LOG_WARN;
@@ -258,6 +264,10 @@ bool AirPlayReceiver::start(const md_airplay_config_t& config) {
     cbs.on_video_acquire_playback_info = cb_on_video_acquire_playback_info;
     cbs.on_video_playlist_remove = cb_on_video_playlist_remove;
     cbs.report_client_request = cb_report_client_request;
+    // UxPlay distinguishes a random per-session password from first-time pairing.
+    if (config.pin_mode == MD_PIN_EVERY_TIME) {
+        cbs.passwd = [](void*, int* length) -> const char* { *length = -1; return nullptr; };
+    }
     cbs.display_pin = cb_display_pin;
     cbs.register_client = cb_register_client;
     cbs.check_register = cb_check_register;
@@ -318,7 +328,7 @@ bool AirPlayReceiver::start(const md_airplay_config_t& config) {
     raop_set_plist(raop_, "height", height);
     raop_set_plist(raop_, "refreshRate", fps);
     raop_set_plist(raop_, "maxFPS", fps);
-    if (pin_pw != 0) {
+    if (pin_pw == 1) {
         raop_set_plist(raop_, "pin", 0);
     }
 

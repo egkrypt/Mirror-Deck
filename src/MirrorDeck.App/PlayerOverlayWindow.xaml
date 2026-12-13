@@ -4,20 +4,20 @@
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False"
         FontFamily="Segoe UI Variable Text, Segoe UI">
-    <Grid x:Name="RootGrid" Background="#01000000" MouseMove="OnOverlayMouseMove" MouseDown="OnOverlayMouseDown">
+    <Grid x:Name="RootGrid" Background="{StaticResource HitSurface}" MouseMove="OnOverlayMouseMove" MouseDown="OnOverlayMouseDown">
         <!-- Top-left Live Stats HUD (Ctrl+I) -->
         <Border x:Name="StatsHud" Visibility="Collapsed"
                 HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16"
-                Background="#CC14171D" BorderBrush="#40FFFFFF" BorderThickness="1"
-                CornerRadius="12" Padding="14,10">
+                Background="{StaticResource Sidebar}" BorderBrush="{StaticResource TrayHover}" BorderThickness="1"
+                CornerRadius="{StaticResource Radius}" Padding="14,10">
             <StackPanel>
-                <TextBlock x:Name="StatsHeader" Text="Live Stream Stats" FontSize="12" FontWeight="SemiBold" Foreground="#9EC5FF" />
-                <TextBlock x:Name="StatsBody" FontFamily="Consolas" FontSize="12" Foreground="#F3F5F9" Margin="0,4,0,0" />
+                <TextBlock x:Name="StatsHeader" Text="Live Stream Stats" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource OnSidebar}" />
+                <TextBlock x:Name="StatsBody" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource OnSidebar}" Margin="0,4,0,0" />
             </StackPanel>
         </Border>
 
         <Canvas ClipToBounds="True" SizeChanged="HeaderBoundsChanged">
-            <Border x:Name="TopBar" CornerRadius="6" Padding="12,8" Background="#E61C1A27"
+            <Border x:Name="TopBar" CornerRadius="{StaticResource Radius}" Padding="12,8" Background="{StaticResource Sidebar}"
                     Cursor="SizeAll" ToolTip="Drag the name to reposition it. Press H to hide or show it."
                     MouseLeftButtonDown="BeginHeaderDrag" MouseMove="DragHeader" MouseLeftButtonUp="EndHeaderDrag"
                     SizeChanged="HeaderBoundsChanged">
@@ -29,16 +29,16 @@
         <!-- Toast notification (e.g. screenshot saved) -->
         <Border x:Name="ToastBadge" Visibility="Collapsed"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,56,0,0"
-                Background="#E014171D" BorderBrush="#40FFFFFF" BorderThickness="1"
-                CornerRadius="10" Padding="14,8">
+                Background="{StaticResource Sidebar}" BorderBrush="{StaticResource TrayHover}" BorderThickness="1"
+                CornerRadius="{StaticResource Radius}" Padding="14,8">
             <TextBlock x:Name="ToastText" Foreground="White" FontSize="13" TextWrapping="Wrap" />
         </Border>
 
         <!-- Bottom floating auto-hiding toolbar -->
         <Border x:Name="FloatingToolbar" Opacity="0"
                 HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10,0,10,16"
-                Background="#DD161920" BorderBrush="#38FFFFFF" BorderThickness="1"
-                CornerRadius="14" Padding="10,6">
+                Background="{StaticResource Sidebar}" BorderBrush="{StaticResource TrayHover}" BorderThickness="1"
+                CornerRadius="{StaticResource Radius}" Padding="10,6">
 
             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Header" ToolTip="Show or hide device name (H)" Click="OnHeaderClick" Style="{DynamicResource OverlayButton}"/>

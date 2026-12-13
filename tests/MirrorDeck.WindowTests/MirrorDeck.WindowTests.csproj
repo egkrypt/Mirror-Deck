@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AppDir>../../src/MirrorDeck.App/bin/Release/$(TargetFramework)/win-x64</AppDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MirrorDeck.App" HintPath="$(AppDir)/MirrorDeck.App.dll" />
+    <Reference Include="MirrorDeck.Core" HintPath="$(AppDir)/MirrorDeck.Core.dll" />
+  </ItemGroup>
+</Project>

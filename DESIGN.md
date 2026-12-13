@@ -1,6 +1,6 @@
 # Mirror Deck design
 
-This is the release design brief. The current WPF interface still uses Home and Settings. Apply these rules in the design phase and preserve working features, keyboard shortcuts, high contrast, reduced motion and existing theme choices.
+The WPF shell uses Devices, History and Settings. App.xaml holds the shared styles and theme resources. ThemeManager applies the selected palette. Keep keyboard access, high contrast, reduced motion and existing theme choices when extending the interface. The scrcpy viewer runs in its own window.
 
 ## First connection
 

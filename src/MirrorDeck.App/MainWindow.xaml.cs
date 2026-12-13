@@ -13,6 +13,7 @@ namespace MirrorDeck.App;
 
 public partial class MainWindow : Window
 {
+    private readonly SessionHistory history;
     private readonly SettingsStore settingsStore;
     private readonly AppSettings settings;
     private readonly TrustStore trustStore;
@@ -44,6 +45,7 @@ public partial class MainWindow : Window
     public MainWindow(SettingsStore settingsStore, AppSettings settings, bool startReceivers)
     {
         this.settingsStore = settingsStore;
+        history = new SessionHistory(settingsStore.DataDirectory);
         this.settings = settings;
         this.startReceivers = startReceivers;
         trustStore = new TrustStore(settingsStore.DataDirectory);
@@ -70,7 +72,7 @@ public partial class MainWindow : Window
         PopulateUiFromSettings();
         loadingUi = false;
 
-        StartReadyPulseAnimation();
+        Guide.Visibility = settings.GuideDismissed ? Visibility.Collapsed : Visibility.Visible;
 
         trayIcon = new TrayIconService(this);
         trayIcon.OpenRequested += (_, _) => RestoreFromTray();
@@ -132,44 +134,66 @@ public partial class MainWindow : Window
     private void UpdateGuides()
     {
         string name = string.IsNullOrWhiteSpace(settings.DisplayName) ? Environment.MachineName : settings.DisplayName;
-        AirPlayGuideText.Text =
-            $"1. Swipe open Control Center on iPhone, iPad, or Mac.\n" +
-            $"2. Tap Screen Mirroring.\n" +
-            $"3. Choose \"{name}\" — works over Wi-Fi or Ethernet on the same router.";
-        MiracastGuideText.Text =
-            $"1. Open Quick Settings on your Samsung Galaxy phone.\n" +
-            $"2. Tap Smart View (or Wireless Display).\n" +
-            $"3. Choose \"{name}\". Note: Google Pixel phones do not include Miracast.";
+        AirPlayGuideText.Text = $"On iPhone, iPad or Mac, open Control Center → Screen Mirroring and select {name}.";
+        if (mirroringAvailable || lastNetworkSnapshot == null)
+            MiracastGuideText.Text = $"Open Smart View in Quick Settings on your Samsung phone and select {name}.";
     }
 
     private void UpdateFooterSummary()
     {
-        FooterQualityText.Text =
-            $"Quality: {settings.Preset} ({settings.MaxWidth}×{settings.MaxHeight} @ {settings.MaxFps} fps · {settings.Scaling} · {(settings.LowLatency ? "Low latency" : "Smooth")})";
-        if (lastNetworkSnapshot is not null)
+        FooterQualityText.Text = $"{settings.Preset} · {settings.MaxHeight}p · {settings.MaxFps} fps";
+        FooterNetworkText.Text = lastNetworkSnapshot switch
         {
-            string dns = lastNetworkSnapshot.BonjourRunning ? "Bonjour" : "Windows DNS-SD";
-            string ip = string.IsNullOrEmpty(lastNetworkSnapshot.PrimaryLanIpv4) ? "No LAN IP" : lastNetworkSnapshot.PrimaryLanIpv4;
-            FooterNetworkText.Text = $"LAN: {ip} · Discovery: {dns}";
-        }
+            null => "Checking network…",
+            { IsPublicNetworkProfile: true } => "Public network",
+            { PrimaryLanIpv4.Length: 0 } => "No local network",
+            _ => "Local network"
+        };
     }
 
-    private void StartReadyPulseAnimation()
+    private void DismissGuide(object sender, RoutedEventArgs e)
     {
-        if (ThemeManager.IsReducedMotion) return;
+        Guide.Visibility = Visibility.Collapsed;
+        settings.GuideDismissed = true;
+        settingsStore.Save(settings);
+    }
 
-        var scaleAnim = new DoubleAnimation(0.5, 1.55, TimeSpan.FromSeconds(2.4))
+    private void ReopenGuide(object sender, RoutedEventArgs e)
+    {
+        HomeNavBtn.IsChecked = true;
+        Guide.Visibility = Visibility.Visible;
+        HomeView.ScrollToTop();
+    }
+
+    private async void OnDisconnectLive(object sender, RoutedEventArgs e) => await DisconnectActiveSessionAsync();
+
+    private void AddHistory(string method)
+    {
+        try { history.Add(method); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { AppendLogLine("Could not save local history."); }
+        if (HistoryNavBtn.IsChecked == true) ShowHistory();
+    }
+
+    private void ClearHistory(object sender, RoutedEventArgs e)
+    {
+        try { history.Clear(); ShowHistory(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { MessageBox.Show(this, "History could not be cleared. Check folder permissions."); }
+    }
+
+    private void ShowHistory()
+    {
+        HistoryList.Children.Clear();
+        foreach (var entry in history.Read())
         {
-            RepeatBehavior = RepeatBehavior.Forever,
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        var opacityAnim = new DoubleAnimation(0.65, 0.0, TimeSpan.FromSeconds(2.4))
-        {
-            RepeatBehavior = RepeatBehavior.Forever
-        };
-        PulseScale.BeginAnimation(ScaleTransform.ScaleXProperty, scaleAnim);
-        PulseScale.BeginAnimation(ScaleTransform.ScaleYProperty, scaleAnim);
-        PulseRing.BeginAnimation(OpacityProperty, opacityAnim);
+            var row = new DockPanel();
+            var date = new TextBlock { Text = entry.Started.LocalDateTime.ToString("g"), Style = (Style)FindResource("Meta") };
+            DockPanel.SetDock(date, Dock.Right);
+            row.Children.Add(date);
+            row.Children.Add(new TextBlock { Text = entry.Method, FontWeight = FontWeights.SemiBold });
+            HistoryList.Children.Add(new Border { Style = (Style)FindResource("Panel"), Child = row, Margin = new Thickness(0,0,0,8) });
+        }
+        if (HistoryList.Children.Count == 0)
+            HistoryList.Children.Add(new TextBlock { Text = "No sessions yet. Open Devices to start mirroring." });
     }
 
     private async Task StartAppleAsync()
@@ -204,7 +228,7 @@ public partial class MainWindow : Window
             AirPlayCardStatus.Text = "Off";
         }
 
-        if (settings.MiracastEnabled && !receiversPaused)
+        if (settings.MiracastEnabled && mirroringAvailable && !receiversPaused)
         {
             var (started, msg) = await miracast.StartAsync(
                 settings.DisplayName,
@@ -223,15 +247,17 @@ public partial class MainWindow : Window
     {
         var cap = await Task.Run(MiracastController.InspectCapability);
         miracastReportCache = cap.DiagnosticReport;
-        MiracastCardStatus.Text = cap.StatusTitle;
+        MiracastCardStatus.Text = cap.IsSupported && !settings.MiracastEnabled ? "Off" : cap.StatusTitle;
         MiracastDetailsText.Text = cap.Detail;
         AndroidAdapterReport.Text = cap.DiagnosticReport.Trim();
         mirroringAvailable = cap.IsSupported && !cap.HasExternalConflict;
         AndroidEnableToggle.IsEnabled = MiracastCardToggle.IsEnabled = mirroringAvailable;
         AndroidEnableToggle.IsChecked = MiracastCardToggle.IsChecked = mirroringAvailable && settings.MiracastEnabled;
+        MiracastCardStatus.SetResourceReference(ForegroundProperty, mirroringAvailable && settings.MiracastEnabled ? "SuccessBrush" : "TextSecondaryBrush");
         if (!mirroringAvailable)
         {
-            MiracastGuideText.Text = "Smart View is unavailable here. Select Connect Android below to use a USB data cable.";
+            MiracastCardStatus.Text = cap.HasExternalConflict ? "Receiver busy" : "Unavailable on this PC";
+            MiracastGuideText.Text = "Windows can’t receive Smart View here. Use Connect Android with a USB data cable.";
             AndroidAdapterReport.Text = cap.Detail + "\n" + cap.DiagnosticReport.Trim();
         }
         else UpdateGuides();
@@ -246,7 +272,7 @@ public partial class MainWindow : Window
             DiagnosticsList.Children.Add(new TextBlock
             {
                 Text = "✓ Local network looks healthy for AirPlay discovery.",
-                Foreground = new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0x84)),
+                Foreground = (Brush)FindResource("SuccessBrush"),
                 FontSize = 13
             });
             return;
@@ -259,7 +285,7 @@ public partial class MainWindow : Window
                 Background = (Brush)FindResource("CardBgBrush"),
                 BorderBrush = (Brush)FindResource("BorderSubtleBrush"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(12),
+                CornerRadius = (CornerRadius)FindResource("Radius"),
                 Padding = new Thickness(14, 10, 14, 10),
                 Margin = new Thickness(0, 0, 0, 8)
             };
@@ -305,8 +331,7 @@ public partial class MainWindow : Window
                 await RefreshDiagnosticsAsync();
                 break;
             case DiagnosticAction.ConfigureFirewall:
-                string enginePath = Path.Combine(AppContext.BaseDirectory, "MirrorDeck.Engine.exe");
-                await Task.Run(() => NetworkDiagnostics.TryAddPrivateFirewallRules(enginePath));
+                OnConfigureFirewallClick(this, new RoutedEventArgs());
                 break;
             case DiagnosticAction.OpenProjectingSettings:
                 OpenProjectingSettings();
@@ -339,7 +364,8 @@ public partial class MainWindow : Window
             {
                 case "AirPlayStatus":
                     if (!ev.Active && activeMode == ReceiverMode.AirPlay) CloseLivePlayer();
-                    airplayStatusSummary = ev.Active ? $"Ready — visible as {settings.DisplayName} (port {ev.Port})" : (ev.Message ?? "Off");
+                    airplayStatusSummary = ev.Active ? "Ready to connect" : (ev.Message ?? "Off");
+                    AirPlayCardStatus.SetResourceReference(ForegroundProperty, ev.Active ? "SuccessBrush" : "TextPrimaryBrush");
                     AirPlayCardStatus.Text = airplayStatusSummary;
                     trayIcon?.UpdateState(activePlayer is not null, receiversPaused, airplayStatusSummary);
                     break;
@@ -425,6 +451,11 @@ public partial class MainWindow : Window
                         AudioOutputStatus.Text = ev.Message;
                         if (ev.Message.Contains("unavailable")) activePlayer?.ShowToast(ev.Message);
                     }
+                    if (ev.Message?.Contains("timed out after inactivity") == true && activeMode == ReceiverMode.AirPlay)
+                    {
+                        SwitchHint.Text = "AirPlay timed out. Unlock the device and start Screen Mirroring again.";
+                        SwitchHint.BringIntoView();
+                    }
                     if (ev.Message?.Contains("paused by sender") == true && activeMode == ReceiverMode.AirPlay)
                         activePlayer?.ShowToast("Paused by the sender. Unlock your device or resume playback.");
                     if (ev.Message?.StartsWith("[UxPlay]") != true)
@@ -492,8 +523,12 @@ public partial class MainWindow : Window
 
     private async Task OpenLivePlayerAsync(string deviceId, string deviceName, ReceiverMode mode)
     {
-        if (closing || receiversPaused) return;
-        if (mode == ReceiverMode.AirPlay && activeMode == ReceiverMode.Miracast) return;
+        if (closing || receiversPaused || (mode == ReceiverMode.AirPlay && activeMode == ReceiverMode.Miracast))
+        {
+            if (mode == ReceiverMode.AirPlay) await engineHost.DisconnectClientAsync();
+            else miracast.DisconnectCurrent();
+            return;
+        }
         android?.Close();
         wiredCaptureWindow?.Close();
         CloseLivePlayer();
@@ -508,7 +543,10 @@ public partial class MainWindow : Window
         }
         trustStore.Connected(deviceId, mode);
         deviceName = trustStore.GetAll().FirstOrDefault(d => d.Mode == mode && d.DeviceId == deviceId)?.Name ?? deviceName;
-        SwitchHint.Text = $"Connected to {deviceName}";
+        SwitchHint.Text = "";
+        ActiveSessionPanel.Visibility = Visibility.Visible;
+        ActiveSessionName.Text = $"{deviceName} · {mode}";
+        AddHistory(mode == ReceiverMode.AirPlay ? "AirPlay" : "Samsung Smart View");
         RefreshTrustedDevicesList();
         if (mode == ReceiverMode.Miracast)
         {
@@ -583,7 +621,7 @@ public partial class MainWindow : Window
         activePlayer = null;
         activeId = null;
         activeMode = null;
-        SwitchHint.Text = "Choose a saved device or start mirroring from your phone.";
+        ActiveSessionPanel.Visibility = Visibility.Collapsed;
         RefreshTrustedDevicesList();
         old?.Close();
         _ = engineHost.DetachSurfaceAsync();
@@ -604,6 +642,8 @@ public partial class MainWindow : Window
         receiversPaused = !receiversPaused;
         if (receiversPaused)
         {
+            android?.Close();
+            wiredCaptureWindow?.Close();
             await DisconnectActiveSessionAsync();
             await engineHost.StopAirPlayAsync();
             miracast.Stop();
@@ -652,7 +692,7 @@ public partial class MainWindow : Window
 
     private FrameworkElement DeviceRow(TrustedDevice device)
     {
-        bool active = activeId == device.DeviceId && activeMode == device.Mode;
+        bool active = (activeId == device.DeviceId && activeMode == device.Mode) || android?.ActiveId == device.DeviceId;
         var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         var name = new TextBox { Text = device.Name, MaxLength = 64, Visibility = Visibility.Collapsed };
         System.Windows.Automation.AutomationProperties.SetName(name, "Device nickname");
@@ -666,7 +706,11 @@ public partial class MainWindow : Window
         }
         ActionButton("Remove").Click += async (_, _) =>
         {
-            if (active) await DisconnectActiveSessionAsync();
+            if (active)
+            {
+                android?.Close();
+                await DisconnectActiveSessionAsync();
+            }
             trustStore.Remove(device.DeviceId, device.Mode);
             await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
             RefreshTrustedDevicesList();
@@ -687,9 +731,16 @@ public partial class MainWindow : Window
         };
         ActionButton(active ? "Disconnect" : "Switch").Click += async (_, _) =>
         {
+            android?.Close();
+            wiredCaptureWindow?.Close();
             await DisconnectActiveSessionAsync();
             if (active) return;
             HomeNavBtn.IsChecked = true;
+            if (device.Mode is ReceiverMode.AndroidUsb or ReceiverMode.AndroidWifi)
+            {
+                await OpenAndroidAsync(device.DeviceId);
+                return;
+            }
             SwitchHint.Text = device.Mode == ReceiverMode.AirPlay
                 ? $"On {device.Name}, open Control Center → Screen Mirroring → {settings.DisplayName}. " +
                   (settings.AirPlayEnabled && !receiversPaused ? "" : "Enable AirPlay to continue.")
@@ -700,7 +751,8 @@ public partial class MainWindow : Window
         var details = new StackPanel();
         details.Children.Add(title);
         details.Children.Add(name);
-        details.Children.Add(new TextBlock { Text = $"{device.Mode} · {(active ? "Connected" : "Offline")} · Last connected {device.LastSeenUtc.LocalDateTime:g}", TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("TextSecondaryBrush") });
+        var label = device.Mode switch { ReceiverMode.AndroidUsb => "Android USB", ReceiverMode.AndroidWifi => "Android Wi-Fi", _ => device.Mode.ToString() };
+        details.Children.Add(new TextBlock { Text = $"{label} · {(active ? "Connected" : "Offline")} · Last connected {device.LastSeenUtc.LocalDateTime:g}", TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("TextSecondaryBrush") });
         row.Children.Add(details);
         return new Border { Child = row, Padding = new Thickness(16), CornerRadius = new CornerRadius(6), Background = (Brush)FindResource("CardBgBrush") };
     }
@@ -711,7 +763,9 @@ public partial class MainWindow : Window
         if (!IsLoaded) return;
         bool showHome = HomeNavBtn.IsChecked == true;
         HomeView.Visibility = showHome ? Visibility.Visible : Visibility.Collapsed;
-        SettingsView.Visibility = showHome ? Visibility.Collapsed : Visibility.Visible;
+        SettingsView.Visibility = SettingsNavBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        HistoryView.Visibility = HistoryNavBtn.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (HistoryNavBtn.IsChecked == true) ShowHistory();
         AnimatePageEntrance();
     }
 
@@ -782,10 +836,14 @@ public partial class MainWindow : Window
         settings.MiracastEnabled = MiracastCardToggle.IsChecked == true;
         AndroidEnableToggle.IsChecked = settings.MiracastEnabled;
         settingsStore.Save(settings);
-        if (settings.MiracastEnabled)
+        if (settings.MiracastEnabled && !receiversPaused && mirroringAvailable)
             await miracast.StartAsync(settings.DisplayName, settings.ToVideoSettingsDto(), settings.RequireApproval, settings.AskEveryTime, trustStore);
         else
+        {
             miracast.Stop();
+            if (activeMode == ReceiverMode.Miracast) CloseLivePlayer();
+            MiracastCardStatus.Text = "Off";
+        }
     }
 
     private void OnStartWithWindowsChanged(object sender, RoutedEventArgs e)
@@ -849,6 +907,9 @@ public partial class MainWindow : Window
         settings.LowLatency = LowLatencyToggle.IsChecked == true;
         settings.ForceSoftwareDecode = ForceSwDecodeToggle.IsChecked == true;
         settings.AudioEnabled = AudioEnabledToggle.IsChecked == true;
+        if (settings.AudioEnabled && settings.AirPlayAudioRoute == AirPlayAudioRoute.DeviceOnly && sender == AudioEnabledToggle)
+            await SetAirPlayAudioRouteAsync(AirPlayAudioRoute.PcOnly);
+        UpdateAirPlayAudioRouteHint();
         await ApplyQualityAndRestartIfNeededAsync(restartAirPlay: false);
     }
 
@@ -883,7 +944,7 @@ public partial class MainWindow : Window
 
     private void UpdateAirPlayAudioRouteHint()
     {
-        AirPlayAudioRouteHint.Text = settings.AirPlayAudioRoute switch
+        AirPlayAudioRouteHint.Text = !settings.AudioEnabled ? "PC audio disabled. Enable it in Settings → Quality." : settings.AirPlayAudioRoute switch
         {
             AirPlayAudioRoute.DeviceOnly => "PC audio is off. Choose iPad or iPhone in the device’s audio output menu if it is available during mirroring.",
             AirPlayAudioRoute.PcAndDevice => "PC audio stays on. Simultaneous playback depends on the app and the audio outputs offered by your Apple device.",
@@ -945,10 +1006,14 @@ public partial class MainWindow : Window
         settings.MiracastEnabled = AndroidEnableToggle.IsChecked == true;
         MiracastCardToggle.IsChecked = settings.MiracastEnabled;
         settingsStore.Save(settings);
-        if (settings.MiracastEnabled && startReceivers)
+        if (settings.MiracastEnabled && startReceivers && !receiversPaused && mirroringAvailable)
             await miracast.StartAsync(settings.DisplayName, settings.ToVideoSettingsDto(), settings.RequireApproval, settings.AskEveryTime, trustStore);
         else
+        {
             miracast.Stop();
+            if (activeMode == ReceiverMode.Miracast) CloseLivePlayer();
+            MiracastCardStatus.Text = "Off";
+        }
     }
 
     private async void OnSecuritySettingsChanged(object sender, RoutedEventArgs e)
@@ -972,6 +1037,8 @@ public partial class MainWindow : Window
 
     private async void OnConfigureFirewallClick(object sender, RoutedEventArgs e)
     {
+        if (MessageBox.Show(this, "Allow this engine through Windows Firewall on Private networks? This replaces MirrorDeck Engine rules and allows TCP 7000, 7001, 7100 and UDP 5353, 6000, 6001, 7011. Windows will ask for administrator approval.",
+            "Review firewall settings", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         string enginePath = Path.Combine(AppContext.BaseDirectory, "MirrorDeck.Engine.exe");
         await Task.Run(() => NetworkDiagnostics.TryAddPrivateFirewallRules(enginePath));
     }
@@ -1019,13 +1086,23 @@ public partial class MainWindow : Window
         await engineHost.DisposeAsync();
     }
 
-    private async void OpenAndroid(object sender, RoutedEventArgs e)
+    private async void OpenAndroid(object sender, RoutedEventArgs e) => await OpenAndroidAsync(null);
+
+    private async Task OpenAndroidAsync(string? preferredId)
     {
         if (android != null) { android.Activate(); return; }
         wiredCaptureWindow?.Close();
         await DisconnectActiveSessionAsync();
         if (closing || activeMode != null || android != null) return;
-        android = new AndroidWindow(settingsStore.DataDirectory) { Owner = this };
+        android = new AndroidWindow(settingsStore.DataDirectory) { Owner = this, PreferredId = preferredId };
+        android.Connected += (target, remember) =>
+        {
+            if (remember) trustStore.TrustDevice(target.LocalId, "", target.Model, target.Mode);
+            else trustStore.Connected(target.LocalId, target.Mode);
+            AddHistory(target.Wireless ? "Android Wi-Fi" : "Android USB");
+            RefreshTrustedDevicesList();
+        };
+        android.Disconnected += RefreshTrustedDevicesList;
         android.Closed += (_, _) => android = null;
         android.Show();
     }
@@ -1042,6 +1119,7 @@ public partial class MainWindow : Window
         }
 
         wiredCaptureWindow = new WiredCaptureWindow(settingsStore.DataDirectory, trustStore, settings) { Owner = this };
+        wiredCaptureWindow.SessionOpened += AddHistory;
         wiredCaptureWindow.Closed += (_, _) => wiredCaptureWindow = null;
         wiredCaptureWindow.Show();
     }

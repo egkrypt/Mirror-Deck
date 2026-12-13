@@ -8,6 +8,8 @@ namespace MirrorDeck.Core;
 
 public sealed record AndroidTarget(string Serial, string Model, string State, bool Wireless)
 {
+    public string LocalId => "android-" + Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Serial)));
+    public ReceiverMode Mode => Wireless ? ReceiverMode.AndroidWifi : ReceiverMode.AndroidUsb;
     public bool Authorized => State == "device";
     public override string ToString() => $"{Model}  ·  {(Wireless ? "Wi-Fi" : "USB")}  ·  {(Authorized ? "Ready" : State)}";
 }
@@ -124,7 +126,7 @@ public sealed class AndroidTools(string dataDirectory)
     {
         var pair = endpoint.Split(':');
         return pair.Length == 2 && System.Net.IPAddress.TryParse(pair[0], out var ip) &&
-            ip.ToString() == pair[0] && NetworkDiagnostics.IsPrivateIpv4(pair[0]) &&
+            ip.ToString() == pair[0] && NetworkDiagnostics.IsPrivateIpv4(pair[0]) && !pair[0].StartsWith("169.254.") &&
             ushort.TryParse(pair[1], out ushort port) && port > 0 && port.ToString() == pair[1] &&
             Regex.IsMatch(code, @"\A[0-9]{6}\z");
     }
