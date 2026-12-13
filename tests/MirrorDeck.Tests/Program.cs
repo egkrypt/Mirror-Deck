@@ -72,6 +72,9 @@ try
     trustReloaded.ClearAll();
     Expect(trustReloaded.GetAll().Count == 0, "ClearAll removes all pairings");
 
+    var usb = AndroidTools.ParseDevices("List of devices attached\nABC123 device model:Galaxy_Tab transport_id:1\nS9 unauthorized\n-arg device\n192.168.0.1:4321 device\n");
+    Expect(usb.Count == 3 && usb[0].Authorized && usb[0].Model == "Galaxy Tab" && !usb[1].Authorized && usb[2].Wireless,
+        "Android USB discovery distinguishes unauthorized targets, invalid IDs and network devices");
     Console.WriteLine("[Test] EngineProtocol framing, round-trip, and bounds validation...");
     using (var ms = new MemoryStream())
     using (var writeLock = new SemaphoreSlim(1, 1))

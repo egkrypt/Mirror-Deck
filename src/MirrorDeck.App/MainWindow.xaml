@@ -145,14 +145,23 @@
                         </Border>
                     </Grid>
 
+                    <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,16,0,0">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Connect Android" Click="OpenAndroid" Style="{DynamicResource AccentButton}" VerticalAlignment="Center"/>
+                            <StackPanel>
+                                <TextBlock Text="Android over USB" FontSize="18" FontWeight="SemiBold"/>
+                                <TextBlock Text="Connect a data cable and approve this PC. Works without Miracast." TextWrapping="Wrap" Margin="0,4,8,0"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
                     <Border Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
                             BorderThickness="1" CornerRadius="16" Padding="22,17" Margin="0,16,0,0">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Content="Open capture input" Click="OnOpenWiredCapture"
                                     Style="{DynamicResource SecondaryButton}" Margin="14,0,0,0" VerticalAlignment="Center" />
                             <StackPanel>
-                                <TextBlock Text="Wired capture" FontSize="18" FontWeight="SemiBold" />
-                                <TextBlock Text="Connect the device’s HDMI output to a USB capture card on this PC."
+                                <TextBlock Text="HDMI via USB capture card" FontSize="18" FontWeight="SemiBold" />
+                                <TextBlock Text="View only. iPhone and iPad need a USB-C or Lightning HDMI adapter and a capture card. PC HDMI ports usually send video out."
                                            FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0" />
                             </StackPanel>
                         </DockPanel>

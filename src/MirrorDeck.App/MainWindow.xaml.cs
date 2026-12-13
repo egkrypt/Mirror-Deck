@@ -22,6 +22,7 @@ public partial class MainWindow : Window
 
     private TrayIconService? trayIcon;
     private PlayerWindow? activePlayer;
+    private AndroidWindow? android;
     private WiredCaptureWindow? wiredCaptureWindow;
     private ApprovalDialog? activePinDialog;
     private ReceiverMode? activeMode;
@@ -230,7 +231,7 @@ public partial class MainWindow : Window
         AndroidEnableToggle.IsChecked = MiracastCardToggle.IsChecked = mirroringAvailable && settings.MiracastEnabled;
         if (!mirroringAvailable)
         {
-            MiracastGuideText.Text = "Smart View is unavailable here. Use HDMI through a USB capture card if your phone supports video output.";
+            MiracastGuideText.Text = "Smart View is unavailable here. Select Connect Android below to use a USB data cable.";
             AndroidAdapterReport.Text = cap.Detail + "\n" + cap.DiagnosticReport.Trim();
         }
         else UpdateGuides();
@@ -489,6 +490,7 @@ public partial class MainWindow : Window
     {
         if (closing || receiversPaused) return;
         if (mode == ReceiverMode.AirPlay && activeMode == ReceiverMode.Miracast) return;
+        android?.Close();
         wiredCaptureWindow?.Close();
         CloseLivePlayer();
         var version = ++sessionVersion;
@@ -1003,6 +1005,7 @@ public partial class MainWindow : Window
     private async void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         closing = true;
+        android?.Close();
         wiredCaptureWindow?.Close();
         CloseLivePlayer();
         activePinDialog?.Close();
@@ -1011,9 +1014,22 @@ public partial class MainWindow : Window
         await engineHost.DisposeAsync();
     }
 
+    private async void OpenAndroid(object sender, RoutedEventArgs e)
+    {
+        if (android != null) { android.Activate(); return; }
+        wiredCaptureWindow?.Close();
+        await DisconnectActiveSessionAsync();
+        if (closing || activeMode != null || android != null) return;
+        android = new AndroidWindow(settingsStore.DataDirectory) { Owner = this };
+        android.Closed += (_, _) => android = null;
+        android.Show();
+    }
+
     private async void OnOpenWiredCapture(object sender, RoutedEventArgs e)
     {
+        android?.Close();
         await DisconnectActiveSessionAsync();
+        if (closing || activeMode != null) return;
         if (wiredCaptureWindow is not null)
         {
             wiredCaptureWindow.Activate();

@@ -6,8 +6,8 @@
         WindowStartupLocation="CenterOwner" Background="{DynamicResource AppBgBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="Segoe UI Variable Text, Segoe UI">
     <StackPanel Margin="26,22,26,25">
-        <TextBlock Text="Wired capture" FontSize="26" FontWeight="SemiBold" />
-        <TextBlock Text="Connect your device’s HDMI output to a USB capture card. Select that card’s video and audio inputs below."
+        <TextBlock Text="HDMI via USB capture card" FontSize="26" FontWeight="SemiBold" />
+        <TextBlock Text="Use a capture card, not the PC’s HDMI output. Connect your iPad or iPhone with a compatible USB-C or Lightning HDMI adapter. Control is not available on iOS."
                    TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,6,0,20" />
         <TextBlock Text="Video input" FontWeight="SemiBold" />
         <ComboBox x:Name="VideoInput" MinHeight="34" Margin="0,5,0,15" DisplayMemberPath="Name" SelectionChanged="OnVideoInputChanged"
