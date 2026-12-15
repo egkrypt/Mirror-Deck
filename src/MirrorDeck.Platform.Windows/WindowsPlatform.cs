@@ -6,7 +6,8 @@ public sealed class WindowsPlatform : IPlatform
 {
     public string ConfigPath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MirrorDeck");
     public string DataPath => ConfigPath;
-    public IDeviceStore Devices() => new TrustStore(DataPath);
+    private TrustStore? devices;
+    public IDeviceStore Devices() => devices ??= new TrustStore(DataPath);
     public bool CustomTitleBar => true;
     public bool PrivateNetwork => NetworkDiagnostics.CanReceive();
     private static string Host => Path.Combine(AppContext.BaseDirectory, "MirrorDeck.Receiver.dll");

@@ -53,6 +53,7 @@
                     </Border>
                     <DockPanel x:Name="ActiveSessionPanel" Visibility="Collapsed" Margin="0,0,0,16">
                         <Button DockPanel.Dock="Right" Content="Disconnect" Click="OnDisconnectLive" Style="{StaticResource SecondaryButton}"/>
+                    <Button DockPanel.Dock="Right" Content="Show device" Click="OnShowLive" Style="{StaticResource SecondaryButton}"/>
                         <TextBlock x:Name="ActiveSessionName" Style="{StaticResource Heading}"/>
                     </DockPanel>
                     <Grid>

@@ -52,7 +52,8 @@ public sealed partial class Shell
         {
             if (receiver == null)
             {
-                receiver = new(Settings, loopbackTest ? Path.Combine(Path.GetTempPath(), "md-test-" + Guid.NewGuid()) : Platform.ConfigPath, loopbackTest && !testDiscovery);
+                receiver = new(Settings, loopbackTest ? Path.Combine(Path.GetTempPath(), "md-test-" + Guid.NewGuid()) : Platform.ConfigPath,
+                    loopbackTest && !testDiscovery, loopbackTest ? null : Platform.Devices() as TrustStore);
                 receiver.Changed += (state, detail) => Dispatcher.UIThread.Post(() => ReceiverState(state, detail));
             }
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);

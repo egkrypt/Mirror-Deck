@@ -1,6 +1,6 @@
 namespace MirrorDeck.Core;
 
-public sealed record WindowPlacement(double Left, double Top, double Width, double Height, bool Maximized);
+public sealed record WindowPlacement(double Left, double Top, double Width, double Height, bool Maximized, bool Fullscreen = false);
 
 public sealed class TrustedDevice
 {

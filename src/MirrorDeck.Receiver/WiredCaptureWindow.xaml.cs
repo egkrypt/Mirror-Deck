@@ -12,6 +12,7 @@ internal sealed partial class WiredCaptureWindow : Window
     private readonly TrustStore trustStore;
     private readonly AppSettings settings;
     private PlayerWindow? preview;
+    private void OnShowPreview(object sender, RoutedEventArgs e) => preview?.RestoreDevice();
     private EngineHost? engine;
     private WiredCaptureSession? capture;
     private bool busy;
@@ -95,7 +96,7 @@ internal sealed partial class WiredCaptureWindow : Window
                 throw new InvalidOperationException("Could not start the video engine.");
             if (closed) return;
 
-            var window = new PlayerWindow("wired:" + video.Id, video.Name, "Wired capture", trustStore, settings.AudioVolume, settings.AudioMuted);
+            var window = new PlayerWindow("wired:" + video.Id, video.Name, "Wired capture", trustStore, settings.AudioVolume, settings.AudioMuted) { FullscreenHover = settings.FullscreenHover };
             preview = window;
             window.ViewSettingsChanged += async (_, view) =>
                 await host.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto(view.RotationDegrees, view.FillMode, view.ZoomPercent));
@@ -187,6 +188,7 @@ internal sealed partial class WiredCaptureWindow : Window
     {
         if (StartButton is null) return;
         bool playing = preview is not null;
+        ShowPreview.Visibility = playing ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.IsEnabled = VideoInput.IsEnabled = AudioInput.IsEnabled = !busy && !playing;
         StartButton.IsEnabled = !busy && (playing || VideoInput.SelectedItem is DeviceInformation);
         StartButton.Content = playing ? "Stop preview" : "Start preview";

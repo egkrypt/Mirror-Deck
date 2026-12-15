@@ -55,7 +55,7 @@ try {
     if ($LASTEXITCODE) { throw 'Player checks failed' }
     & ./scripts/stage-preview.ps1 -SkipNative
     $preview = Join-Path $root 'artifacts/1.2/preview/MirrorDeck.App.exe'
-    foreach ($argsList in @('--smoke', '--smoke --linux-layout', '--airplay-loopback-test')) {
+    foreach ($argsList in @('--smoke', '--smoke --linux-layout', '--smoke --test-viewer', '--airplay-loopback-test')) {
         $test = Start-Process -FilePath $preview -ArgumentList $argsList -WindowStyle Hidden -PassThru
         if (!$test.WaitForExit(75000) -or $test.ExitCode -ne 0) { throw "Desktop smoke failed $argsList" }
     }

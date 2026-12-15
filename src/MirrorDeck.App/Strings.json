@@ -230,5 +230,10 @@
   "UsbAdvice": "Unlock your phone and use a data cable. For Wi-Fi, pair with a fresh code, leave Wireless debugging on and check that both devices are on a private network.",
   "ReceiverSetup": "Review Windows receiver settings",
   "LanReady": "Private network available",
-  "DiscoveryHint": "Windows DNS-SD can advertise AirPlay without Bonjour. If another receiver is running, close it and retry."
+  "DiscoveryHint": "Windows DNS-SD can advertise AirPlay without Bonjour. If another receiver is running, close it and retry.",
+  "FullscreenHover": "Show controls on hover in fullscreen",
+  "CustomViewer": "Use Mirror Deck window controls (experimental)",
+  "HideViewer": "Hide window",
+  "Fullscreen": "Fullscreen",
+  "ViewerFallback": "The viewer could not be attached. Use the scrcpy window instead."
 }

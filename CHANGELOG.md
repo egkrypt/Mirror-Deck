@@ -9,6 +9,14 @@
 
 - AirPlay registration callbacks retain their state during late completion. Android device checks have a shared deadline and explain blocked wireless connections. Fix connection opens network and USB guidance.
 
+- Reconnecting a remembered Apple device keeps a running receiver on. The shell and embedded Windows receiver share remembered devices and apply revocations to the engine.
+
+### Added
+
+- Windows receiver device header with a transport badge, recording indicator, minimize, hide and disconnect. Drag the bar to move, double-click it to maximize or restore, and use Alt+drag for the older floating label behavior. Restore hidden sessions from the desktop. Ctrl+M, Ctrl+H and Ctrl+W affect the player.
+- Fullscreen fits the picture and hides the header. The optional top-edge controls overlay the video. Remembered devices store fullscreen and placement.
+- Android has optional experimental Windows viewer controls. The default scrcpy window remains available. Device hotkeys while scrcpy owns focus and physical-device behavior still need validation.
+
 ## 1.1.0-beta.1 (in development)
 
 - New Avalonia shell with a dedicated Windows receiver for existing AirPlay, Smart View, capture, Android and advanced settings. Existing settings and paired devices remain in place.

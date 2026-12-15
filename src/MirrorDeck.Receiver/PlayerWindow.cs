@@ -26,6 +26,10 @@ internal sealed partial class PlayerWindow : Window
     private bool recording;
     public event EventHandler<string>? RecordRequested;
     private bool isFullscreen;
+    private bool restoreMaximized;
+    private int priorFill;
+    private int priorZoom;
+    internal bool FullscreenHover { set => overlay.FullscreenHover = value; }
     private int fillMode;
     private int zoomPercent = 100;
     private bool manuallySized;
@@ -69,7 +73,11 @@ internal sealed partial class PlayerWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         var saved = trustStore.GetWindowPlacement(deviceId);
-        if (saved is not null && saved.Width >= MinWidth && saved.Height >= MinHeight)
+        if (saved is not null && saved.Width >= MinWidth && saved.Height >= MinHeight &&
+            saved.Left + saved.Width > SystemParameters.VirtualScreenLeft + 48 &&
+            saved.Left < SystemParameters.VirtualScreenLeft + SystemParameters.VirtualScreenWidth - 48 &&
+            saved.Top >= SystemParameters.VirtualScreenTop &&
+            saved.Top < SystemParameters.VirtualScreenTop + SystemParameters.VirtualScreenHeight - 34)
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
             Left = saved.Left;
@@ -82,8 +90,10 @@ internal sealed partial class PlayerWindow : Window
         Content = surface;
 
         overlay = new PlayerOverlayWindow($"{deviceName} · {modeLabel}", initialVolume, initialMuted);
-        if (modeLabel == "AirPlay") overlay.SetTitle($"{deviceName} · Control is not available on iOS");
+        overlay.SetTitle(deviceName, modeLabel);
         overlay.InitializeHeader(preferences, () => preferences.Save(trustStore.PlayerPreferencesPath));
+        overlay.HeaderChanged += AlignVideo;
+        AlignVideo();
         overlay.RecordRequested += (_, _) => ToggleRecording();
         overlay.FullscreenToggled += (_, _) => ToggleFullscreen();
         overlay.FillModeToggled += (_, _) => ToggleFillMode();
@@ -101,6 +111,11 @@ internal sealed partial class PlayerWindow : Window
 
         KeyDown += OnPlayerKeyDown;
         overlay.KeyDown += OnPlayerKeyDown;
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible && overlay.IsVisible) overlay.Hide();
+            else if (IsVisible && IsLoaded && overlay.Owner != null) SyncOverlayBounds();
+        };
         LocationChanged += (_, _) => SyncOverlayBounds();
         SizeChanged += (_, _) =>
         {
@@ -118,8 +133,10 @@ internal sealed partial class PlayerWindow : Window
             ThemeManager.ApplyWindowBackdrop(this, ThemePreference.Dark);
             overlay.Owner = this;
             SyncOverlayBounds();
-            overlay.Show();
+            if (!overlay.IsVisible) overlay.Show();
             ApplyPin();
+            if (saved?.Maximized == true) WindowState = WindowState.Maximized;
+            if (saved?.Fullscreen == true) ToggleFullscreen();
         };
 
         Closing += (_, _) =>
@@ -127,6 +144,52 @@ internal sealed partial class PlayerWindow : Window
             SavePlacement();
             overlay.Close();
         };
+    }
+
+    private void AlignVideo() => surface.Margin = new Thickness(0, overlay.Docked ? overlay.TopBar.Height : 0, 0, 0);
+
+    internal void MoveByHeader(bool maximize)
+    {
+        if (isFullscreen) return;
+        BeginManualResize();
+        if (maximize)
+        {
+            WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            return;
+        }
+        if (Mouse.LeftButton != MouseButtonState.Pressed) return;
+        Activate();
+        if (WindowState == WindowState.Maximized)
+        {
+            var cursor = PointToScreen(Mouse.GetPosition(this));
+            var anchor = Math.Clamp(Mouse.GetPosition(this).X / ActualWidth, 0, 1);
+            WindowState = WindowState.Normal;
+            var screen = PresentationSource.FromVisual(this)!.CompositionTarget.TransformFromDevice.Transform(cursor);
+            Left = screen.X - ActualWidth * anchor;
+            Top = screen.Y - 16;
+        }
+        DragMove();
+    }
+
+    internal void HideDevice()
+    {
+        overlay.Hide();
+        Hide();
+    }
+
+    internal void MinimizeDevice()
+    {
+        if (isFullscreen) HideDevice();
+        else WindowState = WindowState.Minimized;
+    }
+
+    internal void RestoreDevice()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        SyncOverlayBounds();
+        Activate();
+        ApplyPin();
     }
 
     internal void BeginManualResize()
@@ -192,9 +255,14 @@ internal sealed partial class PlayerWindow : Window
 
         if (!isFullscreen)
         {
-            restoreBounds = new Rect(Left, Top, ActualWidth > 0 ? ActualWidth : Width, ActualHeight > 0 ? ActualHeight : Height);
-            WindowState = WindowState.Maximized;
+            restoreMaximized = WindowState == WindowState.Maximized;
+            restoreBounds = restoreMaximized ? RestoreBounds : new Rect(Left, Top, ActualWidth, ActualHeight);
+            priorFill = fillMode;
+            priorZoom = zoomPercent;
+            fillMode = 0;
+            zoomPercent = 100;
             isFullscreen = true;
+            WindowState = WindowState.Maximized;
         }
         else
         {
@@ -206,8 +274,12 @@ internal sealed partial class PlayerWindow : Window
                 Width = restoreBounds.Width;
                 Height = restoreBounds.Height;
             }
+            if (restoreMaximized) WindowState = WindowState.Maximized;
+            fillMode = priorFill;
+            zoomPercent = priorZoom;
             isFullscreen = false;
         }
+        overlay.SetZoom(zoomPercent);
         overlay.SetFullscreenState(isFullscreen);
         overlay.SetFillModeState(fillMode);
         SyncOverlayBounds();
@@ -342,7 +414,7 @@ internal sealed partial class PlayerWindow : Window
     private void SyncOverlayBounds()
     {
         if (!IsLoaded) return;
-        if (WindowState == WindowState.Minimized)
+        if (!IsVisible || WindowState == WindowState.Minimized)
         {
             overlay.Hide();
             return;
@@ -351,36 +423,34 @@ internal sealed partial class PlayerWindow : Window
         {
             overlay.Show();
         }
-        if (WindowState == WindowState.Maximized)
-        {
-            overlay.Left = 0;
-            overlay.Top = 0;
-            overlay.Width = SystemParameters.PrimaryScreenWidth;
-            overlay.Height = SystemParameters.PrimaryScreenHeight;
-        }
-        else
-        {
-            overlay.Left = Left;
-            overlay.Top = Top;
-            overlay.Width = ActualWidth > 0 ? ActualWidth : Width;
-            overlay.Height = ActualHeight > 0 ? ActualHeight : Height;
-        }
+        var transform = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice;
+        var origin = transform?.Transform(PointToScreen(new Point(0, 0))) ?? new Point(Left, Top);
+        overlay.Left = origin.X;
+        overlay.Top = origin.Y;
+        overlay.Width = ActualWidth > 0 ? ActualWidth : Width;
+        overlay.Height = ActualHeight > 0 ? ActualHeight : Height;
     }
 
     private void SavePlacement()
     {
         if (string.IsNullOrWhiteSpace(deviceId)) return;
-        var bounds = isFullscreen ? restoreBounds : new Rect(Left, Top, ActualWidth > 0 ? ActualWidth : Width, ActualHeight > 0 ? ActualHeight : Height);
+        var bounds = isFullscreen ? restoreBounds : WindowState != WindowState.Normal ? RestoreBounds : new Rect(Left, Top, ActualWidth > 0 ? ActualWidth : Width, ActualHeight > 0 ? ActualHeight : Height);
         if (bounds.Width >= MinWidth && bounds.Height >= MinHeight)
         {
-            trustStore.SaveWindowPlacement(deviceId, new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, false));
+            trustStore.SaveWindowPlacement(deviceId, new WindowPlacement(bounds.Left, bounds.Top, bounds.Width, bounds.Height, isFullscreen ? restoreMaximized : WindowState == WindowState.Maximized, isFullscreen));
         }
     }
 
     private void OnPlayerKeyDown(object sender, KeyEventArgs e)
     {
         bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        if (e.Key == Key.H && Keyboard.Modifiers == ModifierKeys.None)
+        if (ctrl && e.Key is Key.M or Key.H)
+        {
+            if (e.Key == Key.M) MinimizeDevice();
+            else HideDevice();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.H && Keyboard.Modifiers == ModifierKeys.None)
         {
             overlay.ToggleHeader();
             e.Handled = true;

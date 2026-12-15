@@ -25,7 +25,7 @@ class Check
         app.Resources = (ResourceDictionary)System.Windows.Markup.XamlReader.Parse(
             "<ResourceDictionary xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" " +
             "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">" + resources + "</ResourceDictionary>");
-        Directory.CreateDirectory("artifacts/1.1/windows");
+        Directory.CreateDirectory("artifacts/1.2/windows");
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         string root = Directory.CreateTempSubdirectory().FullName;
         var st = new SettingsStore(root);
@@ -84,13 +84,40 @@ class Check
                }
                Console.WriteLine("Volume, fit, fill, stretch and zoom controls OK");
                type.GetMethod("ToggleTopmost").Invoke(pl, null);
-               pl.WindowState = WindowState.Minimized;
+               void ClickDevice(string name) => ((Button)ov.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+               var header = (Border)ov.FindName("TopBar");
+               if (header.ActualHeight < 30 || header.ActualHeight > 38) throw new Exception("Title bar height");
+               var bar = new RenderTargetBitmap((int)header.ActualWidth, (int)header.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+               bar.Render(header);
+               var encoded = new PngBitmapEncoder();
+               encoded.Frames.Add(BitmapFrame.Create(bar));
+               using (var file = File.Create("artifacts/1.2/windows/device-bar.png")) encoded.Save(file);
+               ClickDevice("HideDevice");
+               if (pl.IsVisible || ov.IsVisible) throw new Exception("Hidden player leaked an overlay");
+               type.GetMethod("RestoreDevice", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(pl, null);
+               await Task.Delay(150);
+               if (!pl.IsVisible || !ov.IsVisible) throw new Exception("Restore did not show both windows");
+               type.GetMethod("ToggleFullscreen").Invoke(pl, null);
+               await Task.Delay(150);
+               if (header.Visibility != Visibility.Collapsed || pl.WindowState != WindowState.Maximized)
+                    throw new Exception("Fullscreen title should be hidden");
+               ClickDevice("MinimizeDevice");
+               if (pl.IsVisible || ov.IsVisible) throw new Exception("Fullscreen minimize must hide");
+               type.GetMethod("RestoreDevice", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(pl, null);
+               type.GetMethod("ToggleFullscreen").Invoke(pl, null);
+               await Task.Delay(120);
+               if (header.Visibility != Visibility.Visible || pl.WindowState != WindowState.Normal)
+                    throw new Exception("Fullscreen restore failed");
+               ClickDevice("MinimizeDevice");
+               if (pl.WindowState != WindowState.Minimized) throw new Exception("Minimize failed");
                await Task.Delay(100);
                pl.WindowState = WindowState.Normal;
                await Task.Delay(200);
                if (!pl.Topmost || !ov.Topmost) throw new Exception("pin failed");
                ov.GetType().GetMethod("ToggleHeader").Invoke(ov, null);
-               pl.Close();
+               ClickDevice("CloseDevice");
+               if (pl.IsVisible || ov.IsVisible || !win.IsVisible) throw new Exception("Disconnect scope");
+               Console.WriteLine("Device header, minimize, hide, restore, fullscreen and close OK");
                await Task.Delay(150);
                pl = Make();
                if (!pl.Topmost) throw new Exception("lost pin");
@@ -122,7 +149,7 @@ class Check
                    image.Render(overlay);
                    var png = new PngBitmapEncoder();
                    png.Frames.Add(BitmapFrame.Create(image));
-                   using var output = File.Create("artifacts/1.1/windows/" + name + ".png");
+                   using var output = File.Create("artifacts/1.2/windows/" + name + ".png");
                    png.Save(output);
                }
                Shot("home");

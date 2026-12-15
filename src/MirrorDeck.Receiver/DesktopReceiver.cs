@@ -13,7 +13,7 @@ public sealed class DesktopReceiver
     private readonly TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public event Action<string, string?>? Changed;
 
-    public DesktopReceiver(AppSettings settings, string path, bool loopback = false)
+    public DesktopReceiver(AppSettings settings, string path, bool loopback = false, TrustStore? sharedTrust = null)
     {
         var thread = new Thread(() =>
         {
@@ -22,7 +22,7 @@ public sealed class DesktopReceiver
                 var app = new App { Embedded = true, ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.InitializeComponent();
                 ThemeManager.ApplyToApp(settings.Theme);
-                var window = new MainWindow(new SettingsStore(path), settings, true, true);
+                var window = new MainWindow(new SettingsStore(path), settings, true, true, sharedTrust);
                 window.InitializeDesktop((state, detail) => Changed?.Invoke(state, detail), loopback);
                 ready.SetResult(window);
                 app.Run();
@@ -39,6 +39,12 @@ public sealed class DesktopReceiver
         var window = await ready.Task.WaitAsync(token);
         await window.Dispatcher.InvokeAsync(() => window.ExecuteAsync(action, enable, token),
             DispatcherPriority.Normal, token).Task.Unwrap();
+    }
+
+    public async Task Forget(TrustedDevice removed)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.RevokeAsync(removed)).Task.Unwrap();
     }
 
     public async Task Shutdown()
@@ -126,12 +132,7 @@ public partial class MainWindow
         {
             if (action == ReceiverAction.ShowPlayer)
             {
-                if (activePlayer != null)
-                {
-                    activePlayer.Show();
-                    if (activePlayer.WindowState == WindowState.Minimized) activePlayer.WindowState = WindowState.Normal;
-                    activePlayer.Activate();
-                }
+                activePlayer?.RestoreDevice();
                 return;
             }
             loadingUi = true;
@@ -203,6 +204,13 @@ public partial class MainWindow
             AirPlayCardToggle.IsChecked = AppleEnableToggle.IsChecked = settings.AirPlayEnabled;
             settingsStore.Save(settings);
         }
+    }
+
+    internal async Task RevokeAsync(TrustedDevice removed)
+    {
+        if (activeMode == removed.Mode && activeId == removed.DeviceId) await DisconnectActiveSessionAsync();
+        await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
+        RefreshTrustedDevicesList();
     }
 
     internal async Task FinishDesktop()

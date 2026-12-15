@@ -25,6 +25,7 @@ public sealed class AppSettings
     public string ScrcpyPath { get; set; } = "";
     public int VideoMbps { get; set; } = 12;
     public int VideoBufferMs { get; set; } = 50;
+    public bool FullscreenHover { get; set; } = true;
     public bool BetaUpdates { get; set; }
     public int SettingsVersion { get; set; }
 

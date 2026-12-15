@@ -1,0 +1,182 @@
+using System.Diagnostics;
+using Avalonia.Input;
+using Avalonia.Threading;
+using MirrorDeck.Platform.Windows;
+
+namespace MirrorDeck.Desktop;
+
+public sealed partial class Shell
+{
+    private async Task TestAndroidHost()
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        using var child = ChildJob.Start(new ProcessStartInfo(Environment.ProcessPath!)
+        {
+            UseShellExecute = false,
+            ArgumentList = { "--smoke", "--viewer-fixture" }
+        });
+        try
+        {
+            for (int i = 0; i < 90 && child.MainWindowHandle == 0; i++)
+            {
+                await Task.Delay(100);
+                child.Refresh();
+            }
+            var request = CastRequest.From(Settings, new AndroidTarget("test", "Android test", "device", false), false);
+            WindowPlacement? saved = null;
+            bool disconnected = false;
+            var viewer = new AndroidViewer(request, null, placement => saved = placement, () => disconnected = true);
+            if (!viewer.TryAttach(child)) throw new InvalidOperationException("Attachment failed.");
+            await Task.Delay(180);
+            viewer.Width = 610;
+            viewer.Height = 540;
+            await Task.Delay(180);
+            viewer.Hide();
+            if (viewer.IsVisible || child.HasExited || disconnected) throw new InvalidOperationException("Hide failed.");
+            viewer.Restore();
+            viewer.ToggleFull();
+            await Task.Delay(250);
+            if (viewer.WindowState != WindowState.FullScreen) throw new InvalidOperationException("Fullscreen failed.");
+            viewer.ToggleFull();
+            await Task.Delay(250);
+            viewer.Close();
+            if (!disconnected || saved == null || child.HasExited) throw new InvalidOperationException("Detach failed.");
+            child.Refresh();
+            if (!child.CloseMainWindow()) throw new InvalidOperationException("Child did not regain its window.");
+            await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(4));
+            Console.WriteLine("Viewer fixture passed. Attach, resize, hide, restore, fullscreen, close and original window restored.");
+        }
+        finally { if (!child.HasExited) child.Kill(); }
+    }
+
+    private sealed class AndroidViewer : Window
+    {
+        private readonly Action disconnect;
+        private readonly Action<WindowPlacement> persist;
+        private readonly Control header;
+        private ViewerSurface? surface;
+        private WindowPlacement placement;
+        private bool ending;
+        private const int Bar = 34;
+
+        internal AndroidViewer(CastRequest request, WindowPlacement? saved, Action<WindowPlacement> persist, Action disconnect)
+        {
+            this.persist = persist;
+            this.disconnect = disconnect;
+            Title = request.Target.Model + " · " + T(request.Control ? "Controlling" : "MirrorOnly");
+            WindowDecorations = WindowDecorations.BorderOnly;
+            Background = Brushes.Black;
+            MinWidth = 360;
+            MinHeight = 240;
+            Width = 480;
+            Height = 720;
+            Topmost = request.Pin;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            placement = new(0, 0, Width, Height, false);
+            if (saved != null && Screens.All.Any(s => s.WorkingArea.Contains(new PixelPoint((int)saved.Left + 40, (int)saved.Top + 14))))
+            {
+                placement = saved;
+                WindowStartupLocation = WindowStartupLocation.Manual;
+                Position = new((int)saved.Left, (int)saved.Top);
+                Width = Math.Clamp(saved.Width, MinWidth, 4096);
+                Height = Math.Clamp(saved.Height, MinHeight, 4096);
+            }
+            var text = Label(request.Control ? Title : request.Target.Model, Caption, true);
+            text.TextTrimming = TextTrimming.CharacterEllipsis;
+            text.TextWrapping = TextWrapping.NoWrap;
+            var badge = Label(T(request.Target.Wireless ? "Wifi" : "USB"), Caption, true, Purple);
+            var name = Split(Design.Icon("Android"), Split(text, badge), "Auto,*");
+            if (request.Recording != null) badge.Text += " ●";
+            var drag = new Border { Padding = new(10, 0), Child = name, Background = Surface };
+            drag.PointerPressed += (_, e) =>
+            {
+                if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+                e.Handled = true;
+                if (e.ClickCount == 2) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+                else BeginMoveDrag(e);
+            };
+            var commands = Row(
+                CaptionButton("M0 5H10V6H0Z", "Minimize", () => WindowState = WindowState.Minimized),
+                CaptionButton("M0 4L4 0H6L10 4V6L6 10H4L0 6Z M1 5L5 9L9 5L5 1Z M0 1L1 0L10 9L9 10Z", "HideViewer", Hide),
+                CaptionButton(Square, "Fullscreen", ToggleFull),
+                CaptionButton("M0 1L1 0L5 4L9 0L10 1L6 5L10 9L9 10L5 6L1 10L0 9L4 5Z", "Close", Close));
+            foreach (var item in commands.Children) { item.Height = Bar; item.Width = 38; }
+            commands.Spacing = 0;
+            header = new Border { Child = Split(drag, commands), Background = Surface, Height = Bar, VerticalAlignment = VerticalAlignment.Top };
+            Content = header;
+            SizeChanged += (_, _) => ArrangeSurface();
+            PositionChanged += (_, _) => Remember();
+            PropertyChanged += (_, e) =>
+            {
+                if (e.Property == WindowStateProperty)
+                {
+                    header.IsVisible = WindowState != WindowState.FullScreen;
+                    Dispatcher.UIThread.Post(ArrangeSurface);
+                }
+            };
+            KeyDown += (_, e) =>
+            {
+                if (e.Key == Key.F11 || (e.Key == Key.Escape && WindowState == WindowState.FullScreen)) ToggleFull();
+                else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.W) Close();
+                else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.H) Hide();
+                else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.M)
+                {
+                    if (WindowState == WindowState.FullScreen) Hide();
+                    else WindowState = WindowState.Minimized;
+                }
+                else return;
+                e.Handled = true;
+            };
+            Closing += (_, _) =>
+            {
+                if (surface != null)
+                    persist(placement with { Maximized = WindowState == WindowState.Maximized, Fullscreen = WindowState == WindowState.FullScreen });
+                surface?.Dispose();
+                surface = null;
+                if (!ending) disconnect();
+                ending = true;
+            };
+        }
+
+        private void Remember()
+        {
+            if (WindowState == WindowState.Normal && IsVisible && Bounds.Width >= MinWidth)
+                placement = new(Position.X, Position.Y, Bounds.Width, Bounds.Height, false);
+        }
+
+        private void ArrangeSurface()
+        {
+            Remember();
+            int Px(double value) => (int)Math.Round(value * RenderScaling);
+            surface?.Resize(header.IsVisible ? Px(Bar) : 0, Px(Bounds.Width), Px(Bounds.Height));
+        }
+
+        internal bool TryAttach(Process child)
+        {
+            var previous = placement;
+            Show();
+            surface = ViewerSurface.Attach(child, TryGetPlatformHandle()?.Handle ?? 0);
+            if (surface == null) { Finish(); return false; }
+            if (previous.Fullscreen) WindowState = WindowState.FullScreen;
+            else if (previous.Maximized) WindowState = WindowState.Maximized;
+            ArrangeSurface();
+            return true;
+        }
+
+        internal void Restore()
+        {
+            Show();
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            Activate();
+        }
+
+        internal void ToggleFull() => WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+
+        internal void Finish()
+        {
+            if (ending) return;
+            ending = true;
+            Close();
+        }
+    }
+}

@@ -6,6 +6,7 @@ namespace MirrorDeck.App;
 internal sealed class PlayerPreferences
 {
     public bool Pinned { get; set; }
+    public bool FloatingHeader { get; set; }
     public bool HeaderHidden { get; set; }
     public double X { get; set; } = .5;
     public double Y { get; set; }

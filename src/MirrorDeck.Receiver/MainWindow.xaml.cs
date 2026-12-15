@@ -42,13 +42,13 @@ public partial class MainWindow : Window
     {
     }
 
-    public MainWindow(SettingsStore settingsStore, AppSettings settings, bool startReceivers, bool embedded = false)
+    public MainWindow(SettingsStore settingsStore, AppSettings settings, bool startReceivers, bool embedded = false, TrustStore? sharedTrust = null)
     {
         this.settingsStore = settingsStore;
         history = new SessionHistory(settingsStore.DataDirectory);
         this.settings = settings;
         this.startReceivers = startReceivers;
-        trustStore = new TrustStore(settingsStore.DataDirectory);
+        trustStore = sharedTrust ?? new TrustStore(settingsStore.DataDirectory);
         this.embedded = embedded;
         engineHost = new EngineHost(settingsStore.DataDirectory, embedded);
 
@@ -167,6 +167,8 @@ public partial class MainWindow : Window
         Guide.Visibility = Visibility.Visible;
         HomeView.ScrollToTop();
     }
+
+    private void OnShowLive(object sender, RoutedEventArgs e) => activePlayer?.RestoreDevice();
 
     private async void OnDisconnectLive(object sender, RoutedEventArgs e) => await DisconnectActiveSessionAsync();
 
@@ -616,7 +618,7 @@ public partial class MainWindow : Window
         AppendLogLine($"Opening {mode} session {version}, ForceSW={settings.ForceSoftwareDecode}, buffer={settings.AirPlayAudioBufferMs}ms.");
         string modeLabel = mode == ReceiverMode.AirPlay ? "AirPlay" : "Android Cast";
 
-        var player = new PlayerWindow(deviceId, deviceName, modeLabel, trustStore, settings.AudioVolume, settings.AudioMuted);
+        var player = new PlayerWindow(deviceId, deviceName, modeLabel, trustStore, settings.AudioVolume, settings.AudioMuted) { FullscreenHover = settings.FullscreenHover };
         if (mode == ReceiverMode.AirPlay)
         {
             player.SetAirPlayAudioRoute(settings.AirPlayAudioRoute);

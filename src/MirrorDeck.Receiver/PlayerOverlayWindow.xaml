@@ -7,7 +7,7 @@
     <Grid x:Name="RootGrid" Background="{StaticResource HitSurface}" MouseMove="OnOverlayMouseMove" MouseDown="OnOverlayMouseDown" MouseLeftButtonUp="EndPictureDrag" MouseWheel="OnPictureWheel">
         <!-- Top-left Live Stats HUD (Ctrl+I) -->
         <Border x:Name="StatsHud" Visibility="Collapsed"
-                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16"
+                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,46,16,0"
                 Background="{StaticResource Sidebar}" BorderBrush="{StaticResource TrayHover}" BorderThickness="1"
                 CornerRadius="{StaticResource Radius}" Padding="14,10">
             <StackPanel>
@@ -16,16 +16,58 @@
             </StackPanel>
         </Border>
 
-        <Canvas ClipToBounds="True" SizeChanged="HeaderBoundsChanged">
-            <Border x:Name="TopBar" CornerRadius="{StaticResource Radius}" Padding="12,8" Background="{StaticResource Sidebar}"
-                    Cursor="SizeAll" ToolTip="Drag the name to reposition it. Press H to hide or show it."
-                    MouseLeftButtonDown="BeginHeaderDrag" MouseMove="DragHeader" MouseLeftButtonUp="EndHeaderDrag"
-                    SizeChanged="HeaderBoundsChanged">
-                <TextBlock x:Name="DeviceTitle" TextTrimming="CharacterEllipsis" Foreground="White" FontWeight="SemiBold"/>
+        <Canvas ClipToBounds="True" SizeChanged="HeaderBoundsChanged" Panel.ZIndex="4">
+            <Border x:Name="TopBar" Height="34" Background="{DynamicResource CardBgBrush}"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <StackPanel.Resources>
+                            <Style TargetType="Button">
+                                <Setter Property="Width" Value="40"/>
+                                <Setter Property="Height" Value="32"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                <Setter Property="Background" Value="Transparent"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Field" Background="{TemplateBinding Background}">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Field" Property="Background" Value="{DynamicResource SelectedBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </StackPanel.Resources>
+                        <Button x:Name="MinimizeDevice" Click="OnMinimize" ToolTip="Minimize (Ctrl+M)" AutomationProperties.Name="Minimize device">
+                            <Path Stroke="{DynamicResource TextPrimaryBrush}" Data="M0 5 H10"/>
+                        </Button>
+                        <Button x:Name="HideDevice" Click="OnHide" ToolTip="Hide without disconnecting (Ctrl+H)" AutomationProperties.Name="Hide device">
+                            <Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" Data="M0 7 Q7 -3 14 7 Q7 17 0 7 M1 0 L13 14 M5 7 A2 2 0 1 1 9 7 A2 2 0 1 1 5 7"/>
+                        </Button>
+                        <Button x:Name="CloseDevice" Click="OnDisconnectClick" ToolTip="Disconnect this device (Ctrl+W)" AutomationProperties.Name="Disconnect device">
+                            <Path Stroke="{DynamicResource TextPrimaryBrush}" Data="M0 0 L10 10 M0 10 L10 0"/>
+                        </Button>
+                    </StackPanel>
+                    <Border Background="Transparent" Padding="10,0,4,0"
+                            ToolTip="Drag to move. Double-click to maximize. Alt+drag to float the header. H hides it."
+                            MouseLeftButtonDown="BeginHeaderDrag" MouseMove="DragHeader" MouseLeftButtonUp="EndHeaderDrag">
+                        <DockPanel VerticalAlignment="Center">
+                            <Path Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Margin="0,0,8,0" Data="M1 1 H11 V16 H1 Z M5 13 H7"/>
+                            <TextBlock x:Name="RecordingBadge" Foreground="{DynamicResource ErrorBrush}" Text="●" Margin="0,0,6,0" Visibility="Collapsed" AutomationProperties.Name="Recording"/>
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource SelectedBrush}" CornerRadius="5" Padding="6,2" Margin="8,0">
+                                <TextBlock x:Name="Transport" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11"/>
+                            </Border>
+                            <TextBlock x:Name="DeviceTitle" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold"/>
+                        </DockPanel>
+                    </Border>
+                </DockPanel>
             </Border>
         </Canvas>
-        <Button x:Name="RecordingBadge" Content="●  Recording · Stop" HorizontalAlignment="Right" VerticalAlignment="Top"
-                Visibility="Collapsed" Margin="8" Style="{DynamicResource DangerOverlayButton}" Click="OnRecordClick"/>
         <!-- Toast notification (e.g. screenshot saved) -->
         <Border x:Name="ToastBadge" Visibility="Collapsed"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,56,0,0"

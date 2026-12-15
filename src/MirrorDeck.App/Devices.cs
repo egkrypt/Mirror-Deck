@@ -98,13 +98,18 @@ public sealed partial class Shell
         {
             var box = Field("DeviceName", device.Name, 64);
             var body = Stack(remove ? Label(device.Name) : box);
-            body.Children.Add(ActionButton(T(remove ? "Remove" : "Save"), () =>
+            body.Children.Add(ActionButton(T(remove ? "Remove" : "Save"), async () =>
             {
                 try
                 {
                     var db = Platform.Devices();
                     bool ok = remove ? db.Remove(device.DeviceId, device.Mode)
                         : db.Rename(device.DeviceId, box.Text?.Trim() ?? "", device.Mode);
+#if WINDOWS
+                    if (ok && remove && receiver != null) await receiver.Forget(device);
+#else
+                    await Task.CompletedTask;
+#endif
                     CloseDetails();
                     Refresh();
                     if (!ok) Notify("Failed");
@@ -125,6 +130,12 @@ public sealed partial class Shell
         {
             preferred = device.DeviceId;
             Go(Headset.Detect(device.Name) != null ? "VR" : "Android");
+            return;
+        }
+        if (device.Mode == ReceiverMode.AirPlay && AppleOn)
+        {
+            if (appleState == "Connected") _ = Receive(ReceiverAction.ShowPlayer);
+            else Details(T("AirPlay"), Label(T("AirPlayDetails")));
             return;
         }
         _ = Receive(device.Mode == ReceiverMode.Miracast ? ReceiverAction.SmartView : ReceiverAction.AirPlay);

@@ -17,6 +17,11 @@ public partial class PlayerOverlayWindow : Window
     private PlayerPreferences preferences = new();
     private Action? savePreferences;
     private Point grab;
+    private bool fullscreen;
+    private readonly DispatcherTimer hover = new() { Interval = TimeSpan.FromMilliseconds(260) };
+    internal bool FullscreenHover { get; set; } = true;
+    internal bool Docked => !fullscreen && !preferences.HeaderHidden && !preferences.FloatingHeader;
+    internal event Action? HeaderChanged;
     private readonly DispatcherTimer singleClick = new()
     {
         Interval = TimeSpan.FromMilliseconds(GetDoubleClickTime())
@@ -51,6 +56,7 @@ public partial class PlayerOverlayWindow : Window
         hideTimer.Tick += (_, _) =>
         {
             hideTimer.Stop();
+            if (fullscreen && !TopBar.IsMouseOver) TopBar.Visibility = Visibility.Collapsed;
             if (FloatingToolbar.IsMouseOver || FloatingToolbar.IsKeyboardFocusWithin) hideTimer.Start();
             else SetToolbarVisibility(false);
         };
@@ -62,8 +68,15 @@ public partial class PlayerOverlayWindow : Window
             ToastBadge.Visibility = Visibility.Collapsed;
         };
 
+        hover.Tick += (_, _) =>
+        {
+            hover.Stop();
+            if (!fullscreen || !FullscreenHover || !RootGrid.IsMouseOver || Mouse.GetPosition(RootGrid).Y > 7) return;
+            TopBar.Visibility = Visibility.Visible;
+            ShowToolbarTemporarily();
+        };
         singleClick.Tick += (_, _) => { singleClick.Stop(); ToggleHeader(); };
-        Closed += (_, _) => { hideTimer.Stop(); toastTimer.Stop(); singleClick.Stop(); };
+        Closed += (_, _) => { hover.Stop(); hideTimer.Stop(); toastTimer.Stop(); singleClick.Stop(); };
         ShowToolbarTemporarily();
     }
 
@@ -77,7 +90,8 @@ public partial class PlayerOverlayWindow : Window
     public void ToggleHeader()
     {
         preferences.HeaderHidden = !preferences.HeaderHidden;
-        TopBar.Visibility = preferences.HeaderHidden ? Visibility.Collapsed : Visibility.Visible;
+        TopBar.Visibility = fullscreen || preferences.HeaderHidden ? Visibility.Collapsed : Visibility.Visible;
+        HeaderChanged?.Invoke();
         savePreferences?.Invoke();
     }
 
@@ -92,18 +106,32 @@ public partial class PlayerOverlayWindow : Window
     private void HeaderBoundsChanged(object sender, SizeChangedEventArgs e)
     {
         if (TopBar == null || RootGrid == null || RootGrid.ActualWidth == 0) return;
-        TopBar.MaxWidth = Math.Max(1, RootGrid.ActualWidth - 16);
         PlaceHeader();
     }
 
     private void PlaceHeader()
     {
+        bool floating = !fullscreen && preferences.FloatingHeader;
+        TopBar.Width = floating ? Math.Min(420, Math.Max(1, RootGrid.ActualWidth - 16)) : RootGrid.ActualWidth;
+        if (!floating) { Canvas.SetLeft(TopBar, 0); Canvas.SetTop(TopBar, 0); return; }
         Canvas.SetLeft(TopBar, 8 + preferences.X * Math.Max(0, RootGrid.ActualWidth - TopBar.ActualWidth - 16));
         Canvas.SetTop(TopBar, 8 + preferences.Y * Math.Max(0, RootGrid.ActualHeight - TopBar.ActualHeight - 16));
     }
 
     private void BeginHeaderDrag(object sender, MouseButtonEventArgs e)
     {
+        e.Handled = true;
+        if (Owner is not PlayerWindow player) return;
+        if (fullscreen) { if (e.ClickCount == 2) player.ToggleFullscreen(); return; }
+        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Alt))
+        {
+            player.MoveByHeader(e.ClickCount == 2);
+            return;
+        }
+        preferences.FloatingHeader = e.ClickCount != 2;
+        PlaceHeader();
+        HeaderChanged?.Invoke();
+        if (!preferences.FloatingHeader) { savePreferences?.Invoke(); return; }
         grab = e.GetPosition(TopBar);
         TopBar.CaptureMouse();
         e.Handled = true;
@@ -124,7 +152,15 @@ public partial class PlayerOverlayWindow : Window
         savePreferences?.Invoke();
     }
 
-    public void SetTitle(string title) => DeviceTitle.Text = title;
+    public void SetTitle(string title, string mode)
+    {
+        DeviceTitle.Text = title;
+        Transport.Text = mode;
+        if (mode == "AirPlay") Transport.ToolTip = "Control is not available on iOS";
+    }
+
+    private void OnMinimize(object sender, RoutedEventArgs e) => (Owner as PlayerWindow)?.MinimizeDevice();
+    private void OnHide(object sender, RoutedEventArgs e) => (Owner as PlayerWindow)?.HideDevice();
 
     public void SetAirPlayAudioRoute(AirPlayAudioRoute route)
     {
@@ -155,6 +191,21 @@ public partial class PlayerOverlayWindow : Window
 
     public void SetFullscreenState(bool active)
     {
+        fullscreen = active;
+        hover.Stop();
+        TopBar.Visibility = active || preferences.HeaderHidden ? Visibility.Collapsed : Visibility.Visible;
+        PlaceHeader();
+        HeaderChanged?.Invoke();
+        if (active)
+        {
+            FloatingToolbar.BeginAnimation(OpacityProperty, null);
+            FloatingToolbar.Opacity = 0;
+            FloatingToolbar.IsHitTestVisible = toolbarVisible = false;
+            RootGrid.Focusable = true;
+            RootGrid.Focus();
+        }
+        SetToolbarVisibility(!active);
+        if (!active) ShowToolbarTemporarily();
         FullscreenBtn.Content = active ? "🗗 Windowed" : "⛶ Fullscreen";
         WindowGrip.Visibility = active ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -265,8 +316,14 @@ public partial class PlayerOverlayWindow : Window
 
     private void OnOverlayMouseMove(object sender, MouseEventArgs e)
     {
-        ShowToolbarTemporarily();
         Point point = e.GetPosition(RootGrid);
+        if (fullscreen)
+        {
+            if (FullscreenHover && point.Y <= 7) { if (!hover.IsEnabled) hover.Start(); }
+            else hover.Stop();
+            return;
+        }
+        ShowToolbarTemporarily();
         if (down is not Point origin || !RootGrid.IsMouseCaptured || Owner == null)
         {
             var (x, y) = Edge(point);
@@ -307,6 +364,7 @@ public partial class PlayerOverlayWindow : Window
     {
         if (e.OriginalSource != RootGrid || e.ChangedButton != MouseButton.Left || Owner == null) return;
         singleClick.Stop();
+        if (fullscreen && e.ClickCount != 2) return;
         if (e.ClickCount == 2) FullscreenToggled?.Invoke(this, EventArgs.Empty);
         else
         {

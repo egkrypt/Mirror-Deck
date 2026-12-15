@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 17:19 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 70e13dc fix(airplay): keep the desktop alive across receiver toggles and own helper lifetimes (before this entry)
+Last updated: 2026-12-15 17:28 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 39240e3 fix(discovery): keep DNS-SD callbacks alive and bound receiver and Android checks (before this entry)
 
 ## Resume here
-- Current task: B3 — device window — NOT STARTED
-- Exact next step: Update PlayerWindow.cs and PlayerOverlayWindow.xaml to separate window movement from floating badge movement. Test controls against the actual video HWND.
+- Current task: B3 — device window — PARTIAL
+- Exact next step: Test USB scrcpy input and recording in the opt-in AndroidViewer. Review native focus and fullscreen handling before making it default. Next independent task is A1 in Core, Sessions.cs and DesktopReceiver.cs. Use docs/dev/TEST_CHECKLIST.md.
 - Uncommitted or stashed work: none
 
 ## Project facts
@@ -18,14 +18,14 @@ Branch: dev/1.2-beta · Last commit: 70e13dc fix(airplay): keep the desktop aliv
 |----|------|--------|-------------------|
 | B1 | AirPlay lifecycle and IPC | DONE (not tested on real device) | Receiving.cs, DesktopReceiver.cs, ChildJob.cs, InstanceChannel.cs. Verify physical LAN and adb as listed. |
 | B2 | Connection reliability | PARTIAL | LAN registration verified, phones pending. ConnectionHelp.cs and dnssd_publisher.cpp. |
-| B3 | Device window | NOT STARTED | |
+| B3 | Device window | PARTIAL | Windows player header verified. Opt-in Android wrapper tested with a fixture. See remaining input and monitor checks. |
 | A1 | Session manager | NOT STARTED | |
 | A2 | Settings migration | NOT STARTED | |
 | A3 | Theme tokens | NOT STARTED | |
 | A4 | Private logs | NOT STARTED | |
 | A5 | Shortcut registry | NOT STARTED | |
 | T1 | Tray and jump list | NOT STARTED | |
-| F1 | Fix connection | NOT STARTED | |
+| F1 | Fix connection | PARTIAL | ConnectionHelp.cs provides troubleshooting and retry. Detailed individual checks and redacted export pending. |
 | V1 | Viewer toolbar | NOT STARTED | |
 | V2 | Screenshots | NOT STARTED | |
 | V3 | Recording | NOT STARTED | |
@@ -73,11 +73,16 @@ Branch: dev/1.2-beta · Last commit: 70e13dc fix(airplay): keep the desktop aliv
 
 - B1 uses a per-process, non-inheritable job handle for managed tools and preserves unrelated user processes. See [Microsoft job objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) and [pipe options](https://learn.microsoft.com/en-us/dotnet/api/system.io.pipes.pipeoptions). The native status callbacks are in src/MirrorDeck.Native/airplay/airplay_receiver.cpp and discovery/dnssd_publisher.cpp.
 - [DNS-SD registration](https://learn.microsoft.com/en-us/windows/win32/api/windns/nf-windns-dnsserviceregister) is asynchronous. Keep context alive across timeout and use [registration cancellation](https://learn.microsoft.com/en-us/windows/win32/api/windns/nf-windns-dnsserviceregistercancel) for pending registrations. See the native publisher and tests.
+- Reused the WPF surface and separate overlay. For external Android windows see [SetParent](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setparent) and [SetWindowPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos). The child must belong to the newly launched scrcpy process. Cross-process DPI behavior is hardware-sensitive, so retain a separate-window fallback.
 ## Known issues / bugs found
 - B1 reproduced before edits. On 0adc0e5 open Devices → Start receiving, then close the Windows receiver. An isolated source copy with temp data, loopback and timed close recorded the same shell PID 6116 visible → hidden → visible and receiver counts 0 → 1 → 0 (artifacts/1.2/repro/out/trace.txt). Shell.Receive explicitly hid Avalonia, awaited WindowsPlatform.OpenAsync launching Receiver.exe --receive-airplay, then showed Avalonia. No UAC or restart was needed.
 ## Needs the user (hardware tests, manual steps, confirmations)
-- iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH.
+- iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 17:28 — Codex
+- Did: Added a themed 34 px device header with transport and recording state, minimize, hide, restore, disconnect, drag, double-click, Ctrl+M/H/W and top-edge fullscreen controls in the Windows receiver. H and Alt+drag preserve prior label behavior. Added placement/fullscreen persistence for remembered devices and improved overlay positioning. Added opt-in experimental AndroidViewer for Windows. Fixed shell reconnect toggling off an active receiver. Shared trust changes between the WPF and Avalonia views.
+- Verified how: scripts/run-all-tests.ps1 passed, including WPF controls against a real HWND, a separate-process viewer fixture, both 240/240 4K60 replays, worker recovery in the standalone path, 22,000 malformed inputs and desktop loopback. Linux x64 published from Windows. Final solution build had zero warnings or errors. See artifacts/1.2/verified.log, solution.log, windows/device-bar.png and Devices.png.
+- Not done / left: No real device, Snap or mixed-DPI acceptance. In Android mode F11 and shortcuts currently depend on wrapper focus. The scrcpy view has no verified double-click or hover interception. Use the main session buttons for fullscreen and restore. The wrapper is optional. Retest scrcpy focus, recording finalization and saved bounds. Do not claim multi-device support. No public release, version bump or wiki publication.
 ### 2026-12-15 17:19 — Codex
 - Did: B2 audit found async DNS-SD registration storing a pointer to a stack variable beyond timeout and Bonjour keeping a callback pointer past function return. Moved state to owned storage, bounded registration and discovery, guarded Android target selection and added connection guidance. Only publish Ready after the listener and discovery acknowledge success.
 - Verified how: Native build and native test suite passed. Windows solution and Core tests passed. Private LAN registration test with a temporary receiver reported Ready after 2.126 seconds and Off after 2.426 seconds. No receiver left running.

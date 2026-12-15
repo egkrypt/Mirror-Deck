@@ -45,6 +45,8 @@ public sealed partial class Shell
         catch (Exception e) { DisplayError(e); }
     }
 
+    private AndroidViewer? androidViewer;
+
     private async Task RunSession(CastRequest request, CancellationToken token)
     {
         active = request.Target;
@@ -52,7 +54,7 @@ public sealed partial class Shell
         var progress = Label(T("StartPending"));
         var tip = Label("", Caption, false, Sub);
         var status = Label(T(request.Control ? "Controlling" : "MirrorOnly"), Heading, true);
-        var stop = ActionButton(T("CastEnd"), () => session?.Cancel(), true);
+        var stop = ActionButton(T("CastEnd"), () => { androidViewer?.Finish(); session?.Cancel(); }, true);
         var actions = Row(stop, ActionButton(T("Capture"), async () =>
         {
             try
@@ -65,6 +67,51 @@ public sealed partial class Shell
         }));
         sessionPanel.Children.Clear();
         sessionPanel.Children.Add(Stack(status, progress, tip, actions));
+        if (Platform.CustomTitleBar && !request.Headset && customViewer.IsChecked == true)
+        {
+            var restore = ActionButton(T("ShowPlayer"), () => androidViewer?.Restore());
+            var fullscreen = ActionButton(T("Fullscreen"), () => { androidViewer?.Restore(); androidViewer?.ToggleFull(); });
+            var buttons = Row(restore, fullscreen);
+            buttons.IsVisible = false;
+            sessionPanel.Children.Add(buttons);
+            runner.ViewerStarted = async process =>
+            {
+                try
+                {
+                    for (int attempt = 0; attempt < 80; ++attempt)
+                    {
+                        await Task.Delay(100, token);
+                        process.Refresh();
+                        if (process.HasExited) return;
+                        if (process.MainWindowHandle == 0) continue;
+                        await Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            if (token.IsCancellationRequested || active != device) return;
+                            androidViewer?.Finish();
+                            var store = (TrustStore)Platform.Devices();
+                            var viewer = new AndroidViewer(request, store.GetWindowPlacement(device.LocalId), placement =>
+                            {
+                                try { store.SaveWindowPlacement(device.LocalId, placement); }
+                                catch { tip.Text = T("Failed"); }
+                            }, () => session?.Cancel());
+                            bool attached;
+                            try { attached = viewer.TryAttach(process); }
+                            catch { viewer.Finish(); throw; }
+                            if (attached)
+                            {
+                                androidViewer = viewer;
+                                buttons.IsVisible = true;
+                            }
+                            else tip.Text = T("ViewerFallback");
+                        });
+                        return;
+                    }
+                    Dispatcher.UIThread.Post(() => tip.Text = T("ViewerFallback"));
+                }
+                catch (OperationCanceledException) { }
+                catch { Dispatcher.UIThread.Post(() => tip.Text = T("ViewerFallback")); }
+            };
+        }
         if (request.Control)
         {
             var navigation = Row();
@@ -111,6 +158,9 @@ public sealed partial class Shell
         catch (Exception e) { failure = e; }
         finally
         {
+            runner.ViewerStarted = null;
+            androidViewer?.Finish();
+            androidViewer = null;
             active = null;
             try { await discovery!.Restore(); }
             catch (Exception e) { failure = e; }
@@ -127,6 +177,7 @@ public sealed partial class Shell
 
     private async Task StopSession()
     {
+        androidViewer?.Finish();
         session?.Cancel();
         if (running != null) await running;
         if (discovery?.Temporary == true)

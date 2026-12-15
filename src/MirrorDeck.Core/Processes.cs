@@ -19,6 +19,8 @@ public interface IProcessRunner
 
 public sealed class ProcessRunner(Action<Process> requestStop, Func<Process, bool>? launch = null) : IProcessRunner
 {
+    public Action<Process>? ViewerStarted { get; set; }
+
     public static ProcessStartInfo Command(string path, IReadOnlyList<string> args)
     {
         if (!Path.IsPathFullyQualified(path)) throw new ArgumentException(nameof(path));
@@ -62,6 +64,7 @@ public sealed class ProcessRunner(Action<Process> requestStop, Func<Process, boo
         if (line == null) timeout.CancelAfter(TimeSpan.FromSeconds(9));
         try
         {
+            if (line != null) ViewerStarted?.Invoke(process);
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             if (input != null)

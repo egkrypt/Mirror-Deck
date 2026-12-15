@@ -32,7 +32,7 @@ public sealed partial class Shell : Window
         else
         {
             locator = new MirrorDeck.Platform.Windows.WindowsTools(Platform.DataPath);
-            runner = new ProcessRunner(p => p.CloseMainWindow(), MirrorDeck.Platform.Windows.ChildJob.Start);
+            runner = new ProcessRunner(p => { p.Refresh(); p.CloseMainWindow(); }, MirrorDeck.Platform.Windows.ChildJob.Start);
         }
         poll.Tick += async (_, _) => await Scan();
         Title = T("App");
@@ -60,6 +60,12 @@ public sealed partial class Shell : Window
             if (loopbackTest) { await TestReceiver(); return; }
             if (smoke)
             {
+                if (Environment.GetCommandLineArgs().Contains("--test-viewer"))
+                {
+                    await TestAndroidHost();
+                    Close();
+                    return;
+                }
                 await Smoke();
                 return;
             }

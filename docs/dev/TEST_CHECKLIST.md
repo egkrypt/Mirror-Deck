@@ -22,5 +22,10 @@ Record the exact revision, platform, source model, connection type and observed 
 
 ## B3
 
+- [x] Windows receiver window test uses a live video HWND and exercises resize, volume, Fit, Fill, Stretch, zoom, pinning, minimize, hide, restore, fullscreen transitions, header persistence and closing the player while leaving the app open. Inspect artifacts/1.2/windows/device-bar.png.
+- [x] --smoke --test-viewer starts a separate fixture window, embeds it, resizes, hides, restores, toggles fullscreen, closes and verifies the child regains its own window. This is not scrcpy or a phone.
+- [ ] On Android select **Use Mirror Deck window controls (experimental)** before casting. Verify tap, keyboard typing, drag, window movement, resize, phone rotation and detach on USB and Wi-Fi. Check the recorded file plays after closing. If the viewer fails to attach, leave the option off and use the native scrcpy window.
+- [ ] Confirm desktop removal of a remembered device updates the active receiver. Confirm Reconnect opens the existing player or instructions instead of switching off AirPlay.
+
 - [ ] Test AirPlay and Android with mixed DPI screens. Drag the header, use Win+arrows, double-click to maximize and restore, resize all edges, minimize, hide and restore. Confirm controls never interact with the phone.
 - [ ] Check F11, Esc, video double-click, Ctrl+M, Ctrl+H and Ctrl+W. Verify fullscreen content is unobscured, preserves aspect and restores to the previous monitor. Disconnect while recording.

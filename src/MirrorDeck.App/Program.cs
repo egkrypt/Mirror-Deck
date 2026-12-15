@@ -33,6 +33,14 @@ public sealed class DesktopApp : Application
             var smoke = desktop.Args?.Contains("--smoke") == true || Shell.loopbackTest;
             IPlatform platform = OperatingSystem.IsLinux() || (smoke && desktop.Args!.Contains("--linux-layout"))
                 ? new MirrorDeck.Platform.Linux.LinuxPlatform() : new WindowsPlatform();
+            if (smoke && desktop.Args?.Contains("--viewer-fixture") == true)
+            {
+                var fixture = new Window { Width = 200, Height = 200, Title = "Mirror Deck · Window test" };
+                fixture.Opened += async (_, _) => { await Task.Delay(20000); fixture.Close(); };
+                desktop.MainWindow = fixture;
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
             var vm = new ShellModel(platform, smoke ? Path.Combine(Path.GetTempPath(), "md-smoke-" + Guid.NewGuid()) : null);
             var shell = new Shell(vm, smoke, desktop.Args?.Contains("--minimized") == true);
             desktop.MainWindow = shell;
