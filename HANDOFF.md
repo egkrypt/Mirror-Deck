@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 19:57 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 256bb46 feat(monitors): add preferred monitor selector for device windows
+Last updated: 2026-12-15 20:05 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 4541b58 feat(updates): add opt-in GitHub Releases check with first-run consent
 
 ## Resume here
-- Current task: C1 — theme schema (JSON) — NOT STARTED
-- Exact next step: Plan and implement P7 Customize: themes & layouts (C1–C6), starting with C1 theme JSON model + schema (docs/schemas/theme.schema.json) alongside C2 layout JSON model + schema.
+- Current task: C2 — layout JSON format and schema — NOT STARTED
+- Exact next step: Create src/MirrorDeck.Core/LayoutDocument.cs, docs/schemas/layout.schema.json, and extend CustomizeTests.cs with layout round-trip, toolbar mapping, and validation error tests.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -74,7 +74,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | R7 | Startup | DONE (not tested on real device) | SettingsStore.cs, StartupManager.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. StartWithWindows (default off) + StartMinimized (default true) Registry Run integration; real Windows reboot autostart check pending. |
 | R8 | Monitor selection | DONE (not tested on real device) | SettingsStore.cs, Casting.cs (Core), DisplayProfile.cs, MonitorEnumerator.cs, PlayerWindow.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Sessions.cs, Strings.json, ReceiverOptionsTests.cs. Chooses target display for AirPlay & Android windows (preserving per-device saved placements); multi-monitor live check pending. |
 | R9 | Update consent | DONE (not tested on real device) | SettingsStore.cs, UpdatePanel.cs, Shell.cs, Strings.json, ReceiverOptionsTests.cs. AutoCheckUpdates defaults off, prompts once via consent drawer before any GitHub API call, and never auto-downloads; live interactive first-run & GitHub check pending. |
-| C1 | Theme schema | NOT STARTED | |
+| C1 | Theme schema | DONE (not tested on real device) | ThemeDocument.cs, ThemeTokens.cs, docs/schemas/theme.schema.json, CustomizeTests.cs. Defines schemaVersion=1 theme JSON format, field-level validator, remote-URL/traversal rejection, and ToThemeTokens() mapping. |
 | C2 | Layout schema | NOT STARTED | |
 | C3 | Presets | NOT STARTED | |
 | C4 | Editor | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:05 — Gemini
+- Did: Implemented C1 Theme JSON format & schema (`ThemeDocument.cs`, `ThemeTokens.cs` metadata extensions, `docs/schemas/theme.schema.json`, and `CustomizeTests.cs`). Validates `schemaVersion=1`, hex colors (`#RRGGBB`/`#AARRGGBB`), typography/shape/density/backdrop/deviceHeader bounds, and rejects remote URLs or `..` traversal in `backgroundImage`.
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `CustomizeTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Visual application & editor UI covered in C3–C6. Next task is C2.
 ### 2026-12-15 19:57 — Gemini
 - Did: Implemented R9 optional GitHub Releases update check (`SettingsStore.AutoCheckUpdates`/`UpdateCheckPrompted` defaulting `false`, Settings opt-in toggle in `UpdatePanel.cs`, non-blocking first-run consent drawer & opt-in notification check in `Shell.cs` / `Strings.json` making zero HTTP calls before consent and never auto-downloading, plus `TestUpdateConsentDefaults` in `ReceiverOptionsTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), and `linux-x64` cross-publish all passed.

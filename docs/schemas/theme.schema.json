@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mirrordeck.app/schemas/theme.schema.json",
+  "title": "Mirror Deck Theme",
+  "description": "Data-only theme definition for Mirror Deck desktop and viewer windows.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "author",
+    "version",
+    "base",
+    "colors",
+    "typography",
+    "shape",
+    "density",
+    "effects",
+    "deviceHeader"
+  ],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,47}$" },
+    "name": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "author": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "base": { "type": "string", "enum": ["dark", "light"] },
+    "density": { "type": "string", "enum": ["compact", "comfortable", "spacious"] },
+    "backgroundImage": { "type": ["string", "null"], "maxLength": 260 },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "background", "surface", "surfaceAlt", "border", "text", "textMuted",
+        "accent", "accentText", "success", "warning", "danger",
+        "headerBackground", "headerText", "videoBackground"
+      ],
+      "properties": {
+        "background": { "$ref": "#/$defs/hexColor" },
+        "surface": { "$ref": "#/$defs/hexColor" },
+        "surfaceAlt": { "$ref": "#/$defs/hexColor" },
+        "border": { "$ref": "#/$defs/hexColor" },
+        "text": { "$ref": "#/$defs/hexColor" },
+        "textMuted": { "$ref": "#/$defs/hexColor" },
+        "accent": { "$ref": "#/$defs/hexColor" },
+        "accentText": { "$ref": "#/$defs/hexColor" },
+        "success": { "$ref": "#/$defs/hexColor" },
+        "warning": { "$ref": "#/$defs/hexColor" },
+        "danger": { "$ref": "#/$defs/hexColor" },
+        "headerBackground": { "$ref": "#/$defs/hexColor" },
+        "headerText": { "$ref": "#/$defs/hexColor" },
+        "videoBackground": { "$ref": "#/$defs/hexColor" },
+        "selected": { "$ref": "#/$defs/optionalHexColor" },
+        "accentFill": { "$ref": "#/$defs/optionalHexColor" },
+        "accentHover": { "$ref": "#/$defs/optionalHexColor" },
+        "dangerFill": { "$ref": "#/$defs/optionalHexColor" },
+        "closeHover": { "$ref": "#/$defs/optionalHexColor" },
+        "overlayBackground": { "$ref": "#/$defs/optionalHexColor" },
+        "overlayBorder": { "$ref": "#/$defs/optionalHexColor" },
+        "overlayText": { "$ref": "#/$defs/optionalHexColor" },
+        "overlayMuted": { "$ref": "#/$defs/optionalHexColor" },
+        "overlayHover": { "$ref": "#/$defs/optionalHexColor" },
+        "scrim": { "$ref": "#/$defs/optionalHexColor" }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fontFamily", "fallback", "baseSize", "weight"],
+      "properties": {
+        "fontFamily": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fallback": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "baseSize": { "type": "number", "minimum": 11, "maximum": 20 },
+        "weight": { "type": "string", "enum": ["normal", "medium", "semibold", "bold"] }
+      }
+    },
+    "shape": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cornerRadius", "borderWidth"],
+      "properties": {
+        "cornerRadius": { "type": "number", "minimum": 0, "maximum": 24 },
+        "borderWidth": { "type": "number", "minimum": 0, "maximum": 4 }
+      }
+    },
+    "effects": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shadow", "backdrop"],
+      "properties": {
+        "shadow": { "type": "boolean" },
+        "backdrop": { "type": "string", "enum": ["none", "mica", "acrylic"] }
+      }
+    },
+    "deviceHeader": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["height", "showBadge", "buttonStyle"],
+      "properties": {
+        "height": { "type": "number", "minimum": 26, "maximum": 48 },
+        "showBadge": { "type": "boolean" },
+        "buttonStyle": { "type": "string", "enum": ["standard", "pill", "minimal"] }
+      }
+    }
+  },
+  "$defs": {
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+    },
+    "optionalHexColor": {
+      "type": ["string", "null"],
+      "pattern": "^#([0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$"
+    }
+  }
+}

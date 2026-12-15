@@ -25,6 +25,7 @@ Console.WriteLine("Core migration, discovery, ordering and presets passed.");
 
 SettingsTests.Run();
 ThemeTests.Run();
+CustomizeTests.Run();
 LogTests.Run();
 HotkeyTests.Run();
 TrayTests.Run();

@@ -149,3 +149,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `ReceiverOptionsTests` verified `AutoCheckUpdates` and `UpdateCheckPrompted` default `false` and round-trip cleanly. Full `./scripts/run-all-tests.ps1` and `linux-x64` cross-publish passed (`0` network checks in smoke/loopback/minimized modes).
 - [ ] Launch Mirror Deck with a fresh config directory and confirm the **Optional update checks** consent drawer appears once without network calls beforehand; choose **Enable update checks** and verify update availability is notified without automatic download.
+
+## C1
+
+- [x] `CustomizeTests` verified `ThemeDocument` serialization/validation, `ToThemeTokens()`, field-specific error reporting, range enforcement, and rejection of remote URLs or `..` traversal in `backgroundImage`.
+- [ ] Validate sample `.json` theme files externally against [docs/schemas/theme.schema.json](docs/schemas/theme.schema.json) once the C4–C6 theme editor ships.

@@ -70,7 +70,14 @@ public sealed record ThemeTokens(
     ThemeTypography Typography,
     ThemeShape Shape,
     ThemeSpacing Spacing,
-    ThemeHeader Header);
+    ThemeHeader Header,
+    string Density = "comfortable",
+    string Backdrop = "none",
+    bool Shadow = true,
+    bool ShowHeaderBadge = true,
+    string HeaderButtonStyle = "standard",
+    string? BackgroundImage = null,
+    string FontWeight = "normal");
 
 public static class ThemeCatalog
 {
@@ -184,6 +191,10 @@ public static class ThemeCatalog
             ThemePreference.Light => DefaultLight,
             _ => systemIsDark ? DefaultDark : DefaultLight
         };
+
+    public static bool IsValidHexColor(string? hex) =>
+        !string.IsNullOrWhiteSpace(hex) && hex.Trim() is var s &&
+        (s.Length == 7 || s.Length == 9) && TryParseColor(s, out _, out _, out _, out _);
 
     public static bool TryParseColor(string? hex, out byte a, out byte r, out byte g, out byte b)
     {

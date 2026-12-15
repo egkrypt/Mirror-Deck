@@ -1,0 +1,63 @@
+using MirrorDeck.Core;
+
+static class CustomizeTests
+{
+    public static void Run()
+    {
+        TestThemeDocumentValidationAndMapping();
+        Console.WriteLine("Customize (C1+) tests passed.");
+    }
+
+    private static void TestThemeDocumentValidationAndMapping()
+    {
+        var doc = ThemeDocument.FromTokens(ThemeCatalog.DefaultDark, "slate-pro", "Slate Pro", "Tester", "1.0.0") with
+        {
+            Density = "compact",
+            Effects = new ThemeDocumentEffects(true, "mica"),
+            DeviceHeader = new ThemeDocumentDeviceHeader(30, false, "pill")
+        };
+
+        string json = doc.Serialize();
+        var (parsed, errors) = ThemeDocument.ParseAndValidate(json);
+        Check(parsed != null && errors.Count == 0);
+        var tokens = parsed!.ToThemeTokens();
+        Check(tokens.Id == "slate-pro" && tokens.IsDark && tokens.Density == "compact" &&
+              tokens.Backdrop == "mica" && !tokens.ShowHeaderBadge && tokens.Header.Height == 30);
+
+        // Field-specific error checks
+        var badHex = parsed with { Colors = parsed.Colors with { Accent = "purple" } };
+        var (_, hexErrs) = ThemeDocument.ParseAndValidate(badHex.Serialize());
+        Check(hexErrs.Any(e => e.Contains("colors.accent", StringComparison.Ordinal)));
+
+        var badVer = parsed with { SchemaVersion = 99 };
+        var (_, verErrs) = ThemeDocument.ParseAndValidate(badVer.Serialize());
+        Check(verErrs.Any(e => e.Contains("schemaVersion", StringComparison.Ordinal)));
+
+        var remoteImg = parsed with { BackgroundImage = "https://example.com/bg.png" };
+        var (_, urlErrs) = ThemeDocument.ParseAndValidate(remoteImg.Serialize());
+        Check(urlErrs.Any(e => e.Contains("backgroundImage", StringComparison.Ordinal)));
+
+        var traversalImg = parsed with { BackgroundImage = "..\\..\\secret.png" };
+        var (_, travErrs) = ThemeDocument.ParseAndValidate(traversalImg.Serialize());
+        Check(travErrs.Any(e => e.Contains("backgroundImage", StringComparison.Ordinal)));
+
+        var badShape = parsed with { Shape = new ThemeDocumentShape(99, 1) };
+        var (_, shapeErrs) = ThemeDocument.ParseAndValidate(badShape.Serialize());
+        Check(shapeErrs.Any(e => e.Contains("shape.cornerRadius", StringComparison.Ordinal)));
+
+        // BackgroundImage local file size check
+        var tmp = Path.Combine(Path.GetTempPath(), $"md-bg-{Guid.NewGuid():N}.png");
+        try
+        {
+            File.WriteAllBytes(tmp, [137, 80, 78, 71, 13, 10, 26, 10]);
+            Check(ThemeDocument.ValidateBackgroundImageFile(tmp));
+            Check(!ThemeDocument.ValidateBackgroundImageFile(tmp + ".missing"));
+        }
+        finally { if (File.Exists(tmp)) File.Delete(tmp); }
+    }
+
+    private static void Check(bool condition)
+    {
+        if (!condition) throw new Exception("Customize test assertion failed");
+    }
+}
