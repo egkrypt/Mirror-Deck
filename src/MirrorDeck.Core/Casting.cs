@@ -12,7 +12,7 @@ public enum AndroidAudioMode
 public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize, int Fps, int Mbps, int Buffer,
     string Codec, bool Control = false, bool Audio = false, string? Crop = null, bool Streaming = false,
     bool Auto = false, string? Recording = null, bool Pin = false, int StreamWidth = 1280, int StreamHeight = 720,
-    AndroidAudioMode AudioMode = AndroidAudioMode.DeviceOutput)
+    AndroidAudioMode AudioMode = AndroidAudioMode.DeviceOutput, int? WindowX = null, int? WindowY = null)
 {
     public static CastRequest From(AppSettings settings, AndroidTarget device, bool headset)
     {
@@ -44,6 +44,8 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
         if (Crop != null) args.Add("--crop=" + Crop);
         if (Streaming) args.AddRange(["--window-borderless", $"--window-width={StreamWidth}", $"--window-height={StreamHeight}"]);
         if (Streaming || Pin) args.Add("--always-on-top");
+        if (WindowX.HasValue && WindowY.HasValue)
+            args.AddRange([$"--window-x={WindowX.Value}", $"--window-y={WindowY.Value}"]);
         if (Recording != null) args.Add("--record=" + Recording);
         return args.ToArray();
     }

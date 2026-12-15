@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 19:40 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 171b012 feat(audio): expose output device selector and Android audio-dup/mic modes
+Last updated: 2026-12-15 19:50 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: f001290 feat(startup): add Start with Windows and start minimized to tray options
 
 ## Resume here
-- Current task: R8 — preferred monitor selector for device windows — NOT STARTED
-- Exact next step: Add TargetMonitor setting in SettingsStore.cs, WindowX/WindowY in Core/Casting.cs, PlayerWindow.ApplyTargetMonitor in MirrorDeck.Receiver/PlayerWindow.cs & MainWindow.xaml.cs / DesktopReceiver.cs, monitor dropdown in Preferences.cs & scrcpy origin in Sessions.cs (Strings.json), plus tests in ReceiverOptionsTests.cs and WindowTests.
+- Current task: R9 — optional GitHub Releases update check (default off, asks first run) — NOT STARTED
+- Exact next step: Add AutoCheckUpdates (default false) & UpdateCheckPrompted (default false) to SettingsStore.cs, add auto-check toggle + consent caption in UpdatePanel.cs, show first-run non-blocking consent drawer (no HTTP before opt-in, never auto-downloads) in Shell.cs Opened, add ReceiverOptionsTests coverage, and run full ./scripts/run-all-tests.ps1 + linux-x64 publish.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -72,7 +72,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | R5 | Access control | DONE (not tested on real device) | AccessPolicy.cs, mirrordeck.h, airplay_receiver.h/.cpp, NativeMethods.cs, EngineProtocol.cs, TrustedDevice.cs, Services.cs, TrustStore.cs, LinuxDevices.cs, ApprovalDialog.xaml/.cs, MainWindow.xaml/.cs, DesktopReceiver.cs, Preferences.cs, Devices.cs, native_tests.cpp, ReceiverOptionsTests.cs, MirrorDeck.Tests. Supports FixedPassword (`pin_pw=2`), DPAPI password storage, AllowListOnly, and device Block/Unblock; live iPhone PIN/password & block check pending. |
 | R6 | Audio routing | DONE (not tested on real device) | Casting.cs (Core + App), MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Sessions.cs, Strings.json, ReceiverOptionsTests.cs. Supports WASAPI playback selector in Settings and Android `--audio-dup` / `--audio-source=mic` routing; live audio device switch & Android 11+ dup/mic device checks pending. |
 | R7 | Startup | DONE (not tested on real device) | SettingsStore.cs, StartupManager.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. StartWithWindows (default off) + StartMinimized (default true) Registry Run integration; real Windows reboot autostart check pending. |
-| R8 | Monitor selection | NOT STARTED | |
+| R8 | Monitor selection | DONE (not tested on real device) | SettingsStore.cs, Casting.cs (Core), DisplayProfile.cs, MonitorEnumerator.cs, PlayerWindow.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Sessions.cs, Strings.json, ReceiverOptionsTests.cs. Chooses target display for AirPlay & Android windows (preserving per-device saved placements); multi-monitor live check pending. |
 | R9 | Update consent | NOT STARTED | |
 | C1 | Theme schema | NOT STARTED | |
 | C2 | Layout schema | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 19:50 — Gemini
+- Did: Implemented R8 Preferred monitor selector for device windows (`SettingsStore.TargetMonitor`, `CastRequest.WindowX`/`WindowY` emitting `--window-x`/`--window-y`, `PlayerWindow.ApplyTargetMonitor` with DPI-aware `ComputeWindowOrigin`, `DesktopReceiver.ApplyTargetMonitor` also refreshing `AutoAdvertisedDisplay`, monitor selector in `Preferences.cs` / `Sessions.cs` / `Strings.json`, plus `TestMonitorPlacementAndCastWindowOrigin` in `ReceiverOptionsTests.cs`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `WindowTests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Selecting a secondary monitor in Settings and verifying new AirPlay and Android viewer windows open centered on that display (and restart when **Match AirPlay resolution** is active) remains in `TEST_CHECKLIST.md`. Next task is R9.
 ### 2026-12-15 19:40 — Gemini
 - Did: Implemented R7 Start with Windows & start minimized to tray (`SettingsStore.StartMinimized`, `AppSettings.BuildAutostartCommand`, `StartupManager.SetEnabled(enable, startMinimized)`, `DesktopReceiver.SyncAutostart`/`ApplyStartupSettings`, Windows toggles in `Preferences.cs` / `Strings.json`, plus `TestAutostartCommand` in `ReceiverOptionsTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.

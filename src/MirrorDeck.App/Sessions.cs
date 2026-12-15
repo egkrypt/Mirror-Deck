@@ -28,6 +28,12 @@ public sealed partial class Shell
         }
         try
         {
+            int? winX = null, winY = null;
+            if (OperatingSystem.IsWindows() && !string.IsNullOrEmpty(Settings.TargetMonitor) && !(customViewer.IsChecked == true && !vr))
+            {
+                if (MirrorDeck.Platform.Windows.MonitorEnumerator.FindOrPrimary(Settings.TargetMonitor) is { } mon)
+                    (winX, winY) = DisplayProfile.ComputeWindowOrigin(mon, 960, 600);
+            }
             var request = CastRequest.From(Settings, device, vr) with
             {
                 Streaming = vr ? streaming.IsChecked == true : cleanFeed.IsChecked == true,
@@ -36,7 +42,9 @@ public sealed partial class Shell
                 AudioMode = audio.IsChecked == true ? (AndroidAudioMode)Math.Clamp(audioMode.SelectedIndex, 0, 2) : AndroidAudioMode.DeviceOutput,
                 Auto = adapt.IsChecked == true,
                 Recording = record.IsChecked == true ? MediaPaths.RecordingFile(Settings.RecordingsFolder, Platform.DataPath, device.Model) : null,
-                Crop = vr && eye.SelectedIndex > 0 ? crop.Text : null
+                Crop = vr && eye.SelectedIndex > 0 ? crop.Text : null,
+                WindowX = winX,
+                WindowY = winY
             };
             using var cast = sessions.TryStart<AndroidViewer>(device.LocalId,
                 vr ? SessionKind.Headset : SessionKind.Android, device.Model,

@@ -32,6 +32,7 @@ public sealed partial class AppSettings
     public bool CloseToTray { get; set; } = true;
     public bool CloseToTrayNoticed { get; set; }
     public ToolbarPosition ToolbarPosition { get; set; } = ToolbarPosition.Bottom;
+    public string TargetMonitor { get; set; } = string.Empty;
 
     public static string BuildAutostartCommand(string exePath, bool startMinimized) =>
         startMinimized ? $"\"{exePath}\" --minimized" : $"\"{exePath}\"";
@@ -205,6 +206,7 @@ public sealed class SettingsStore : ISettingsStore
                     loaded.ScrcpyPath ??= "";
                     loaded.ScreenshotsFolder ??= "";
                     loaded.RecordingsFolder ??= "";
+                    loaded.TargetMonitor ??= "";
                     loaded.Hotkeys ??= new();
                     loaded.RequireApproval = true;
                     if (loaded.AirPlayPinMode == AirPlayPinMode.Off) loaded.AirPlayPinMode = AirPlayPinMode.FirstTime;

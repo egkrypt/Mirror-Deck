@@ -104,6 +104,30 @@ public sealed partial class Shell
         var startWin = Toggle("StartWithWindows", Settings.StartWithWindows);
         var startMin = Toggle("StartMinimized", Settings.StartMinimized);
         startWin.IsVisible = startMin.IsVisible = Platform.Available;
+        var monitorIds = new List<string> { string.Empty };
+        var monitorLabels = new List<string> { T("TargetMonitorAuto") };
+        if (OperatingSystem.IsWindows())
+        {
+            foreach (var mon in MirrorDeck.Platform.Windows.MonitorEnumerator.Enumerate())
+            {
+                monitorIds.Add(mon.Id);
+                monitorLabels.Add(mon.Label);
+            }
+        }
+        int monIdx = monitorIds.FindIndex(id => string.Equals(id, Settings.TargetMonitor, StringComparison.OrdinalIgnoreCase));
+        if (monIdx < 0) monIdx = 0;
+        var monitorChoice = Choice("TargetMonitor", monitorLabels.ToArray(), monIdx);
+        monitorChoice.IsVisible = Platform.Available;
+        monitorChoice.SelectionChanged += (_, _) =>
+        {
+            int i = monitorChoice.SelectedIndex;
+            if (i < 0 || i >= monitorIds.Count) return;
+            Settings.TargetMonitor = monitorIds[i];
+            TrySave();
+#if WINDOWS
+            if (receiver != null) _ = receiver.ApplyTargetMonitor(Settings.TargetMonitor);
+#endif
+        };
         void SaveStartup()
         {
             Settings.StartWithWindows = startWin.IsChecked == true;
@@ -137,8 +161,16 @@ public sealed partial class Shell
             if (receiver != null) _ = receiver.ApplyToolbarPosition(Settings.ToolbarPosition);
 #endif
         };
-        var controls = Stack(Card(Stack(Label(T("Name"), Heading, true), Label(T("SettingsHint"), Body, false, Sub),
-            name, Label(T("Display")), theme, Label(T("ToolbarPosition")), toolbarPos, Label(T("CloseBehavior")), closeBehavior, hover, keepAwake, matchDisplay, startWin, startMin, ActionButton(T("Save"), () =>
+        var settingsCardControls = Stack(Label(T("Name"), Heading, true), Label(T("SettingsHint"), Body, false, Sub),
+            name, Label(T("Display")), theme, Label(T("ToolbarPosition")), toolbarPos, Label(T("CloseBehavior")), closeBehavior, hover, keepAwake, matchDisplay);
+        if (Platform.Available)
+        {
+            settingsCardControls.Children.Add(Label(T("TargetMonitor")));
+            settingsCardControls.Children.Add(monitorChoice);
+        }
+        settingsCardControls.Children.Add(startWin);
+        settingsCardControls.Children.Add(startMin);
+        settingsCardControls.Children.Add(ActionButton(T("Save"), () =>
             {
                 if (string.IsNullOrWhiteSpace(name.Text) || name.Text.Any(char.IsControl)) { name.Focus(); return; }
                 Settings.DisplayName = AppSettings.NormalizeDisplayName(name.Text);
@@ -154,7 +186,8 @@ public sealed partial class Shell
                 }
 #endif
                 if (TrySave()) Notify("Saved");
-            }, true))),
+            }, true));
+        var controls = Stack(Card(settingsCardControls),
             Card(Stack(Label(T("Performance"), Heading, true), Label(T("PerformanceHint")), PerformanceFlyout())));
         if (Settings.SettingsVersion > SettingsStore.CurrentVersion)
             controls.Children.Insert(0, Card(Label(T("SettingsNewer"))));

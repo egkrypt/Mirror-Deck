@@ -11,6 +11,7 @@ static class ReceiverOptionsTests
         TestAccessPolicy();
         TestAndroidAudioModes();
         TestAutostartCommand();
+        TestMonitorPlacementAndCastWindowOrigin();
         Console.WriteLine("ReceiverOptions (R1+) tests passed.");
     }
 
@@ -162,6 +163,35 @@ static class ReceiverOptionsTests
             store.Save(s);
             var reloaded = store.Load();
             Check(reloaded.StartWithWindows && !reloaded.StartMinimized);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    private static void TestMonitorPlacementAndCastWindowOrigin()
+    {
+        var primary = new MonitorDescriptor(@"\\.\DISPLAY1", "Display 1", 0, 0, 1920, 1080, 0, 0, 1920, 1040, 60, true);
+        Check(DisplayProfile.ComputeWindowOrigin(primary, 960, 600) == (480, 220));
+
+        // Secondary monitor to the left (negative X) centers properly
+        var secondary = new MonitorDescriptor(@"\\.\DISPLAY2", "Display 2", -2560, 0, 2560, 1440, -2560, 0, 2560, 1400, 60, false);
+        Check(DisplayProfile.ComputeWindowOrigin(secondary, 960, 600) == (-1760, 400));
+
+        // Oversized window clamps to monitor work-area top-left
+        Check(DisplayProfile.ComputeWindowOrigin(primary, 2400, 1400) == (0, 0));
+
+        var device = new AndroidTarget("SER888", "Pixel 9", "device", false);
+        var args = new CastRequest(device, false, 1920, 60, 12, 50, "h264", WindowX: -1760, WindowY: 400).Arguments();
+        Check(args.Contains("--window-x=-1760") && args.Contains("--window-y=400"));
+
+        var dir = Directory.CreateTempSubdirectory("md-r8-");
+        try
+        {
+            var store = new SettingsStore(dir.FullName);
+            var s = store.Load();
+            Check(s.TargetMonitor == string.Empty);
+            s.TargetMonitor = @"\\.\DISPLAY2";
+            store.Save(s);
+            Check(store.Load().TargetMonitor == @"\\.\DISPLAY2");
         }
         finally { dir.Delete(true); }
     }

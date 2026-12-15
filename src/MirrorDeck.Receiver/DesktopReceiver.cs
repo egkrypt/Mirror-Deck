@@ -165,6 +165,12 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyStartupPreferences(startWithWindows, startMinimized));
     }
 
+    public async Task ApplyTargetMonitor(string monitorId)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyTargetMonitorPreferenceAsync(monitorId)).Task.Unwrap();
+    }
+
     public async Task DisconnectActive()
     {
         var window = await ready.Task;
@@ -459,6 +465,19 @@ public partial class MainWindow
         StartWithWindowsToggle.IsChecked = startWithWindows;
         loadingUi = false;
         settingsStore.Save(settings);
+    }
+
+    internal async Task ApplyTargetMonitorPreferenceAsync(string monitorId)
+    {
+        settings.TargetMonitor = monitorId ?? string.Empty;
+        settingsStore.Save(settings);
+        if (!closing && !receiversPaused && settings.AutoAdvertisedDisplay && settings.IsAirPlayReceiverActive)
+        {
+            if (embedded && engineHost.IsConnected)
+                await StartEmbeddedAirPlayAsync(CancellationToken.None);
+            else if (startReceivers)
+                await StartAppleAsync();
+        }
     }
 
     internal async Task<AudioDeviceDto[]> GetCachedAudioDevicesAsync()

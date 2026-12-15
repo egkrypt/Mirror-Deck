@@ -156,6 +156,20 @@ internal sealed partial class PlayerWindow : Window
         };
     }
 
+    public void ApplyTargetMonitor(string? monitorId)
+    {
+        if (manuallySized) return;
+        var mon = MirrorDeck.Platform.Windows.MonitorEnumerator.FindOrPrimary(monitorId);
+        if (mon == null) return;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        double sx = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1.0;
+        double sy = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1.0;
+        var (leftPx, topPx) = DisplayProfile.ComputeWindowOrigin(mon, Width * sx, Height * sy);
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Left = leftPx / sx;
+        Top = topPx / sy;
+    }
+
     private void AlignVideo() => surface.Margin = new Thickness(0, overlay.Docked ? overlay.TopBar.Height : 0, 0, 0);
 
     internal void MoveByHeader(bool maximize)

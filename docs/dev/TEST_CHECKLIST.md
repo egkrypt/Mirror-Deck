@@ -139,3 +139,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `ReceiverOptionsTests` verified `AppSettings.BuildAutostartCommand` with `--minimized` on/off and default `StartWithWindows == false`, `StartMinimized == true` persistence.
 - [ ] Enable **Start Mirror Deck with Windows** and **Start minimized to system tray** in Settings, sign out and back in to Windows, and verify Mirror Deck launches silently into the system tray and opens cleanly on tray click.
+
+## R8
+
+- [x] `ReceiverOptionsTests` verified `DisplayProfile.ComputeWindowOrigin` (primary centering, negative-X secondary centering, oversized clamping), `TargetMonitor` persistence, and `--window-x`/`--window-y` scrcpy args.
+- [ ] On a multi-monitor PC, select a secondary display under **Preferred monitor for device windows** in Settings and confirm newly connected AirPlay (without prior saved placement) and Android windows open centered on that monitor.

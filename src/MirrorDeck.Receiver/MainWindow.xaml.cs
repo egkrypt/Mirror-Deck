@@ -268,7 +268,8 @@ public partial class MainWindow : Window
             var hwnd = new System.Windows.Interop.WindowInteropHelper(activePlayer).Handle;
             if (hwnd != 0) mon = MirrorDeck.Platform.Windows.MonitorEnumerator.GetMonitorForWindow(hwnd);
         }
-        mon ??= MirrorDeck.Platform.Windows.MonitorEnumerator.FindOrPrimary(null);
+        mon ??= MirrorDeck.Platform.Windows.MonitorEnumerator.FindOrPrimary(
+            string.IsNullOrEmpty(settings.TargetMonitor) ? null : settings.TargetMonitor);
         var (w, h, fps) = DisplayProfile.ResolveAdvertisedDisplay(
             settings.AutoAdvertisedDisplay, mon, config.Video.MaxWidth, config.Video.MaxHeight, config.Video.MaxFps);
         return config with { Video = config.Video with { MaxWidth = w, MaxHeight = h, MaxFps = fps } };
@@ -774,6 +775,7 @@ public partial class MainWindow : Window
             await DisconnectActiveSessionAsync();
         };
         cast.Window = player;
+        player.ApplyTargetMonitor(settings.TargetMonitor);
         player.Show();
         nint hwnd = await player.WaitForSurfaceHandleAsync();
         if (version != sessionVersion || activePlayer != player) return;
