@@ -1,5 +1,20 @@
 # Building Mirror Deck
 
+## 1.2 development branch
+
+Use PowerShell 7. For a fresh clone install the pinned SDK or provide the local .dotnet directory first. From a configured Windows checkout run the following.
+
+```powershell
+. ./scripts/dev-env.ps1
+dotnet build MirrorDeck.sln -c Release
+dotnet run --project tests/MirrorDeck.Core.Tests -c Release
+dotnet run --project tests/MirrorDeck.App.Tests -c Release
+```
+
+To exercise live video, prepare the native dependencies below. Run ./scripts/stage-preview.ps1 and launch artifacts/1.2/preview/MirrorDeck.App.exe. Keep the whole preview directory. Close all previous versions first and back up %LOCALAPPDATA%\MirrorDeck since versions share settings. The historical paths below describe 1.1. See [current handoff](../HANDOFF.md) and [verification](dev/TEST_CHECKLIST.md).
+
+## Windows native prerequisites
+
 Use an x64 Windows development machine with PowerShell 7, Git, CMake, .NET SDK 10.0.404 and a Windows SDK. The full desktop suite requires an interactive Windows desktop, D3D11, Media Features, WASAPI and local test fixtures. Build commands below run at the repository root.
 
 1. Use `spikes/setup-dotnet.ps1` or install the pinned SDK. The local SDK path is .dotnet. Use MSYS2 UCRT64 with GCC, pkgconf, Ninja, NASM, libplist, OpenSSL 3, make and diffutils as in [.github/workflows/ci.yml](https://github.com/egkrypt/Mirror-Deck/blob/main/.github/workflows/ci.yml).
@@ -21,7 +36,7 @@ dotnet run --project tests/MirrorDeck.WindowTests -c Release
 
 For the developer playback and recovery suite run `./scripts/run-all-tests.ps1`. The local replay media and binary fixture tools are excluded from Git. The native replay section requires the replay-fixtures directory. See [test coverage](TESTING.md).
 
-## 1.1 desktop preview
+## Historical 1.1 desktop preview
 
 On the configured Windows workstation run `./scripts/stage-preview.ps1` and launch `artifacts/1.1/preview/MirrorDeck.App.exe`. Keep that directory intact. `-SkipNative` reuses the existing native x64 build. The solution alone does not stage the receiver DLLs. Close previous versions and back up your local settings before running a preview. See [handoff](HANDOFF-1.1.md) for paths and [test report](TEST-REPORT-1.1.md) for evidence.
 

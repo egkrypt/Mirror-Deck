@@ -2,6 +2,13 @@
 
 Record the exact revision, platform, source model, connection type and observed result. Keep keys, IP addresses, account names, raw traces and screen content private. The [1.1 matrix](../TEST-REPORT-1.1.md) remains relevant for regressions.
 
+## Development build checkpoint
+
+- [x] Fresh shallow GitHub clone of dev/1.2-beta at f7fd006. The release configuration of MirrorDeck.sln built with no warnings or errors. Core and App tests passed in the clone using the prepared local SDK and NuGet cache. See artifacts/1.2/clean-build.log in the development checkout.
+- [x] The complete Windows suite ran in the prepared development checkout with native tools and media fixtures. The clean clone check covered managed projects only.
+- [x] Linux x64 cross-publish succeeded. Real Linux runtime tests are pending.
+- [ ] Repeat the fresh-clone build with native prerequisites on a clean Windows machine before packaging. The executable still reports the inherited 1.1 version until D3.
+
 ## B1
 
 - [x] Reproduce the original visibility sequence on 0adc0e5 with an isolated copy.
