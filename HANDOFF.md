@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:50 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 37ab3f1 docs(camera): evaluate MFCreateVirtualCamera and add OBS Virtual Camera webcam guide
+Last updated: 2026-12-15 20:54 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: f5d45a8 docs(airplay): document UxPlay 1.74 HLS video support and GStreamer-free build constraints
 
 ## Resume here
-- Current task: Z1–Z4 — Research spikes (Google Cast, Miracast, Secure Windows, PC Audio → Phone) — NOT STARTED
-- Exact next step: Write `docs/dev/research/google-cast.md` (Z1), `miracast.md` (Z2), `android-secure-windows.md` (Z3), and `pc-audio-to-phone.md` (Z4), committing and updating `HANDOFF.md` after each spike.
+- Current task: Z2 — Windows Miracast (`Windows.Media.Miracast`) evaluation — NOT STARTED
+- Exact next step: Document `src/MirrorDeck.Miracast/MiracastController.cs` capability, conflict, and MSIX package identity (`0x80073D54`) constraints in `docs/dev/research/miracast.md`, update `HANDOFF.md`, commit & push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -93,7 +93,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | W1 | Android camera | DONE (not tested on real device) | AndroidExtras.cs, Casting.cs (Core + App), Discovery.cs, Sessions.cs, Shell.cs, Strings.json, CameraTests.cs. Android 12+ camera mirroring (`--video-source=camera`), `--list-cameras` discovery, facing/size selection, and automatic `--no-control` isolation; real Android 12+ phone camera test pending. |
 | W2 | Virtual camera | DONE (not tested on real device) | docs/dev/research/virtual-camera.md, Casting.cs, Strings.json. Evaluated Win11 `MFCreateVirtualCamera` (22000+ COM FrameServer constraint) vs OBS Virtual Camera + Clean Feed route (Win10 19041+ / Win11 / Linux) and added in-app webcam setup guide; OBS + Zoom/Teams/Discord check pending. |
 | X1 | AirPlay video | DEFERRED | docs/dev/research/airplay-video-hls.md. UxPlay 1.74 `-hls` relies on GStreamer `playbin`; Mirror Deck intentionally builds without GStreamer (FFmpeg 7.1 LGPL + D3D11VA) and sets AirPlay feature bit 0 off. Screen Mirroring and Audio-Only AirPlay remain supported. |
-| Z1 | Cast research | NOT STARTED | |
+| Z1 | Cast research | DONE (not implemented) | docs/dev/research/google-cast.md. Official Google Cast senders require Cast Root CA TLS attestation (`tp.deviceauth`); deferred to avoid unauthorized certificate spoofing. |
 | Z2 | Miracast | NOT STARTED | |
 | Z3 | Secure screens | NOT STARTED | |
 | Z4 | Audio return research | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:54 — Gemini
+- Did: Completed Z1 Google Cast receiver research spike (`docs/dev/research/google-cast.md`) documenting mDNS discovery, `CastV2` `tp.deviceauth` attestation requirements, and why unmodified Android/Chrome Cast senders reject unsigned receivers.
+- Verified how: Architecture/protocol review; no code changes required.
+- Not done / left: Receiver implementation intentionally deferred due to Google Cast hardware certificate attestation. Next task is Z2.
 ### 2026-12-15 20:50 — Gemini
 - Did: Evaluated X1 AirPlay HLS/video casting across `.deps/UxPlay/uxplay.cpp`, `.deps/UxPlay/lib/raop_handlers.h`, `src/MirrorDeck.Native/CMakeLists.txt`, and `src/MirrorDeck.Native/airplay/airplay_receiver.cpp`, and documented findings in `docs/dev/research/airplay-video-hls.md` (`DEFERRED` for 1.2.0-beta.1 to keep GStreamer out of the build).
 - Verified how: Inspected native build & UxPlay symbols directly; no C#/C++ code changed.
