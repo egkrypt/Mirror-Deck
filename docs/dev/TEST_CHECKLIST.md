@@ -134,3 +134,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `ReceiverOptionsTests` verified `AndroidAudioMode` (`DeviceOutput`, `PhoneAndPc` → `--audio-dup`, `Microphone` → `--audio-source=mic`, and `--no-audio` override).
 - [ ] While AirPlay is running, switch **Audio output** device in Settings and confirm sound routes to the selected headset/speaker. Test Android **Play on phone and PC (`--audio-dup`)** (Android 11+) and **Phone microphone (`--audio-source=mic`)** on a real phone.
+
+## R7
+
+- [x] `ReceiverOptionsTests` verified `AppSettings.BuildAutostartCommand` with `--minimized` on/off and default `StartWithWindows == false`, `StartMinimized == true` persistence.
+- [ ] Enable **Start Mirror Deck with Windows** and **Start minimized to system tray** in Settings, sign out and back in to Windows, and verify Mirror Deck launches silently into the system tray and opens cleanly on tray click.

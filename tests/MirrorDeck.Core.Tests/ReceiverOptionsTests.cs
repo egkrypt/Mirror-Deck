@@ -10,6 +10,7 @@ static class ReceiverOptionsTests
         TestDisplayNameNormalization();
         TestAccessPolicy();
         TestAndroidAudioModes();
+        TestAutostartCommand();
         Console.WriteLine("ReceiverOptions (R1+) tests passed.");
     }
 
@@ -141,6 +142,28 @@ static class ReceiverOptionsTests
 
         var muted = new CastRequest(device, false, 1920, 60, 12, 50, "h264", Audio: false, AudioMode: AndroidAudioMode.PhoneAndPc).Arguments();
         Check(muted.Contains("--no-audio") && !muted.Contains("--audio-dup") && !muted.Contains("--audio-source=mic"));
+    }
+
+    private static void TestAutostartCommand()
+    {
+        Check(AppSettings.BuildAutostartCommand(@"C:\Program Files\MirrorDeck\MirrorDeck.App.exe", true) ==
+              "\"C:\\Program Files\\MirrorDeck\\MirrorDeck.App.exe\" --minimized");
+        Check(AppSettings.BuildAutostartCommand(@"C:\Program Files\MirrorDeck\MirrorDeck.App.exe", false) ==
+              "\"C:\\Program Files\\MirrorDeck\\MirrorDeck.App.exe\"");
+
+        var dir = Directory.CreateTempSubdirectory("md-r7-");
+        try
+        {
+            var store = new SettingsStore(dir.FullName);
+            var s = store.Load();
+            Check(!s.StartWithWindows && s.StartMinimized);
+            s.StartWithWindows = true;
+            s.StartMinimized = false;
+            store.Save(s);
+            var reloaded = store.Load();
+            Check(reloaded.StartWithWindows && !reloaded.StartMinimized);
+        }
+        finally { dir.Delete(true); }
     }
 
     private static void Check(bool condition)

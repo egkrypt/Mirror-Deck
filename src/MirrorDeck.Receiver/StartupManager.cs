@@ -21,7 +21,7 @@ internal static class StartupManager
         }
     }
 
-    public static bool SetEnabled(bool enable)
+    public static bool SetEnabled(bool enable, bool startMinimized = true)
     {
         try
         {
@@ -31,7 +31,7 @@ internal static class StartupManager
             if (enable)
             {
                 string exe = Path.Combine(AppContext.BaseDirectory, "MirrorDeck.App.exe");
-                key.SetValue(ValueName, $"\"{exe}\" --minimized");
+                key.SetValue(ValueName, MirrorDeck.Core.AppSettings.BuildAutostartCommand(exe, startMinimized));
             }
             else
             {

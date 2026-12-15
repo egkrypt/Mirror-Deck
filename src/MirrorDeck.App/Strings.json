@@ -318,6 +318,8 @@
   "AudioDefaultDevice": "System default audio output",
   "RefreshAudioDevices": "Refresh",
   "AudioDevicesHint": "Start AirPlay or click Refresh while active to list individual WASAPI output devices.",
+  "StartWithWindows": "Start Mirror Deck with Windows",
+  "StartMinimized": "Start minimized to system tray",
   "CleanFeedMenu": "Clean feed window",
   "CleanFeedObs": "Clean feed mode (borderless for OBS)",
   "CleanFeedResolution": "Clean feed resolution",

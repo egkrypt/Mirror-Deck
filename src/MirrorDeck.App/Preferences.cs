@@ -101,6 +101,24 @@ public sealed partial class Shell
             if (receiver != null) _ = receiver.ApplyAdvertisedDisplay(Settings.AutoAdvertisedDisplay);
 #endif
         };
+        var startWin = Toggle("StartWithWindows", Settings.StartWithWindows);
+        var startMin = Toggle("StartMinimized", Settings.StartMinimized);
+        startWin.IsVisible = startMin.IsVisible = Platform.Available;
+        void SaveStartup()
+        {
+            Settings.StartWithWindows = startWin.IsChecked == true;
+            Settings.StartMinimized = startMin.IsChecked == true;
+            TrySave();
+#if WINDOWS
+            if (!model.Testing)
+            {
+                if (receiver != null) _ = receiver.ApplyStartupSettings(Settings.StartWithWindows, Settings.StartMinimized);
+                else if (OperatingSystem.IsWindows()) MirrorDeck.App.DesktopReceiver.SyncAutostart(Settings.StartWithWindows, Settings.StartMinimized);
+            }
+#endif
+        }
+        startWin.IsCheckedChanged += (_, _) => SaveStartup();
+        startMin.IsCheckedChanged += (_, _) => SaveStartup();
         var closeBehavior = Choice("CloseBehavior", [T("CloseBehaviorTray"), T("CloseBehaviorQuit")], Settings.CloseToTray ? 0 : 1);
         closeBehavior.SelectionChanged += (_, _) =>
         {
@@ -120,7 +138,7 @@ public sealed partial class Shell
 #endif
         };
         var controls = Stack(Card(Stack(Label(T("Name"), Heading, true), Label(T("SettingsHint"), Body, false, Sub),
-            name, Label(T("Display")), theme, Label(T("ToolbarPosition")), toolbarPos, Label(T("CloseBehavior")), closeBehavior, hover, keepAwake, matchDisplay, ActionButton(T("Save"), () =>
+            name, Label(T("Display")), theme, Label(T("ToolbarPosition")), toolbarPos, Label(T("CloseBehavior")), closeBehavior, hover, keepAwake, matchDisplay, startWin, startMin, ActionButton(T("Save"), () =>
             {
                 if (string.IsNullOrWhiteSpace(name.Text) || name.Text.Any(char.IsControl)) { name.Focus(); return; }
                 Settings.DisplayName = AppSettings.NormalizeDisplayName(name.Text);

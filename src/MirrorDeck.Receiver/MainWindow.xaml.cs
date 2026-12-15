@@ -1065,7 +1065,7 @@ public partial class MainWindow : Window
     {
         if (loadingUi) return;
         settings.StartWithWindows = StartWithWindowsToggle.IsChecked == true;
-        StartupManager.SetEnabled(settings.StartWithWindows);
+        StartupManager.SetEnabled(settings.StartWithWindows, settings.StartMinimized);
         settingsStore.Save(settings);
     }
 

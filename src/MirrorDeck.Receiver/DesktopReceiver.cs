@@ -156,6 +156,15 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyAudioDevicePreferenceAsync(deviceId)).Task.Unwrap();
     }
 
+    public static bool SyncAutostart(bool startWithWindows, bool startMinimized) =>
+        StartupManager.SetEnabled(startWithWindows, startMinimized);
+
+    public async Task ApplyStartupSettings(bool startWithWindows, bool startMinimized)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyStartupPreferences(startWithWindows, startMinimized));
+    }
+
     public async Task DisconnectActive()
     {
         var window = await ready.Task;
@@ -439,6 +448,17 @@ public partial class MainWindow
         CustomQualityRow.Visibility = settings.Preset == QualityPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
         ShowMix();
         loadingUi = false;
+    }
+
+    internal void ApplyStartupPreferences(bool startWithWindows, bool startMinimized)
+    {
+        settings.StartWithWindows = startWithWindows;
+        settings.StartMinimized = startMinimized;
+        StartupManager.SetEnabled(startWithWindows, startMinimized);
+        loadingUi = true;
+        StartWithWindowsToggle.IsChecked = startWithWindows;
+        loadingUi = false;
+        settingsStore.Save(settings);
     }
 
     internal async Task<AudioDeviceDto[]> GetCachedAudioDevicesAsync()

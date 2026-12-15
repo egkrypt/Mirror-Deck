@@ -9,6 +9,7 @@ public sealed partial class AppSettings
     public string DisplayName { get; set; } = Environment.MachineName;
     public bool GuideDismissed { get; set; }
     public bool StartWithWindows { get; set; }
+    public bool StartMinimized { get; set; } = true;
     public ThemePreference Theme { get; set; } = ThemePreference.Dark;
 
     // Quality
@@ -31,6 +32,9 @@ public sealed partial class AppSettings
     public bool CloseToTray { get; set; } = true;
     public bool CloseToTrayNoticed { get; set; }
     public ToolbarPosition ToolbarPosition { get; set; } = ToolbarPosition.Bottom;
+
+    public static string BuildAutostartCommand(string exePath, bool startMinimized) =>
+        startMinimized ? $"\"{exePath}\" --minimized" : $"\"{exePath}\"";
 
     public static string NormalizeDisplayName(string? name, string? fallback = null)
     {

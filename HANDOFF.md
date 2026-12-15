@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 19:35 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 2e7664e feat(security): add AirPlay fixed password and device allow/block list
+Last updated: 2026-12-15 19:40 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 171b012 feat(audio): expose output device selector and Android audio-dup/mic modes
 
 ## Resume here
-- Current task: R7 — start with Windows & start minimized to tray — NOT STARTED
-- Exact next step: Add StartMinimized (default true) and AppSettings.BuildAutostartCommand to SettingsStore.cs, update StartupManager.SetEnabled(bool enable, bool startMinimized), add DesktopReceiver.ApplyStartupSettings -> MainWindow.ApplyStartupPreferences, expose both toggles in Preferences.cs (Strings.json), and add tests in ReceiverOptionsTests.cs.
+- Current task: R8 — preferred monitor selector for device windows — NOT STARTED
+- Exact next step: Add TargetMonitor setting in SettingsStore.cs, WindowX/WindowY in Core/Casting.cs, PlayerWindow.ApplyTargetMonitor in MirrorDeck.Receiver/PlayerWindow.cs & MainWindow.xaml.cs / DesktopReceiver.cs, monitor dropdown in Preferences.cs & scrcpy origin in Sessions.cs (Strings.json), plus tests in ReceiverOptionsTests.cs and WindowTests.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -71,7 +71,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | R4 | Receiver name | DONE (not tested on real device) | SettingsStore.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Normalizes 1–63 char display name and restarts AirPlay/Miracast discovery live when saved; real iPhone discovery rename check pending. |
 | R5 | Access control | DONE (not tested on real device) | AccessPolicy.cs, mirrordeck.h, airplay_receiver.h/.cpp, NativeMethods.cs, EngineProtocol.cs, TrustedDevice.cs, Services.cs, TrustStore.cs, LinuxDevices.cs, ApprovalDialog.xaml/.cs, MainWindow.xaml/.cs, DesktopReceiver.cs, Preferences.cs, Devices.cs, native_tests.cpp, ReceiverOptionsTests.cs, MirrorDeck.Tests. Supports FixedPassword (`pin_pw=2`), DPAPI password storage, AllowListOnly, and device Block/Unblock; live iPhone PIN/password & block check pending. |
 | R6 | Audio routing | DONE (not tested on real device) | Casting.cs (Core + App), MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Sessions.cs, Strings.json, ReceiverOptionsTests.cs. Supports WASAPI playback selector in Settings and Android `--audio-dup` / `--audio-source=mic` routing; live audio device switch & Android 11+ dup/mic device checks pending. |
-| R7 | Startup | NOT STARTED | |
+| R7 | Startup | DONE (not tested on real device) | SettingsStore.cs, StartupManager.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. StartWithWindows (default off) + StartMinimized (default true) Registry Run integration; real Windows reboot autostart check pending. |
 | R8 | Monitor selection | NOT STARTED | |
 | R9 | Update consent | NOT STARTED | |
 | C1 | Theme schema | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 19:40 — Gemini
+- Did: Implemented R7 Start with Windows & start minimized to tray (`SettingsStore.StartMinimized`, `AppSettings.BuildAutostartCommand`, `StartupManager.SetEnabled(enable, startMinimized)`, `DesktopReceiver.SyncAutostart`/`ApplyStartupSettings`, Windows toggles in `Preferences.cs` / `Strings.json`, plus `TestAutostartCommand` in `ReceiverOptionsTests.cs`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Enabling **Start Mirror Deck with Windows** in Settings, rebooting/signing back into Windows, and verifying tray launch without taskbar flash remain in `TEST_CHECKLIST.md`. Next task is R8.
 ### 2026-12-15 19:35 — Gemini
 - Did: Implemented R6 audio output picker & Android audio routing (`AndroidAudioMode` emitting `--audio-dup` / `--audio-source=mic` in `Core/Casting.cs`, cached `AudioDeviceDto[]` + `GetAudioDevices`/`ApplyAudioDevice` bridges in `MainWindow.xaml.cs` and `DesktopReceiver.cs`, Settings **Audio output** device selector in `Preferences.cs`, Android audio routing selector in `App/Casting.cs` / `Sessions.cs` / `Strings.json`, plus `TestAndroidAudioModes` in `ReceiverOptionsTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `WindowTests`, and `linux-x64` cross-publish (0 warnings, 0 errors) all passed.
