@@ -224,3 +224,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `AndroidExtrasTests` verified `AndroidLaunchValidators.IsValidVirtualDisplaySpec`/`IsValidAppQuery`, injection rejection, and `--new-display` / `--start-app` `CastRequest` argument generation. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
 - [ ] Enable **Launch on a new virtual display** (e.g., empty or `1280x720/240`) with a valid package/query in **Launch Android app on start** against a real Android phone and verify the app opens in a secondary display window without taking over the phone's physical home screen.
+
+## N7
+
+- [x] `AndroidExtrasTests` verified `KeyMappingEnabled` defaults `false`, `KeyMappingProfile` validation/duplicate-key rejection, `KeyMappingStore` save/load/delete, `KeyMappingMath.ParseWmSize` override preference, and normalized-to-pixel clamping. Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests`, `App.Tests`, and `linux-x64` cross-publish passed.
+- [ ] Open Android → **Key mapping (Beta)**, read the warning, create a profile with placed keys on the visual canvas, enable key mapping with **Control** + **Custom viewer** active, and confirm keypresses tap the expected phone coordinates while non-mapped keys keep working normally.

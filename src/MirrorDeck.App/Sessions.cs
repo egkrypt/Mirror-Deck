@@ -145,6 +145,32 @@ public sealed partial class Shell
         Action<Process>? onStarted = null;
         if (Platform.CustomTitleBar && !request.Headset && customViewer.IsChecked == true)
         {
+            KeyMappingProfile? activeKeyMap = request.Control && Settings.KeyMappingEnabled
+                ? new KeyMappingStore(Platform.DataPath).TryLoad(Settings.ActiveKeyMapId)
+                : null;
+            (int Width, int Height) cachedScreenSize = (1080, 2400);
+            if (activeKeyMap != null && discovery != null)
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        var queried = await discovery.QueryDisplaySizeAsync(device, token);
+                        if (queried != null) cachedScreenSize = queried.Value;
+                    }
+                    catch { }
+                }, token);
+            }
+
+            Func<string, bool>? onMappedKey = activeKeyMap == null || discovery == null ? null : normalizedKey =>
+            {
+                var binding = activeKeyMap.Bindings.FirstOrDefault(b => string.Equals(b.Key, normalizedKey, StringComparison.OrdinalIgnoreCase));
+                if (binding == null) return false;
+                var (tx, ty) = KeyMappingMath.ResolveTapPixels(binding, cachedScreenSize.Width, cachedScreenSize.Height);
+                _ = discovery.InjectTapAsync(device, tx, ty, token);
+                return true;
+            };
+
             onStarted = async process =>
             {
                 try
@@ -165,7 +191,7 @@ public sealed partial class Shell
                             {
                                 try { store.SaveWindowPlacement(device.LocalId, placement); }
                                 catch { entry.TipText = T("Failed"); entry.RefreshCard?.Invoke(); }
-                            }, cast.Stop, new HotkeyRegistry(Settings.Hotkeys), paths => _ = TransferFilesToCastAsync(entry, paths));
+                            }, cast.Stop, new HotkeyRegistry(Settings.Hotkeys), paths => _ = TransferFilesToCastAsync(entry, paths), onMappedKey);
                             bool attached;
                             try { attached = viewer.TryAttach(process); }
                             catch { viewer.Finish(); throw; }

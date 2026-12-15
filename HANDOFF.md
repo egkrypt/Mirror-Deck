@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:25 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 06b71bb feat(android): add turn-screen-off and stay-awake mirroring options
+Last updated: 2026-12-15 20:36 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: e97f1a9 feat(android): add scrcpy virtual display and start-app options
 
 ## Resume here
-- Current task: N7 — Keyboard-to-touch key mapping in control mode (visual editor + per-app JSON profiles) — NOT STARTED
-- Exact next step: Create `src/MirrorDeck.Core/KeyMappingProfile.cs` (profile schema, validator, `KeyMappingStore`, `KeyMappingMath`), add `KeyMappingEnabled` (default false) / `ActiveKeyMapId` in `SettingsStore.cs`, add `QueryDisplaySizeAsync` / `InjectTapAsync` in `Discovery.cs`, create `src/MirrorDeck.App/KeyMapEditor.cs` visual editor, wire into `Casting.cs` / `AndroidViewer.cs` / `Sessions.cs` / `Strings.json`, extend `AndroidExtrasTests.cs`, and run full P9 verification (`./scripts/run-all-tests.ps1` + `linux-x64` publish).
+- Current task: W1 — Android camera mode (`scrcpy --video-source=camera`) — NOT STARTED
+- Exact next step: Add `CameraOption` & `AndroidCameraTools` in `AndroidExtras.cs`, `CameraMode`/`CameraId`/`CameraFacing`/`CameraSize`/`CameraFps` to `CastRequest` (`Casting.cs`), `ListCamerasAsync` to `Discovery.cs`, Android Camera Mode UI controls in `Casting.cs`/`Sessions.cs`/`Shell.cs`/`Strings.json`, create `tests/MirrorDeck.Core.Tests/CameraTests.cs`, and verify.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -89,7 +89,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | N4 | Clipboard | DONE (not tested on real device) | SettingsStore.cs, Casting.cs (Core + App), AndroidExtras.cs, Discovery.cs, Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Scrcpy bidirectional clipboard sync enabled by default (`--no-clipboard-autosync` when disabled) plus manual **Send PC clipboard** button via `adb shell cmd clipboard set-text`; real Android clipboard test pending. |
 | N5 | Screen and power | DONE (not tested on real device) | SettingsStore.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Persisted Android toggles for `--turn-screen-off` and `--stay-awake` (default off) wired through `CastRequest`; physical Android screen-off/awake test pending. |
 | N6 | Virtual display | DONE (not tested on real device) | AndroidExtras.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Validated `--new-display` (default or `WxH`/`WxH/dpi`) and `--start-app` options under Android Show more expander; physical Android 12+ virtual display test pending. |
-| N7 | Key mapping | NOT STARTED | |
+| N7 | Key mapping | DONE (not tested on real device) | KeyMappingProfile.cs, SettingsStore.cs, Discovery.cs, KeyMapEditor.cs, AndroidViewer.cs, Casting.cs, Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Off-by-default keyboard-to-touch JSON profiles, game-ban warning banner, visual placement canvas, and `adb shell input tap` dispatch during embedded control mode; live game/app test pending. |
 | W1 | Android camera | NOT STARTED | |
 | W2 | Virtual camera | NOT STARTED | |
 | X1 | AirPlay video | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:36 — Gemini
+- Did: Implemented N7 keyboard-to-touch key mapping (`KeyMappingProfile.cs`, `KeyMappingStore`, `KeyMappingMath`, default-off `AppSettings.KeyMappingEnabled` / `ActiveKeyMapId`, `Discovery.QueryDisplaySizeAsync` / `InjectTapAsync`, visual `KeyMapEditorWindow` with game-warning banner, `AndroidViewer` key capture -> tap dispatch, and `AndroidExtrasTests.cs`). Phase P9 (`N1–N7`) is now complete.
+- Verified how: Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests` (N1..N7), `App.Tests`, and `linux-x64` cross-publish all passed (0 warnings, 0 errors).
+- Not done / left: Opening **Key mapping (Beta)**, placing keys on the canvas, enabling the toggle, and tapping keys inside an embedded Android control session on a real phone remains in `TEST_CHECKLIST.md`. Next task is W1.
 ### 2026-12-15 20:25 — Gemini
 - Did: Implemented N6 virtual display (`--new-display`) and app launcher (`--start-app`) support (`AndroidLaunchValidators` in `AndroidExtras.cs`, `CastRequest.NewDisplay`/`StartApp` in `Core/Casting.cs`, UI controls & inline validation in `App/Casting.cs`/`Sessions.cs`/`Shell.cs`/`Strings.json`, and `AndroidExtrasTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (N1..N6), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.

@@ -364,10 +364,11 @@ public sealed partial class Shell
         var actions = new WrapPanel();
         form.Children.Add(start);
         actions.Children.Add(usbButton);
-        if (installed)
-        {
-            actions.Children.Add(vr ? wireless : ActionButton(T("Pair"), Pair));
-            actions.Children.Add(ActionButton(T("RestartAdb"), () => Confirm("FixConfirm", async () =>
+            if (installed)
+            {
+                actions.Children.Add(vr ? wireless : ActionButton(T("Pair"), Pair));
+                if (!vr) actions.Children.Add(ActionButton(T("KeyMapBtn"), OpenKeyMapEditor));
+                actions.Children.Add(ActionButton(T("RestartAdb"), () => Confirm("FixConfirm", async () =>
             {
                 await discovery!.Restart(lifetime.Token);
                 await Scan(true);

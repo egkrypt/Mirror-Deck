@@ -73,7 +73,8 @@ public sealed partial class Shell
             Action<WindowPlacement> persist,
             Action disconnect,
             HotkeyRegistry? registry = null,
-            Action<IEnumerable<string>>? onFilesDropped = null)
+            Action<IEnumerable<string>>? onFilesDropped = null,
+            Func<string, bool>? onMappedKey = null)
         {
             this.persist = persist;
             this.disconnect = disconnect;
@@ -162,7 +163,12 @@ public sealed partial class Shell
                         else WindowState = WindowState.Minimized;
                         break;
                     case HotkeyAction.TogglePin: Topmost = !Topmost; break;
-                    default: return;
+                    default:
+                        if (controlling && mods == KeyModifiers.None && onMappedKey != null && onMappedKey(normalized))
+                        {
+                            e.Handled = true;
+                        }
+                        return;
                 }
                 e.Handled = true;
             };

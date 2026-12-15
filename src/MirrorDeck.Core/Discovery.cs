@@ -127,6 +127,18 @@ public sealed class Discovery(Tools tools, IProcessRunner runner, Func<bool> pri
         if (result.Exit != 0) throw new CastException(Error(result.Text, result.Exit));
     }
 
+    public async Task<(int Width, int Height)?> QueryDisplaySizeAsync(AndroidTarget target, CancellationToken token)
+    {
+        var result = await runner.Run(tools.Adb, ["-s", target.Serial, "shell", "wm", "size"], token);
+        return result.Exit == 0 ? KeyMappingMath.ParseWmSize(result.Text) : null;
+    }
+
+    public async Task InjectTapAsync(AndroidTarget target, int x, int y, CancellationToken token)
+    {
+        if (x < 0 || y < 0) return;
+        await runner.Run(tools.Adb, ["-s", target.Serial, "shell", "input", "tap", x.ToString(), y.ToString()], token);
+    }
+
     public async Task Restart(CancellationToken token)
     {
         if (temporary != null) await Restore();

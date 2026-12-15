@@ -15,7 +15,39 @@ internal static class AndroidExtrasTests
         TestClipboardSyncAndPush().GetAwaiter().GetResult();
         TestScreenAndPowerFlags();
         TestVirtualDisplayAndStartApp();
-        Console.WriteLine("AndroidExtrasTests (N1..N6) passed.");
+        TestKeyMappingProfilesAndMath();
+        Console.WriteLine("AndroidExtrasTests (N1..N7) passed.");
+    }
+
+    private static void TestKeyMappingProfilesAndMath()
+    {
+        var dir = Directory.CreateTempSubdirectory("md-n7-km-");
+        try
+        {
+            var settings = new SettingsStore(dir.FullName).Load();
+            Check(!settings.KeyMappingEnabled && string.IsNullOrEmpty(settings.ActiveKeyMapId),
+                "KeyMappingEnabled must default off");
+
+            var parsedSize = KeyMappingMath.ParseWmSize("Physical size: 1080x2400\nOverride size: 1280x720");
+            Check(parsedSize == (1280, 720), "Override wm size should win over Physical size");
+
+            var tap = KeyMappingMath.ResolveTapPixels(new KeyMapBinding("W", 0.5, 0.25, "Up"), 1280, 720);
+            Check(tap.X is >= 638 and <= 640 && tap.Y is >= 179 and <= 181, $"Unexpected tap pixel ({tap.X},{tap.Y})");
+
+            var kmStore = new KeyMappingStore(dir.FullName);
+            var profile = new KeyMappingProfile(1, "shooter-1", "FPS Layout", "com.example.fps", [
+                new("W", 0.2, 0.7, "Move"),
+                new("Space", 0.85, 0.8, "Jump")
+            ]);
+            Check(kmStore.Save(profile).Count == 0, "Valid keymap profile failed to save");
+            var loaded = kmStore.LoadAll();
+            Check(loaded.Count == 1 && loaded[0].Bindings.Count == 2, "Keymap store load mismatch");
+
+            var badProfile = profile with { Bindings = [new("W", 0.5, 0.5), new("W", 0.1, 0.1)] };
+            Check(badProfile.Validate().Count > 0, "Duplicate key binding must be rejected");
+            Check(kmStore.Delete("shooter-1") && kmStore.LoadAll().Count == 0, "Keymap delete failed");
+        }
+        finally { dir.Delete(true); }
     }
 
     private static void TestVirtualDisplayAndStartApp()

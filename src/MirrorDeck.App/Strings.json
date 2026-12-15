@@ -437,5 +437,20 @@
   "StartAppLabel": "Launch Android app on start (--start-app)",
   "StartAppHint": "Package or search query (e.g. org.mozilla.firefox or ?settings)",
   "InvalidVirtualDisplaySpec": "Invalid virtual display format. Leave empty or use WxH, /dpi, or WxH/dpi (320–3840, 72–640 dpi).",
-  "InvalidStartApp": "Invalid app package/query. Use letters, digits, dots, hyphens, underscores (optional + or ? prefix)."
+  "InvalidStartApp": "Invalid app package/query. Use letters, digits, dots, hyphens, underscores (optional + or ? prefix).",
+  "KeyMapBtn": "Key mapping (Beta)",
+  "KeyMapTitle": "Keyboard-to-touch key mapping",
+  "KeyMapEnableToggle": "Enable key mapping during Android control mode (with Custom Viewer)",
+  "KeyMapGameWarning": "Off by default. Warning: some mobile games forbid third-party key mapping tools and may restrict accounts.",
+  "KeyMapPackageLabel": "Optional target app package",
+  "KeyMapPackageHint": "e.g. com.example.game (blank = general)",
+  "KeyMapKeyHint": "Key (e.g. W, Space)",
+  "KeyMapLabelHint": "Label (optional)",
+  "KeyMapToggleOrientation": "Rotate canvas",
+  "KeyMapPlaceBtn": "Place / update key",
+  "KeyMapNewProfile": "New profile",
+  "KeyMapTapCanvasHint": "Click anywhere on the canvas to pick tap coordinates, enter a key, then click Place. Click an existing pill to remove it.",
+  "KeyMapPointSelected": "Selected point ({0}, {1}) — enter key & click Place.",
+  "KeyMapInvalidKey": "Unsupported key name. Use a letter, digit, Space, Enter, Escape, Tab, or Arrow key.",
+  "KeyMapKeyPlaced": "Placed key '{0}' — click Save & apply to persist profile."
 }

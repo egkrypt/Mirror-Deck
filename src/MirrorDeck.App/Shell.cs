@@ -171,6 +171,8 @@ public sealed partial class Shell : Window
             }
             poll.Stop();
             lifetime.Cancel();
+            keyMapWindow?.Close();
+            keyMapWindow = null;
             gridWindow?.Close();
             gridWindow = null;
             awakeGuard.Dispose();
