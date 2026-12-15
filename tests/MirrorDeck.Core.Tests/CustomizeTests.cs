@@ -5,6 +5,7 @@ static class CustomizeTests
     public static void Run()
     {
         TestThemeDocumentValidationAndMapping();
+        TestLayoutDocumentValidationAndMapping();
         Console.WriteLine("Customize (C1+) tests passed.");
     }
 
@@ -54,6 +55,46 @@ static class CustomizeTests
             Check(!ThemeDocument.ValidateBackgroundImageFile(tmp + ".missing"));
         }
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
+    }
+
+    private static void TestLayoutDocumentValidationAndMapping()
+    {
+        var layout = new LayoutDocument(
+            1,
+            "streamer-dock",
+            "Streamer Dock",
+            "Tester",
+            "1.0.0",
+            new LayoutSidebar("right", 224),
+            "grid",
+            [
+                new("quickActions", true),
+                new("receivers", true),
+                new("devices", true),
+                new("recentDevices", false)
+            ],
+            "floating",
+            "compact",
+            "focusStrip");
+
+        string json = layout.Serialize();
+        var (parsed, errors) = LayoutDocument.ParseAndValidate(json);
+        Check(parsed != null && errors.Count == 0);
+        Check(parsed!.ToToolbarPosition() == ToolbarPosition.Floating);
+        Check(parsed.Sidebar.Width == 224 && parsed.DeviceHeaderStyle == "compact");
+
+        var badSidebar = parsed with { Sidebar = new LayoutSidebar("top", 99) };
+        var (_, sbErrs) = LayoutDocument.ParseAndValidate(badSidebar.Serialize());
+        Check(sbErrs.Any(e => e.Contains("sidebar.position", StringComparison.Ordinal)) &&
+              sbErrs.Any(e => e.Contains("sidebar.width", StringComparison.Ordinal)));
+
+        var dupSections = parsed with { Sections = [new("devices", true), new("devices", false)] };
+        var (_, secErrs) = LayoutDocument.ParseAndValidate(dupSections.Serialize());
+        Check(secErrs.Any(e => e.Contains("sections[1].id", StringComparison.Ordinal)));
+
+        var badGrid = parsed with { MultiDeviceGrid = "3x3" };
+        var (_, gridErrs) = LayoutDocument.ParseAndValidate(badGrid.Serialize());
+        Check(gridErrs.Any(e => e.Contains("multiDeviceGrid", StringComparison.Ordinal)));
     }
 
     private static void Check(bool condition)

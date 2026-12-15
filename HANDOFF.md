@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:05 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 4541b58 feat(updates): add opt-in GitHub Releases check with first-run consent
+Last updated: 2026-12-15 20:10 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 8cca5f6 feat(themes): add theme JSON format, validator and schema
 
 ## Resume here
-- Current task: C2 — layout JSON format and schema — NOT STARTED
-- Exact next step: Create src/MirrorDeck.Core/LayoutDocument.cs, docs/schemas/layout.schema.json, and extend CustomizeTests.cs with layout round-trip, toolbar mapping, and validation error tests.
+- Current task: C3 — built-in theme and layout presets — NOT STARTED
+- Exact next step: Create src/MirrorDeck.Core/CustomizePresets.cs defining the 5 built-in themes (Default, Light, OLED Black, High Contrast, Midnight Blue) and 5 built-in layouts (Default, Compact, Streamer, Presenter, Multi-device Grid), Duplicate(), ComputeContrastWarnings(), and add tests in CustomizeTests.cs.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -75,7 +75,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | R8 | Monitor selection | DONE (not tested on real device) | SettingsStore.cs, Casting.cs (Core), DisplayProfile.cs, MonitorEnumerator.cs, PlayerWindow.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Sessions.cs, Strings.json, ReceiverOptionsTests.cs. Chooses target display for AirPlay & Android windows (preserving per-device saved placements); multi-monitor live check pending. |
 | R9 | Update consent | DONE (not tested on real device) | SettingsStore.cs, UpdatePanel.cs, Shell.cs, Strings.json, ReceiverOptionsTests.cs. AutoCheckUpdates defaults off, prompts once via consent drawer before any GitHub API call, and never auto-downloads; live interactive first-run & GitHub check pending. |
 | C1 | Theme schema | DONE (not tested on real device) | ThemeDocument.cs, ThemeTokens.cs, docs/schemas/theme.schema.json, CustomizeTests.cs. Defines schemaVersion=1 theme JSON format, field-level validator, remote-URL/traversal rejection, and ToThemeTokens() mapping. |
-| C2 | Layout schema | NOT STARTED | |
+| C2 | Layout schema | DONE (not tested on real device) | LayoutDocument.cs, docs/schemas/layout.schema.json, CustomizeTests.cs. Defines schemaVersion=1 layout JSON format, sidebar/sections/toolbar/grid validation, and ToToolbarPosition() mapping. |
 | C3 | Presets | NOT STARTED | |
 | C4 | Editor | NOT STARTED | |
 | C5 | Import and reload | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:10 — Gemini
+- Did: Implemented C2 Layout JSON format & schema (`LayoutDocument.cs`, `docs/schemas/layout.schema.json`, and layout validation/round-trip tests in `CustomizeTests.cs`). Validates sidebar position/width, section IDs & duplicates, device list style, viewer toolbar position, device header style, and multi-device grid preset.
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Layout editor & live sidebar/section rendering covered in C3–C6. Next task is C3.
 ### 2026-12-15 20:05 — Gemini
 - Did: Implemented C1 Theme JSON format & schema (`ThemeDocument.cs`, `ThemeTokens.cs` metadata extensions, `docs/schemas/theme.schema.json`, and `CustomizeTests.cs`). Validates `schemaVersion=1`, hex colors (`#RRGGBB`/`#AARRGGBB`), typography/shape/density/backdrop/deviceHeader bounds, and rejects remote URLs or `..` traversal in `backgroundImage`.
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `CustomizeTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.

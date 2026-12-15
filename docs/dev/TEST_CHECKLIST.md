@@ -154,3 +154,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `CustomizeTests` verified `ThemeDocument` serialization/validation, `ToThemeTokens()`, field-specific error reporting, range enforcement, and rejection of remote URLs or `..` traversal in `backgroundImage`.
 - [ ] Validate sample `.json` theme files externally against [docs/schemas/theme.schema.json](docs/schemas/theme.schema.json) once the C4–C6 theme editor ships.
+
+## C2
+
+- [x] `CustomizeTests` verified `LayoutDocument` round-trip serialization, `ToToolbarPosition()`, sidebar bounds, duplicate section detection, and grid validation.
+- [ ] Validate exported layout `.json` files externally against [docs/schemas/layout.schema.json](docs/schemas/layout.schema.json) once the C4–C6 layout editor ships.
