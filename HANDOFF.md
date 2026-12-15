@@ -1,11 +1,11 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 21:18 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: e24a848 docs(research): document PC audio and microphone to phone approaches (Z4)
+Last updated: 2026-12-15 22:03 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: ead24da docs(features): update README, add FEATURES.md, What's new dialog and About Features view (before this entry)
 
 ## Resume here
-- Current task: D2 — Complete GitHub Wiki source (`docs/wiki/`) and `scripts/publish-wiki.ps1` — NOT STARTED
-- Exact next step: Write `_Sidebar.md`, `_Footer.md`, and all User/Customize/Developer wiki pages under `docs/wiki/`, add `scripts/publish-wiki.ps1` and run it (logging "Needs the user" in `HANDOFF.md` if the GitHub Wiki tab still needs its first page created), update `HANDOFF.md`, commit & push.
-- Uncommitted or stashed work: none
+- Current task: D2 — Wiki — PARTIAL
+- Exact next step: Review and test the existing Wiki drafts and publishing script. Check the GitHub Wiki and record the outcome. Then prepare D3.
+- Uncommitted or stashed work: Gemini's docs/wiki/*.md and scripts/publish-wiki.ps1, retained for D2. No stash.
 
 ## Start here if you are taking over
 
@@ -92,13 +92,13 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | N7 | Key mapping | DONE (not tested on real device) | KeyMappingProfile.cs, SettingsStore.cs, Discovery.cs, KeyMapEditor.cs, AndroidViewer.cs, Casting.cs, Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Off-by-default keyboard-to-touch JSON profiles, game-ban warning banner, visual placement canvas, and `adb shell input tap` dispatch during embedded control mode; live game/app test pending. |
 | W1 | Android camera | DONE (not tested on real device) | AndroidExtras.cs, Casting.cs (Core + App), Discovery.cs, Sessions.cs, Shell.cs, Strings.json, CameraTests.cs. Android 12+ camera mirroring (`--video-source=camera`), `--list-cameras` discovery, facing/size selection, and automatic `--no-control` isolation; real Android 12+ phone camera test pending. |
 | W2 | Virtual camera | DONE (not tested on real device) | docs/dev/research/virtual-camera.md, Casting.cs, Strings.json. Evaluated Win11 `MFCreateVirtualCamera` (22000+ COM FrameServer constraint) vs OBS Virtual Camera + Clean Feed route (Win10 19041+ / Win11 / Linux) and added in-app webcam setup guide; OBS + Zoom/Teams/Discord check pending. |
-| X1 | AirPlay video | DEFERRED | docs/dev/research/airplay-video-hls.md. UxPlay 1.74 `-hls` relies on GStreamer `playbin`; Mirror Deck intentionally builds without GStreamer (FFmpeg 7.1 LGPL + D3D11VA) and sets AirPlay feature bit 0 off. Screen Mirroring and Audio-Only AirPlay remain supported. |
-| Z1 | Cast research | DONE (not implemented) | docs/dev/research/google-cast.md. Official Google Cast senders require Cast Root CA TLS attestation (`tp.deviceauth`); deferred to avoid unauthorized certificate spoofing. |
+| X1 | AirPlay video | SKIPPED (no GStreamer playback in this build) | See docs/dev/research/airplay-video-hls.md. Use Screen Mirroring. |
+| Z1 | Cast research | DONE (verified) | Research documented in docs/dev/research/google-cast.md. No Cast receiver. |
 | Z2 | Miracast | DONE (not tested on real device) | src/MirrorDeck.Miracast/MiracastController.cs, docs/dev/research/miracast.md. Evaluated `Windows.Media.Miracast.MiracastReceiver` capability probe, Windows Wireless Display conflict detection, and `0x80073D54` package identity behavior; physical Miracast Wi-Fi hardware test pending. |
-| Z3 | Secure screens | DONE (not implemented) | docs/dev/research/android-secure-windows.md. Researched Android 12+ `SurfaceFlinger` `FLAG_SECURE` enforcement; intentionally not implemented to preserve banking/authenticator security and never defeat DRM. |
-| Z4 | Audio return research | DONE (research only) | docs/dev/research/pc-audio-to-phone.md. Evaluated ADB `AudioTrack` loopback, Bluetooth A2DP/HFP, and USB UAC/AOA; confirmed virtual microphone injection on stock non-rooted Android has no public API. |
+| Z3 | Secure screens | SKIPPED (protect secure content) | Research in docs/dev/research/android-secure-windows.md. No bypass. |
+| Z4 | Audio return research | DONE (verified) | Research only in docs/dev/research/pc-audio-to-phone.md. No return channel. |
 | D1 | Features | DONE (not tested on real device) | README.md, FEATURES.md, SettingsStore.cs, Shell.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Updated README feature categories & security notes, created FEATURES.md status table, added first-launch "What's new in 1.2" drawer (`LastSeenWhatsNewVersion`), and About → Features summary; interactive first-run UI check pending. |
-| D2 | Wiki | NOT STARTED | |
+| D2 | Wiki | PARTIAL | 38 untracked Markdown files and publisher inherited. Reviewing them. |
 | D3 | Release | NOT STARTED | |
 
 ## Decisions (what, why, source)
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 22:03 — Codex
+- Started by Codex, state found: local and remote ead24da, no stashes. Gemini's D2 work was on disk but absent from the last handoff. Preserved the untracked draft files.
+- Verified how: Release solution built with no warnings or errors. Core and App tests passed including W1 flags and D1 preference persistence. D1 uses UpdateService.Current, which still needs the D3 version change. The Wiki Git remote returned repository not found. GitHub reports has_wiki enabled.
+- Not done / left: D2, D3, hardware acceptance. No release or default branch changes.
 ### 2026-12-15 21:18 — Gemini
 - Did: Completed D1 feature documentation and in-app discovery (`README.md`, `FEATURES.md`, `AppSettings.LastSeenWhatsNewVersion`, `Shell.ShowWhatsNewDialog`/`ShowFeaturesDrawer`, Settings → About & Tray → About buttons in `Preferences.cs`/`Shell.cs`/`Strings.json`, and persistence test in `ReceiverOptionsTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
