@@ -201,12 +201,10 @@ internal sealed class TrayController : IDisposable
         sub.Items.Add(screenshot);
 
         bool recording = session.Recording != RecordingState.Off;
-        var record = new NativeMenuItem(isReceiverPlayer
-            ? T(recording ? "TrayStopRecording" : "TrayStartRecording")
-            : T(recording ? "TrayRecordingActive" : "TrayRecordUnavailableAndroid"))
+        var record = new NativeMenuItem(T(recording ? "TrayStopRecording" : "TrayStartRecording"))
         {
-            IsEnabled = isReceiverPlayer,
-            ToggleType = isReceiverPlayer ? MenuItemToggleType.CheckBox : MenuItemToggleType.None,
+            IsEnabled = true,
+            ToggleType = MenuItemToggleType.CheckBox,
             IsChecked = recording
         };
         record.Click += (_, _) => shell.TrayToggleSessionRecording(session);

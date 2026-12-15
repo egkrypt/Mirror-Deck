@@ -108,6 +108,18 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerRecording);
     }
 
+    public async Task RotateLivePlayer()
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(window.RotateLivePlayerWindow);
+    }
+
+    public async Task ToggleLivePlayerMute()
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerAudioMute);
+    }
+
     public async Task TogglePlayerCleanFeed()
     {
         var window = await ready.Task;
@@ -441,6 +453,8 @@ public partial class MainWindow
 
     internal void TriggerLivePlayerScreenshot() => activePlayer?.TriggerScreenshot();
     internal void ToggleLivePlayerRecording() => activePlayer?.ToggleRecording();
+    internal void RotateLivePlayerWindow() => activePlayer?.Rotate90();
+    internal void ToggleLivePlayerAudioMute() => activePlayer?.ToggleMute();
     internal Task ToggleLivePlayerCleanFeedAsync() => ToggleCleanFeedAsync();
     internal async Task ApplyCleanFeedPreferencesAsync(int width, int height, CleanFeedChroma chroma)
     {

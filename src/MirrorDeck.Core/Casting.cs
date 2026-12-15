@@ -12,7 +12,8 @@ public enum AndroidAudioMode
 public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize, int Fps, int Mbps, int Buffer,
     string Codec, bool Control = false, bool Audio = false, string? Crop = null, bool Streaming = false,
     bool Auto = false, string? Recording = null, bool Pin = false, int StreamWidth = 1280, int StreamHeight = 720,
-    AndroidAudioMode AudioMode = AndroidAudioMode.DeviceOutput, int? WindowX = null, int? WindowY = null)
+    AndroidAudioMode AudioMode = AndroidAudioMode.DeviceOutput, int? WindowX = null, int? WindowY = null,
+    int Rotation = 0)
 {
     public static CastRequest From(AppSettings settings, AndroidTarget device, bool headset)
     {
@@ -22,12 +23,35 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
             settings.AllowH265 ? "h265" : "h264", StreamWidth: streamW, StreamHeight: streamH);
     }
 
+    public static CastRequest FromPreset(AppSettings baseSettings, QualityPreset preset, AndroidTarget device, bool headset)
+    {
+        var cloned = new AppSettings
+        {
+            MaxWidth = baseSettings.MaxWidth,
+            MaxHeight = baseSettings.MaxHeight,
+            MaxFps = baseSettings.MaxFps,
+            VideoMbps = baseSettings.VideoMbps,
+            VideoBufferMs = baseSettings.VideoBufferMs,
+            AllowH265 = baseSettings.AllowH265,
+            LowLatency = baseSettings.LowLatency,
+            Scaling = baseSettings.Scaling,
+            AirPlayAudioBufferMs = baseSettings.AirPlayAudioBufferMs,
+            CleanFeedWidth = baseSettings.CleanFeedWidth,
+            CleanFeedHeight = baseSettings.CleanFeedHeight,
+            Preset = baseSettings.Preset
+        };
+        if (preset != QualityPreset.Custom)
+            cloned.ApplyPreset(preset);
+        return From(cloned, device, headset);
+    }
+
     public string[] Arguments()
     {
         if (!Target.Authorized) throw new CastException(CastError.Unauthorized);
         if (Crop != null && !MirrorDeck.Core.Headset.ValidCrop(Crop)) throw new CastException(CastError.Crop);
         if (Codec is not ("h264" or "h265") || MaxSize is < 640 or > 3840 || Fps is < 15 or > 60 ||
-            Mbps is < 1 or > 100 || Buffer is < 0 or > 500) throw new ArgumentOutOfRangeException();
+            Mbps is < 1 or > 100 || Buffer is < 0 or > 500 || Rotation is not (0 or 90 or 180 or 270))
+            throw new ArgumentOutOfRangeException();
         var args = new List<string>
         {
             "--serial=" + Target.Serial, "--window-title=" + (Headset ? "VR Deck – Cast" :
@@ -42,6 +66,7 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
         else if (AudioMode == AndroidAudioMode.PhoneAndPc) args.Add("--audio-dup");
         else if (AudioMode == AndroidAudioMode.Microphone) args.Add("--audio-source=mic");
         if (Crop != null) args.Add("--crop=" + Crop);
+        if (Rotation != 0) args.Add("--display-orientation=" + Rotation);
         if (Streaming) args.AddRange(["--window-borderless", $"--window-width={StreamWidth}", $"--window-height={StreamHeight}"]);
         if (Streaming || Pin) args.Add("--always-on-top");
         if (WindowX.HasValue && WindowY.HasValue)

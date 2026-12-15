@@ -21,6 +21,8 @@ public sealed partial class Shell
         public required CastRequest Request { get; set; }
         public required Task Running { get; set; }
         public bool Headset { get; init; }
+        public QualityPreset Preset { get; set; }
+        public bool SuppressEndNotice { get; set; }
         public int? LastFps { get; set; }
         public int CurrentMbps { get; set; }
         public bool Adapted { get; set; }
@@ -32,7 +34,7 @@ public sealed partial class Shell
     }
     private readonly Dictionary<Guid, ActiveCast> activeCasts = new();
     private bool HasActiveCasts => activeCasts.Count > 0;
-    private ComboBox devices = new(), profile = new(), eye = new(), audioMode = new();
+    private ComboBox devices = new(), profile = new(), eye = new(), audioMode = new(), sessionQuality = new(), sessionRotation = new();
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();
     private CheckBox customViewer = new(), cleanFeed = new();
     private TextBox crop = new();
@@ -138,6 +140,9 @@ public sealed partial class Shell
         audioMode = Choice("AudioSource", [T("AudioDeviceOutput"), T("AudioPhoneAndPc"), T("AudioMic")], 0);
         audio.IsCheckedChanged += (_, _) => audioMode.IsEnabled = audio.IsChecked == true;
         audioMode.IsEnabled = audio.IsChecked == true;
+        sessionQuality = Choice("SessionQualityLabel",
+            [T("SessionQualityFollowGlobal"), PresetName(QualityPreset.Performance), PresetName(QualityPreset.Balanced), PresetName(QualityPreset.Quality), PresetName(QualityPreset.Ultra)], 0);
+        sessionRotation = Choice("InitialRotationLabel", ["0°", "90°", "180°", "270°"], 0);
         record = Toggle("Record", false);
         streaming = Toggle("Streaming", false);
         pin = Toggle("Pin", false);
@@ -255,7 +260,10 @@ public sealed partial class Shell
         adbOptions.Children.Add(new Expander
         {
             Header = T("ShowMore"), HorizontalAlignment = HorizontalAlignment.Stretch,
-            Content = Stack(audio, audioMode, record, adapt, Label(T("AutoHelp"), Caption, false, Sub))
+            Content = Stack(audio, audioMode,
+                Split(Label(T("SessionQualityLabel")), sessionQuality),
+                Split(Label(T("InitialRotationLabel")), sessionRotation),
+                record, adapt, Label(T("AutoHelp"), Caption, false, Sub))
         });
         panel.Children.Add(form);
         panel.Children.Add(sessionPanel);

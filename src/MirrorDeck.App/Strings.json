@@ -403,5 +403,13 @@
   "GridPresetAuto": "Auto grid",
   "GridPreset1x2": "1×2 split",
   "GridPreset2x2": "2×2 grid",
-  "GridPresetFocusStrip": "Focus + strip"
+  "GridPresetFocusStrip": "Focus + strip",
+  "SessionQualityLabel": "Session quality",
+  "SessionQualityFollowGlobal": "Use global preset",
+  "InitialRotationLabel": "Initial orientation",
+  "RotateSessionBtn": "Rotate 90°",
+  "MuteSessionBtn": "Mute",
+  "UnmuteSessionBtn": "Unmute",
+  "CycleQualityBtn": "Quality",
+  "PerSessionRestartHint": "Per-session quality, mute, rotation, and recording apply to this device only (Android briefly reconnects to apply new flags)."
 }

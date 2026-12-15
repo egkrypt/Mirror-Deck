@@ -673,6 +673,76 @@ public sealed partial class Shell : Window
             if (receiver != null) await receiver.TogglePlayerRecording();
 #endif
         }
+        else if (activeCasts.ContainsKey(info.RunId))
+        {
+            await RestartCastWithAsync(info.RunId, e =>
+            {
+                string? nextRec = e.Request.Recording == null
+                    ? MediaPaths.RecordingFile(Settings.RecordingsFolder, Platform.DataPath, e.Request.Target.Model)
+                    : null;
+                return (e.Request with { Recording = nextRec }, e.Preset);
+            });
+        }
+    }
+
+    internal async void TrayRotateSession(SessionInfo info)
+    {
+        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
+        {
+#if WINDOWS
+            if (receiver != null) await receiver.RotateLivePlayer();
+#endif
+        }
+        else if (activeCasts.ContainsKey(info.RunId))
+        {
+            await RestartCastWithAsync(info.RunId, e =>
+                (e.Request with { Rotation = (e.Request.Rotation + 90) % 360 }, e.Preset));
+        }
+    }
+
+    internal async void TrayToggleSessionMute(SessionInfo info)
+    {
+        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
+        {
+#if WINDOWS
+            if (receiver != null) await receiver.ToggleLivePlayerMute();
+#endif
+        }
+        else if (activeCasts.ContainsKey(info.RunId))
+        {
+            await RestartCastWithAsync(info.RunId, e =>
+                (e.Request with { Audio = !e.Request.Audio }, e.Preset));
+        }
+    }
+
+    internal async void TrayCycleSessionQuality(SessionInfo info)
+    {
+        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast) return;
+        if (!activeCasts.ContainsKey(info.RunId)) return;
+        await RestartCastWithAsync(info.RunId, e =>
+        {
+            var nextPreset = e.Preset switch
+            {
+                QualityPreset.Performance => QualityPreset.Balanced,
+                QualityPreset.Balanced => QualityPreset.Quality,
+                _ => QualityPreset.Performance
+            };
+            var nextReq = CastRequest.FromPreset(Settings, nextPreset, e.Request.Target, e.Headset) with
+            {
+                Control = e.Request.Control,
+                Audio = e.Request.Audio,
+                Crop = e.Request.Crop,
+                Streaming = e.Request.Streaming,
+                Auto = e.Request.Auto,
+                Recording = e.Request.Recording,
+                Pin = e.Request.Pin,
+                AudioMode = e.Request.AudioMode,
+                WindowX = e.Request.WindowX,
+                WindowY = e.Request.WindowY,
+                Rotation = e.Request.Rotation
+            };
+            return (nextReq, nextPreset);
+        });
     }
 
     private void PromptUpdateConsent()

@@ -189,3 +189,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `MultiDeviceTests` verified `GridLayoutMath.ComputeTiles` across `auto`, `1x2`, `2x2`, and `focusStrip` presets for `0..5` sessions with zero overlaps and strict container bounds. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
 - [ ] While 2+ devices are casting, open **Open session grid** from Devices, Android/VR, or the system tray; test **Auto grid**, **1×2 split**, **2×2 grid**, **Focus + strip** (plus **Focus**), **Tile separate windows**, and per-tile Show/Fullscreen/Screenshot/Disconnect buttons.
+
+## M3
+
+- [x] `MultiDeviceTests` verified `CastRequest.FromPreset` independence, `--display-orientation` validation/generation, distinct per-device MP4 recording filenames, and isolated `SessionOptions` updates across simultaneous sessions. Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests`, `App.Tests`, and `linux-x64` cross-publish passed.
+- [ ] Launch two simultaneous Android/VR casts with different quality presets and orientations; toggle per-session **Rotate 90°**, **Mute/Unmute**, **Quality**, and **Record** on one device (from Android cards, Session Grid, or Tray) and verify the second device keeps running unaffected with independent MP4 files.

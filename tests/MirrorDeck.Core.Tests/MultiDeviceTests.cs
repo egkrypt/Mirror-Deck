@@ -10,7 +10,59 @@ internal static class MultiDeviceTests
     public static void Run()
     {
         TestGridLayoutMath();
-        Console.WriteLine("MultiDeviceTests (M2 grid layout) passed.");
+        TestPerSessionOptionsAndRecording();
+        Console.WriteLine("MultiDeviceTests (M2 grid layout & M3 per-session options) passed.");
+    }
+
+    private static void TestPerSessionOptionsAndRecording()
+    {
+        var globalSettings = new AppSettings();
+        globalSettings.ApplyPreset(QualityPreset.Balanced);
+        var phoneA = new AndroidTarget("SER-A", "Pixel 8", "device", false);
+        var phoneB = new AndroidTarget("SER-B", "Galaxy S24", "device", false);
+
+        var reqA = CastRequest.FromPreset(globalSettings, QualityPreset.Performance, phoneA, false) with { Rotation = 90 };
+        var reqB = CastRequest.FromPreset(globalSettings, QualityPreset.Quality, phoneB, false) with { Rotation = 0 };
+        Check(globalSettings.Preset == QualityPreset.Balanced && globalSettings.VideoMbps == 12,
+            "FromPreset mutated global settings");
+        Check(reqA.Mbps == 6 && reqA.Fps == 30 && reqA.MaxSize == 1280, "Performance preset mismatch");
+        Check(reqB.Mbps == 24 && reqB.Fps == 60 && reqB.MaxSize == 2560 && reqB.Codec == "h265", "Quality preset mismatch");
+
+        var argsA = reqA.Arguments();
+        var argsB = reqB.Arguments();
+        Check(argsA.Contains("--display-orientation=90"), "Expected orientation flag for rotated session");
+        Check(!argsB.Any(a => a.StartsWith("--display-orientation", StringComparison.Ordinal)), "Zero rotation should not emit orientation flag");
+
+        bool threwInvalidRot = false;
+        try { _ = (reqA with { Rotation = 45 }).Arguments(); }
+        catch (ArgumentOutOfRangeException) { threwInvalidRot = true; }
+        Check(threwInvalidRot, "Invalid rotation should fail validation");
+
+        var dir = Directory.CreateTempSubdirectory("md-m3-rec-");
+        try
+        {
+            string recA = MediaPaths.RecordingFile(dir.FullName, dir.FullName, phoneA.Model);
+            string recB = MediaPaths.RecordingFile(dir.FullName, dir.FullName, phoneB.Model);
+            Check(recA != recB && recA.Contains("Pixel") && recB.Contains("Galaxy") && recA.EndsWith(".mp4"),
+                "Per-session recording filenames collided or were malformed");
+
+            var mgr = new SessionManager();
+            using var sA = mgr.TryStart<object>("SER-A", SessionKind.Android, phoneA.Model,
+                new SessionOptions(Quality: QualityPreset.Performance, RecordingPath: recA), record: true)!;
+            using var sB = mgr.TryStart<object>("SER-B", SessionKind.Android, phoneB.Model,
+                new SessionOptions(Quality: QualityPreset.Quality, Muted: false, Rotation: 180), record: false)!;
+
+            sA.UpdateOptions(o => o with { Muted = true, Rotation = 90 });
+            sA.RecordingChanged(true);
+
+            var infoA = mgr.Get(sA.RunId)!;
+            var infoB = mgr.Get(sB.RunId)!;
+            Check(infoA.Options.Muted && infoA.Options.Rotation == 90 && infoA.Options.Quality == QualityPreset.Performance && infoA.Recording == RecordingState.Active,
+                "Session A per-session update failed");
+            Check(!infoB.Options.Muted && infoB.Options.Rotation == 180 && infoB.Options.Quality == QualityPreset.Quality && infoB.Recording == RecordingState.Off,
+                "Session A leaked into Session B");
+        }
+        finally { dir.Delete(true); }
     }
 
     private static void TestGridLayoutMath()

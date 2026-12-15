@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 19:28 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 9290f13 feat(multi-device): support concurrent sessions via SessionManager and document multi-AirPlay
+Last updated: 2026-12-15 19:35 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: f99aa91 feat(multi-device): add session grid window with layout presets and window tiling
 
 ## Resume here
-- Current task: M3 — Per-session settings (quality, audio, rotation) & per-session recording — NOT STARTED
-- Exact next step: Extend `SessionOptions` in `SessionManager.cs`, add `CastRequest.Rotation` (`--display-orientation`) + `CastRequest.FromPreset` in `Casting.cs`, add `DesktopReceiver.RotateLivePlayer` / `ToggleLivePlayerMute`, wire per-session quality/rotation/audio/recording UI & live controls across `Casting.cs`, `Sessions.cs`, `SessionGridWindow.cs`, and `Strings.json`, extend `MultiDeviceTests.cs`, and run full P8 verification (`./scripts/run-all-tests.ps1` + `linux-x64` publish).
+- Current task: N1 — Connection history + auto-reconnect to known Android devices — NOT STARTED
+- Exact next step: Add `AutoReconnectKnownAndroid` to `SettingsStore.cs`, optional `DeviceName` on `SessionEntry` in `SessionHistory.cs`, `AutoReconnectTracker` in new `src/MirrorDeck.Core/AndroidExtras.cs`, wire History + Auto-reconnect UI toggles in `Devices.cs`/`Preferences.cs`/`Casting.cs`/`Sessions.cs`/`Strings.json`, create `tests/MirrorDeck.Core.Tests/AndroidExtrasTests.cs`, and verify.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -82,7 +82,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | C6 | Live application | DONE (not tested on real device) | TrayMenuModel.cs, Design.cs, Shell.cs, Devices.cs, TrayController.cs, CustomizePage.cs, AndroidViewer.cs, ThemeManager.cs, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, DesktopReceiver.cs. Live switches themes/layouts across Avalonia main shell, tray menus, Android viewer, and WPF receiver + Win11 backdrop/compact header without restart; interactive multi-window visual check pending. |
 | M1 | Concurrent devices | DONE (not tested on real device) | SessionManager.cs, Processes.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Receiving.cs, CustomizePage.cs, Preferences.cs, TrayController.cs, SessionTests.cs, docs/dev/research/multi-airplay.md. Supports concurrent Android/VR serials alongside AirPlay/Miracast while rejecting duplicate DeviceId and AirPlay+Miracast conflicts; multi-AirPlay single-engine constraint documented; physical multi-phone hardware run pending. |
 | M2 | Grid | DONE (not tested on real device) | GridLayoutMath.cs, AndroidViewer.cs, SessionGridWindow.cs, Shell.cs, Devices.cs, Sessions.cs, CustomizePage.cs, TrayController.cs, Strings.json, MultiDeviceTests.cs. Multi-device session grid window with `auto`/`1x2`/`2x2`/`focusStrip` presets, **Tile separate windows**, Focus selector, per-tile controls, and live theme updates; multi-device visual check pending. |
-| M3 | Per-session options | NOT STARTED | |
+| M3 | Per-session options | DONE (not tested on real device) | SessionManager.cs, Casting.cs (Core + App), DesktopReceiver.cs, Sessions.cs, SessionGridWindow.cs, Shell.cs, TrayController.cs, Strings.json, MultiDeviceTests.cs. Per-session quality preset override (`CastRequest.FromPreset`), initial & live 90° rotation (`--display-orientation`), mute/unmute, and independent per-device MP4 recording across active session cards, grid tiles, and tray submenus; physical multi-device test pending. |
 | N1 | History and reconnect | NOT STARTED | |
 | N2 | Wireless pairing and QR | NOT STARTED | |
 | N3 | Files and APKs | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 19:35 — Gemini
+- Did: Implemented M3 per-session quality, audio, rotation, and recording controls across Core (`SessionOptions`, `Session<TWindow>.UpdateOptions`, `CastRequest.Rotation` `--display-orientation`, `CastRequest.FromPreset`), WPF receiver (`DesktopReceiver.RotateLivePlayer` / `ToggleLivePlayerMute`), Android/VR pre-start options (`Casting.cs`), active session cards (`Sessions.cs`), `SessionGridWindow`, and `TrayController`, plus M3 tests in `MultiDeviceTests.cs`. Phase P8 (`M1–M3`) is now complete.
+- Verified how: Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests` (including `MultiDeviceTests`), `App.Tests`, and `linux-x64` cross-publish all passed (0 warnings, 0 errors).
+- Not done / left: Launching 2+ Android phones with different quality presets, rotating/muting/recording one device independently, and confirming distinct `<Device>_YYYY-MM-DD_HH-mm-ss.mp4` recordings remain in `TEST_CHECKLIST.md`. Next task is N1.
 ### 2026-12-15 19:28 — Gemini
 - Did: Implemented M2 multi-device grid window (`GridLayoutMath.cs`, `AndroidViewer.ApplyBounds`, `SessionGridWindow.cs` with `auto`/`1x2`/`2x2`/`focusStrip` presets, **Tile separate windows**, **Focus**, **Disconnect all**, per-tile controls, and live theme updates), wired **Open session grid** entry points in `Devices.cs`, `Sessions.cs`, and `TrayController.cs`, and added `MultiDeviceTests.cs`.
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `MultiDeviceTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.

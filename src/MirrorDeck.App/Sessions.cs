@@ -30,7 +30,16 @@ public sealed partial class Shell
                 if (MirrorDeck.Platform.Windows.MonitorEnumerator.FindOrPrimary(Settings.TargetMonitor) is { } mon)
                     (winX, winY) = DisplayProfile.ComputeWindowOrigin(mon, 960, 600);
             }
-            var request = CastRequest.From(Settings, device, vr) with
+            var chosenPreset = sessionQuality.SelectedIndex switch
+            {
+                1 => QualityPreset.Performance,
+                2 => QualityPreset.Balanced,
+                3 => QualityPreset.Quality,
+                4 => QualityPreset.Ultra,
+                _ => Settings.Preset
+            };
+            int rot = Math.Clamp(sessionRotation.SelectedIndex, 0, 3) * 90;
+            var request = CastRequest.FromPreset(Settings, chosenPreset, device, vr) with
             {
                 Streaming = vr ? streaming.IsChecked == true : cleanFeed.IsChecked == true,
                 Control = controlling, Pin = !vr && pin.IsChecked == true,
@@ -40,30 +49,53 @@ public sealed partial class Shell
                 Recording = record.IsChecked == true ? MediaPaths.RecordingFile(Settings.RecordingsFolder, Platform.DataPath, device.Model) : null,
                 Crop = vr && eye.SelectedIndex > 0 ? crop.Text : null,
                 WindowX = winX,
-                WindowY = winY
+                WindowY = winY,
+                Rotation = rot
             };
-            var cast = sessions.TryStart<AndroidViewer>(device.LocalId,
-                vr ? SessionKind.Headset : SessionKind.Android, device.Model,
-                new SessionOptions(request.Control, !request.Audio, Streaming: request.Streaming), request.Recording != null);
-            if (cast == null) { Notify("Busy"); return; }
-            model.Log.Info("cast", "start", ("kind", vr ? "headset" : "android"), ("mode", request.Control ? "control" : "view"));
-            var entry = new ActiveCast
-            {
-                Session = cast,
-                Request = request,
-                Running = Task.CompletedTask,
-                Headset = vr,
-                CurrentMbps = request.Mbps,
-                StatusText = $"{device.Model} · {T(request.Control ? "Controlling" : "MirrorOnly")}",
-                TipText = T("StartPending")
-            };
-            activeCasts[cast.RunId] = entry;
-            entry.Running = RunCastEntryAsync(entry);
-            RebuildActiveSessionsPanel();
-            RefreshTray();
-            await entry.Running;
+            await LaunchCastAsync(device, vr, request, chosenPreset);
         }
         catch (Exception e) { DisplayError(e); }
+    }
+
+    private async Task LaunchCastAsync(AndroidTarget device, bool headset, CastRequest request, QualityPreset preset)
+    {
+        var cast = sessions.TryStart<AndroidViewer>(device.LocalId,
+            headset ? SessionKind.Headset : SessionKind.Android, device.Model,
+            new SessionOptions(request.Control, !request.Audio, 1, request.Rotation, request.Streaming,
+                preset, request.AudioMode, request.Recording),
+            request.Recording != null);
+        if (cast == null) { Notify("Busy"); return; }
+        model.Log.Info("cast", "start", ("kind", headset ? "headset" : "android"), ("mode", request.Control ? "control" : "view"));
+        var entry = new ActiveCast
+        {
+            Session = cast,
+            Request = request,
+            Running = Task.CompletedTask,
+            Headset = headset,
+            Preset = preset,
+            CurrentMbps = request.Mbps,
+            StatusText = $"{device.Model} · {T(request.Control ? "Controlling" : "MirrorOnly")}",
+            TipText = T("StartPending")
+        };
+        activeCasts[cast.RunId] = entry;
+        entry.Running = RunCastEntryAsync(entry);
+        RebuildActiveSessionsPanel();
+        RefreshTray();
+        await entry.Running;
+    }
+
+    private async Task RestartCastWithAsync(Guid runId, Func<ActiveCast, (CastRequest NextRequest, QualityPreset NextPreset)> buildNext)
+    {
+        if (!activeCasts.TryGetValue(runId, out var entry)) return;
+        if (entry.Session.Info?.State == SessionState.Stopping) return;
+        var (nextReq, nextPreset) = buildNext(entry);
+        bool headset = entry.Headset;
+        entry.SuppressEndNotice = true;
+        entry.Session.Window?.Finish();
+        entry.Session.Stop();
+        try { await entry.Running; }
+        catch { }
+        await LaunchCastAsync(nextReq.Target, headset, nextReq, nextPreset);
     }
 
     private async Task RunCastEntryAsync(ActiveCast entry)
@@ -154,7 +186,8 @@ public sealed partial class Shell
                     try
                     {
                         Platform.Devices().TrustDevice(device.LocalId, "", device.Model, device.Mode);
-                        model.History.Add((entry.Headset ? "VR Deck" : "Android") + (device.Wireless ? " Wi-Fi" : " USB"));
+                        if (!entry.SuppressEndNotice)
+                            model.History.Add((entry.Headset ? "VR Deck" : "Android") + (device.Wireless ? " Wi-Fi" : " USB"));
                     }
                     catch { entry.TipText = T("Failed"); }
                 }
@@ -169,7 +202,7 @@ public sealed partial class Shell
             cast.Stop();
             cast.Dispose();
             activeCasts.Remove(cast.RunId);
-            if (!HasActiveCasts && discovery?.Temporary == true)
+            if (!entry.SuppressEndNotice && !HasActiveCasts && discovery?.Temporary == true)
             {
                 try { await discovery.Restore(); }
                 catch (Exception e) { failure ??= e; }
@@ -185,7 +218,7 @@ public sealed partial class Shell
             else
             {
                 model.Log.Info("cast", "end", ("kind", entry.Headset ? "headset" : "android"), ("result", "ok"));
-                Notify("Disconnected");
+                if (!entry.SuppressEndNotice) Notify("Disconnected");
             }
         }
     }
@@ -207,8 +240,12 @@ public sealed partial class Shell
             var cast = entry.Session;
             var request = entry.Request;
             var device = request.Target;
+            var info = cast.Info;
             var status = Label(entry.StatusText, Heading, true);
             var progress = Label("", Body);
+            var sessionMeta = Label(
+                $"{PresetName(entry.Preset)} · {(request.Audio ? request.AudioMode.ToString() : T("MuteSessionBtn"))} · {request.Rotation}°",
+                Caption, false, Sub);
             var tip = Label(entry.TipText, Caption, false, Sub);
             var openShotFolder = ActionButton(T("OpenFolder"), TrayOpenScreenshotsFolder);
             openShotFolder.IsVisible = false;
@@ -240,7 +277,18 @@ public sealed partial class Shell
                 SyncDynamicLabels();
             });
             var actions = Row(stop, shotBtn, openShotFolder, showBtn, fullBtn);
-            var cardStack = Stack(status, progress, tip, actions);
+            var perSessionControls = new WrapPanel();
+            void AddPerSessionBtn(Control c) { c.Margin = new(0, 2, Unit, 2); perSessionControls.Children.Add(c); }
+            if (info != null)
+            {
+                AddPerSessionBtn(ActionButton(T("RotateSessionBtn"), () => TrayRotateSession(info)));
+                AddPerSessionBtn(ActionButton(T(request.Audio ? "MuteSessionBtn" : "UnmuteSessionBtn"), () => TrayToggleSessionMute(info)));
+                AddPerSessionBtn(ActionButton($"{T("CycleQualityBtn")}: {PresetName(entry.Preset)}", () => TrayCycleSessionQuality(info)));
+                AddPerSessionBtn(ActionButton(T(request.Recording != null ? "TrayStopRecording" : "TrayStartRecording"), () => TrayToggleSessionRecording(info)));
+            }
+
+            var cardStack = Stack(status, progress, sessionMeta, tip, actions, perSessionControls,
+                Label(T("PerSessionRestartHint"), Caption, false, Sub));
 
             if (request.Control)
             {

@@ -5,7 +5,8 @@ public enum SessionState { Starting, Connected, Stopping }
 public enum RecordingState { Off, Requested, Active }
 
 public sealed record SessionOptions(bool Control = false, bool Muted = false, float Volume = 1,
-    int Rotation = 0, bool Streaming = false);
+    int Rotation = 0, bool Streaming = false, QualityPreset Quality = QualityPreset.Balanced,
+    AndroidAudioMode AudioMode = AndroidAudioMode.DeviceOutput, string? RecordingPath = null);
 
 public sealed record SessionInfo(Guid RunId, string DeviceId, SessionKind Kind, string Name,
     SessionState State, SessionOptions Options, RecordingState Recording);
@@ -121,6 +122,9 @@ public sealed class Session<TWindow> : IDisposable where TWindow : class
 
     public void CleanFeedChanged(bool active) => owner.Update(runId, s =>
         s with { Options = s.Options with { Streaming = active } });
+
+    public void UpdateOptions(Func<SessionOptions, SessionOptions> change) =>
+        owner.Update(runId, s => s with { Options = change(s.Options) });
 
     // Lifecycle methods run on the owning UI thread. Cancellation callbacks may re-enter.
     public void Stop()

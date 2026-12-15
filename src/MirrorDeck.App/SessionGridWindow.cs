@@ -225,6 +225,9 @@ public sealed partial class Shell
             var statusRow = Row(
                 Label(session.State.ToString(), Caption, false, session.State == SessionState.Connected ? Green : Sub),
                 Label(readout != null ? $"· {readout}" : "", Caption, false, Sub));
+            var optRow = Label(
+                $"{session.Options.Quality} · {(session.Options.Muted ? T("MuteSessionBtn") : session.Options.AudioMode.ToString())} · {session.Options.Rotation}°",
+                Caption, false, Sub);
             if (session.Recording != RecordingState.Off)
                 statusRow.Children.Add(Label("● REC", Caption, true, DangerBrush));
 
@@ -242,12 +245,13 @@ public sealed partial class Shell
 
             AddAction(T("ShowPlayer"), () => owner.TrayToggleSessionWindow(session));
             AddAction(T("Fullscreen"), () => owner.TrayToggleSessionFullscreen(session), enabled: isReceiver || owner.HasEmbeddedViewer(session));
+            AddAction(T("RotateSessionBtn"), () => owner.TrayRotateSession(session));
+            AddAction(T(session.Options.Muted ? "UnmuteSessionBtn" : "MuteSessionBtn"), () => owner.TrayToggleSessionMute(session));
+            if (!isReceiver)
+                AddAction(T("CycleQualityBtn"), () => owner.TrayCycleSessionQuality(session));
             AddAction(T("TrayScreenshot"), () => owner.TrayScreenshotSession(session));
-            if (isReceiver)
-            {
-                bool rec = session.Recording != RecordingState.Off;
-                AddAction(T(rec ? "TrayStopRecording" : "TrayStartRecording"), () => owner.TrayToggleSessionRecording(session));
-            }
+            bool rec = session.Recording != RecordingState.Off;
+            AddAction(T(rec ? "TrayStopRecording" : "TrayStartRecording"), () => owner.TrayToggleSessionRecording(session));
             AddAction(T("CastEnd"), () => owner.TrayDisconnectSession(session), primary: true);
 
             return new Border
@@ -257,7 +261,7 @@ public sealed partial class Shell
                 BorderThickness = new(rect.IsFocus ? 2 : BorderWidth),
                 CornerRadius = new(Radius),
                 Padding = new(CardPadding),
-                Child = Stack(header, statusRow, actions)
+                Child = Stack(header, statusRow, optRow, actions)
             };
         }
     }
