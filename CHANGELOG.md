@@ -4,6 +4,8 @@
 
 - New Avalonia shell with a dedicated Windows receiver for existing AirPlay, Smart View, capture, Android and advanced settings. Existing settings and paired devices remain in place.
 
+- Added grouped device cards, a shared details drawer, theme and receiver preferences, a quick performance menu, history and remembered-device actions.
+
 ## 1.0.0-beta.1 · December 13, 2026
 
 First public Windows x64 testing build from Krypt Technologies.

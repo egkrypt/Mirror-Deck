@@ -13,6 +13,7 @@
     <ProjectReference Include="../MirrorDeck.Platform.Linux/MirrorDeck.Platform.Linux.csproj"/>
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+    <EmbeddedResource Include="Strings.json" />
     <AvaloniaResource Include="../MirrorDeck.Receiver/Resources/Logo.png" Link="Assets/Logo.png" />
   </ItemGroup>
 </Project>

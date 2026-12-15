@@ -19,6 +19,7 @@ public sealed class AppSettings
     public bool LowLatency { get; set; } = true;
     public ScalingMode Scaling { get; set; } = ScalingMode.Bicubic;
     public bool ForceSoftwareDecode { get; set; }
+    public WindowPlacement? ShellPlacement { get; set; }
     public int SettingsVersion { get; set; }
 
     // Audio

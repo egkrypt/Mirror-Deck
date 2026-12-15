@@ -1,0 +1,79 @@
+using Avalonia.Controls.Primitives;
+
+namespace MirrorDeck.Desktop;
+
+public sealed partial class Shell
+{
+    private void SelectPreset(QualityPreset preset)
+    {
+        if (preset == QualityPreset.Custom)
+        {
+            var width = Field("Width", Settings.MaxWidth.ToString(), 4);
+            var height = Field("Height", Settings.MaxHeight.ToString(), 4);
+            var fps = Field("FPS", Settings.MaxFps.ToString(), 2);
+            Details(T("Custom"), Stack(Label(T("Width")), width, Label(T("Height")), height, Label(T("FPS")), fps,
+                ActionButton(T("Save"), () =>
+                {
+                    if (!int.TryParse(width.Text, out int w) || w is < 640 or > 3840 ||
+                        !int.TryParse(height.Text, out int h) || h is < 480 or > 2160 ||
+                        !int.TryParse(fps.Text, out int f) || f is < 15 or > 60)
+                    {
+                        ToolTip.SetTip(width, "640–3840 × 480–2160 · 15–60 FPS");
+                        ToolTip.SetIsOpen(width, true);
+                        return;
+                    }
+                    Settings.MaxWidth = w; Settings.MaxHeight = h; Settings.MaxFps = f;
+                    SetPerformance(preset);
+                }, true)));
+        }
+        else SetPerformance(preset);
+    }
+
+    private void SetPerformance(QualityPreset preset)
+    {
+        Settings.ApplyPreset(preset);
+        CloseDetails();
+        Refresh();
+        TrySave();
+    }
+
+    private Control PerformanceFlyout()
+    {
+        var button = ActionButton(T("Performance"), () => {});
+        button.Content = Stack(Label(T("Local"), Caption, false, Sub),
+            Label(PresetName(Settings.Preset), Body, true, Purple),
+            Label($"{Settings.MaxHeight}p · {Settings.MaxFps} fps", Caption, false, Sub));
+        button.HorizontalAlignment = HorizontalAlignment.Stretch;
+        button.HorizontalContentAlignment = HorizontalAlignment.Left;
+        button.Padding = new(16);
+        button.Margin = new(12);
+        var menu = Stack();
+        var flyout = new Flyout { Content = menu };
+        foreach (var mode in Enum.GetValues<QualityPreset>())
+            menu.Children.Add(ActionButton(PresetName(mode), () => { flyout.Hide(); SelectPreset(mode); }, mode == Settings.Preset));
+        button.Flyout = flyout;
+        return button;
+    }
+
+    private Control SettingsPanel()
+    {
+        var name = Field("Name", Settings.DisplayName, 63);
+        var theme = Choice("Display", [T("System"), T("Dark"), T("Light")], (int)Settings.Theme);
+        var controls = Stack(Card(Stack(Label(T("Name"), Heading, true), Label(T("SettingsHint"), Body, false, Sub),
+            name, Label(T("Display")), theme, ActionButton(T("Save"), () =>
+            {
+                if (string.IsNullOrWhiteSpace(name.Text) || name.Text.Any(char.IsControl)) { name.Focus(); return; }
+                Settings.DisplayName = name.Text.Trim();
+                Settings.Theme = (ThemePreference)theme.SelectedIndex;
+                Refresh();
+                if (TrySave()) Notify("Saved");
+            }, true))),
+            Card(Stack(Label(T("Performance"), Heading, true), Label(T("PerformanceHint")), PerformanceFlyout())));
+        if (Platform.Available)
+            controls.Children.Add(Card(Stack(Label(T("Network"), Heading, true), Label(T(Platform.PrivateNetwork ? "Private" : "Public")),
+                Label(T("AdvancedHint")), ActionButton(T("Advanced"), () => _ = Receive(ReceiverAction.Advanced)))));
+        controls.Children.Add(Card(Stack(Label(T("About"), Heading, true), Label(T("License")),
+            ActionButton(T("AboutLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/blob/main/THIRD-PARTY-NOTICES.md")))));
+        return controls;
+    }
+}
