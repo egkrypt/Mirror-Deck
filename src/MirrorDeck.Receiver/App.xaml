@@ -2,41 +2,27 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
-        <!-- Shared theme. ThemeManager maps semantic resources to the selected palette. -->
-        <SolidColorBrush x:Key="LightAppBg" Color="#F7F7F8"/>
-        <SolidColorBrush x:Key="DarkAppBg" Color="#16151E"/>
+        <!-- Shared theme. ThemeManager maps semantic resources from Core ThemeCatalog tokens. -->
         <SolidColorBrush x:Key="AppBgBrush" Color="#F7F7F8"/>
-        <SolidColorBrush x:Key="LightCardBg" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="DarkCardBg" Color="#252332"/>
         <SolidColorBrush x:Key="CardBgBrush" Color="#FFFFFF"/>
-        <SolidColorBrush x:Key="LightSurface" Color="#F7F7F8"/>
-        <SolidColorBrush x:Key="DarkSurface" Color="#323040"/>
         <SolidColorBrush x:Key="SurfaceBrush" Color="#F7F7F8"/>
-        <SolidColorBrush x:Key="LightBorderSubtle" Color="#E3E3E8"/>
-        <SolidColorBrush x:Key="DarkBorderSubtle" Color="#484555"/>
         <SolidColorBrush x:Key="BorderSubtleBrush" Color="#E3E3E8"/>
-        <SolidColorBrush x:Key="LightTextPrimary" Color="#18181B"/>
-        <SolidColorBrush x:Key="DarkTextPrimary" Color="#FAF9FF"/>
         <SolidColorBrush x:Key="TextPrimaryBrush" Color="#18181B"/>
-        <SolidColorBrush x:Key="LightTextSecondary" Color="#5F6068"/>
-        <SolidColorBrush x:Key="DarkTextSecondary" Color="#CBC9D7"/>
-        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5F6068"/>
-        <SolidColorBrush x:Key="LightAccent" Color="#5B3FA6"/>
-        <SolidColorBrush x:Key="DarkAccent" Color="#CFBCFF"/>
+        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#545462"/>
         <SolidColorBrush x:Key="AccentBrush" Color="#5B3FA6"/>
-        <SolidColorBrush x:Key="LightSelected" Color="#EFEBF8"/>
-        <SolidColorBrush x:Key="DarkSelected" Color="#40345E"/>
+        <SolidColorBrush x:Key="AccentTextBrush" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="SelectedBrush" Color="#EFEBF8"/>
-        <SolidColorBrush x:Key="LightSuccess" Color="#2E7D5B"/>
-        <SolidColorBrush x:Key="DarkSuccess" Color="#81DBAF"/>
-        <SolidColorBrush x:Key="SuccessBrush" Color="#2E7D5B"/>
-        <SolidColorBrush x:Key="LightWarning" Color="#A66A00"/>
-        <SolidColorBrush x:Key="DarkWarning" Color="#FFCD80"/>
+        <SolidColorBrush x:Key="SuccessBrush" Color="#206546"/>
         <SolidColorBrush x:Key="WarningBrush" Color="#A66A00"/>
-        <SolidColorBrush x:Key="LightError" Color="#B42318"/>
-        <SolidColorBrush x:Key="DarkError" Color="#FFA49C"/>
         <SolidColorBrush x:Key="ErrorBrush" Color="#B42318"/>
+        <SolidColorBrush x:Key="HeaderBgBrush" Color="#FFFFFF"/>
+        <SolidColorBrush x:Key="HeaderTextBrush" Color="#18181B"/>
+        <SolidColorBrush x:Key="VideoBgBrush" Color="#000000"/>
+        <SolidColorBrush x:Key="CloseHoverBrush" Color="#C42B1C"/>
         <SolidColorBrush x:Key="Sidebar" Color="#1C1A27"/>
+        <SolidColorBrush x:Key="OverlayBgBrush" Color="#1C1A27"/>
+        <SolidColorBrush x:Key="OverlayBorderBrush" Color="#393647"/>
+        <SolidColorBrush x:Key="OverlayTextBrush" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="OnSidebar" Color="#FFFFFF"/>
         <SolidColorBrush x:Key="RailSecondary" Color="#CBC9D7"/>
         <SolidColorBrush x:Key="Action" Color="#5B3FA6"/>
@@ -45,9 +31,13 @@
         <SolidColorBrush x:Key="TrayHover" Color="#393647"/>
         <SolidColorBrush x:Key="HitSurface" Color="#01000000"/>
         <CornerRadius x:Key="Radius">6</CornerRadius>
+        <CornerRadius x:Key="BadgeRadius">5</CornerRadius>
         <Thickness x:Key="PageInset">24</Thickness>
         <Thickness x:Key="CardInset">16</Thickness>
         <Thickness x:Key="ActionInset">16,8</Thickness>
+        <sys:Double x:Key="HeaderHeight" xmlns:sys="clr-namespace:System;assembly=System.Runtime">34</sys:Double>
+        <sys:Double x:Key="HeaderButtonWidth" xmlns:sys="clr-namespace:System;assembly=System.Runtime">40</sys:Double>
+        <sys:Double x:Key="HeaderButtonHeight" xmlns:sys="clr-namespace:System;assembly=System.Runtime">32</sys:Double>
         <FontFamily x:Key="AppFont">Segoe UI</FontFamily>
         <BitmapImage x:Key="Concept" UriSource="/MirrorDeck.Receiver;component/Resources/Logo.png"/>
         <CroppedBitmap x:Key="Brand" Source="{StaticResource Concept}" SourceRect="400,160,640,640"/>
@@ -162,7 +152,7 @@
 
         <!-- Primary Accent Button -->
         <Style x:Key="AccentButton" TargetType="Button">
-            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
             <Setter Property="Background" Value="{DynamicResource Action}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Padding" Value="16,8" />
@@ -330,12 +320,12 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="{DynamicResource LightSelected}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource Action}"/>
+                                <Setter Property="Background" Value="{DynamicResource SelectedBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter Property="Background" Value="{DynamicResource Action}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource OnSidebar}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>

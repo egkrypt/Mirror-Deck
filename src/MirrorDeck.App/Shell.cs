@@ -255,9 +255,9 @@ public sealed partial class Shell : Window
         root.Children.Clear();
         drawer = null;
         Background = Bg;
-        root.RowDefinitions = new(Platform.CustomTitleBar ? "40,*" : "0,*");
+        root.RowDefinitions = new(Platform.CustomTitleBar ? $"{(int)TitleBarHeight},*" : "0,*");
         if (Platform.CustomTitleBar) root.Children.Add(TitleBar());
-        var side = new DockPanel { Background = Surface, LastChildFill = true, Margin = new(0, 0, 1, 0) };
+        var side = new DockPanel { Background = Surface, LastChildFill = true, Margin = new(0, 0, BorderWidth, 0) };
         perf = PerformanceFlyout();
         DockPanel.SetDock(perf, Dock.Bottom);
         side.Children.Add(perf);
@@ -286,8 +286,8 @@ public sealed partial class Shell : Window
             "Settings" => SettingsPanel(),
             _ => DevicesPanel()
         });
-        content.Margin = new(24);
-        content.Spacing = 16;
+        content.Margin = new(PagePadding);
+        content.Spacing = CardPadding;
         scroller.Content = content;
         scroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
         var old = scroller.Parent as Grid;
@@ -306,11 +306,11 @@ public sealed partial class Shell : Window
         var close = ActionButton(T("Close"), CloseDetails);
         var panel = new Border
         {
-            Width = Math.Min(440, Bounds.Width - 24), HorizontalAlignment = HorizontalAlignment.Right,
-            Background = Surface, Padding = new(24),
+            Width = Math.Min(440, Bounds.Width - PagePadding), HorizontalAlignment = HorizontalAlignment.Right,
+            Background = Surface, Padding = new(PagePadding),
             Child = new ScrollViewer { Content = Stack(Split(Label(title, Heading, true), close), body) }
         };
-        drawer = new Border { Background = new SolidColorBrush(Colors.Black, .5), Child = panel };
+        drawer = new Border { Background = Scrim, Child = panel };
         Grid.SetRow(drawer, 1);
         foreach (var item in root.Children)
             if (Grid.GetRow(item) == 1) item.IsEnabled = false;

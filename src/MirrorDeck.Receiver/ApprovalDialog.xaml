@@ -6,7 +6,7 @@
         ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         Topmost="True" ShowInTaskbar="False"
-        FontFamily="Segoe UI Variable Text, Segoe UI">
+        FontFamily="{DynamicResource AppFont}">
     <Border Background="{DynamicResource CardBgBrush}"
             BorderBrush="{DynamicResource BorderSubtleBrush}"
             BorderThickness="1" CornerRadius="{StaticResource Radius}" Padding="24" Margin="12">

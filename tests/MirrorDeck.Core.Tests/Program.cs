@@ -24,6 +24,7 @@ finally { folder.Delete(true); }
 Console.WriteLine("Core migration, discovery, ordering and presets passed.");
 
 SettingsTests.Run();
+ThemeTests.Run();
 SessionTests.Run();
 await CastTests.Run();
 

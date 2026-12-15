@@ -4,7 +4,7 @@
         x:ClassModifier="internal"
         Title="Mirror Deck · Wired capture" Icon="{DynamicResource Brand}" Width="540" MinWidth="480" Height="580" MinHeight="320" ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterOwner" Background="{DynamicResource AppBgBrush}"
-        Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="Segoe UI Variable Text, Segoe UI">
+        Foreground="{DynamicResource TextPrimaryBrush}" FontFamily="{DynamicResource AppFont}">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="26,22,26,25">
         <TextBlock Text="HDMI via USB capture card" FontSize="26" FontWeight="SemiBold" />

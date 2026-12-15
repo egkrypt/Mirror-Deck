@@ -47,6 +47,12 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.RevokeAsync(removed)).Task.Unwrap();
     }
 
+    public async Task ApplyTheme(ThemePreference theme)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyThemePreference(theme));
+    }
+
     public async Task Shutdown()
     {
         if (finished.Task.IsCompleted) return;
@@ -208,6 +214,14 @@ public partial class MainWindow
         if (activeMode == removed.Mode && activeId == removed.DeviceId) await DisconnectActiveSessionAsync();
         await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
         RefreshTrustedDevicesList();
+    }
+
+    internal void ApplyThemePreference(ThemePreference pref)
+    {
+        settings.Theme = pref;
+        ThemeManager.ApplyToApp(pref);
+        ThemeManager.ApplyWindowBackdrop(this, pref);
+        if (activePlayer != null) ThemeManager.ApplyWindowBackdrop(activePlayer, pref);
     }
 
     internal async Task FinishDesktop()

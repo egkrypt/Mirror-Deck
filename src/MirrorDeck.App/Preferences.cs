@@ -88,6 +88,9 @@ public sealed partial class Shell
                 Settings.DisplayName = name.Text.Trim();
                 Settings.Theme = (ThemePreference)theme.SelectedIndex;
                 Refresh();
+#if WINDOWS
+                if (receiver != null) _ = receiver.ApplyTheme(Settings.Theme);
+#endif
                 if (TrySave()) Notify("Saved");
             }, true))),
             Card(Stack(Label(T("Performance"), Heading, true), Label(T("PerformanceHint")), PerformanceFlyout())));

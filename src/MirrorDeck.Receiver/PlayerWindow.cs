@@ -65,7 +65,7 @@ internal sealed partial class PlayerWindow : Window
         if (TryFindResource("Brand") is System.Windows.Media.ImageSource brand) Icon = brand;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.CanResize;
-        Background = Brushes.Black;
+        Background = TryFindResource("VideoBgBrush") as Brush ?? Brushes.Black;
         MinWidth = 320;
         MinHeight = 240;
         Width = 960;
@@ -130,7 +130,7 @@ internal sealed partial class PlayerWindow : Window
 
         Loaded += (_, _) =>
         {
-            ThemeManager.ApplyWindowBackdrop(this, ThemePreference.Dark);
+            ThemeManager.ApplyWindowBackdrop(this, ThemeManager.CurrentPreference);
             overlay.Owner = this;
             SyncOverlayBounds();
             if (!overlay.IsVisible) overlay.Show();

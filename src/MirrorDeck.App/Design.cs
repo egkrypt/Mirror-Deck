@@ -12,27 +12,53 @@ namespace MirrorDeck.Desktop;
 
 internal static class Design
 {
-    public const int Unit = 8, Radius = 12, Body = 14, Caption = 13, Heading = 18, TitleSize = 28;
+    public static ThemeTokens ActiveTheme =>
+        ThemeCatalog.Resolve(Application.Current?.ActualThemeVariant == ThemeVariant.Light ? ThemePreference.Light : ThemePreference.Dark, true);
+
+    public static double Unit => ActiveTheme.Spacing.Unit;
+    public static double PagePadding => ActiveTheme.Spacing.PagePadding;
+    public static double CardPadding => ActiveTheme.Spacing.CardPadding;
+    public static double SectionGap => ActiveTheme.Spacing.SectionGap;
+    public static double Radius => ActiveTheme.Shape.CardRadius;
+    public static double ControlRadius => ActiveTheme.Shape.ControlRadius;
+    public static double PillRadius => ActiveTheme.Shape.PillRadius;
+    public static double BorderWidth => ActiveTheme.Shape.BorderWidth;
+    public static double Body => ActiveTheme.Typography.BaseSize;
+    public static double Caption => ActiveTheme.Typography.CaptionSize;
+    public static double Heading => ActiveTheme.Typography.HeadingSize;
+    public static double TitleSize => ActiveTheme.Typography.TitleSize;
+    public static double HeaderHeight => ActiveTheme.Header.Height;
+    public static double DesktopHeaderButtonWidth => ActiveTheme.Header.DesktopButtonWidth;
+    public static double TitleBarHeight => ActiveTheme.Header.TitleBarHeight;
+    public static double TitleBarButtonWidth => ActiveTheme.Header.TitleBarButtonWidth;
+
     private static readonly Dictionary<string, string> Strings = JsonSerializer.Deserialize<Dictionary<string, string>>(
         typeof(Design).Assembly.GetManifestResourceStream("MirrorDeck.App.Strings.json")!)!;
     public static string T(string key, params object[] args) =>
         args.Length == 0 ? Strings[key] : string.Format(Strings[key], args);
 
-    private static IBrush Color(string dark, string light) =>
-        Brush.Parse(Application.Current?.ActualThemeVariant == ThemeVariant.Light ? light : dark);
-    public static IBrush Bg => Color("#16151E", "#F7F7F8");
-    public static IBrush Surface => Color("#252332", "#FFFFFF");
-    public static IBrush Edge => Color("#484555", "#E3E3E8");
-    public static IBrush Selected => Color("#40345E", "#EFEBF8");
-    public static IBrush TextColor => Color("#FAF9FF", "#18181B");
-    public static IBrush Sub => Color("#CBC9D7", "#545462");
-    public static IBrush Purple => Color("#CFBCFF", "#5B3FA6");
-    public static IBrush Fill => Color("#6443B0", "#5B3FA6");
-    public static IBrush Green => Color("#81DBAF", "#206546");
+    public static IBrush Bg => Brush.Parse(ActiveTheme.Colors.Background);
+    public static IBrush Surface => Brush.Parse(ActiveTheme.Colors.Surface);
+    public static IBrush SurfaceAlt => Brush.Parse(ActiveTheme.Colors.SurfaceAlt);
+    public static IBrush Edge => Brush.Parse(ActiveTheme.Colors.Border);
+    public static IBrush Selected => Brush.Parse(ActiveTheme.Colors.Selected);
+    public static IBrush TextColor => Brush.Parse(ActiveTheme.Colors.Text);
+    public static IBrush Sub => Brush.Parse(ActiveTheme.Colors.TextMuted);
+    public static IBrush Purple => Brush.Parse(ActiveTheme.Colors.Accent);
+    public static IBrush Fill => Brush.Parse(ActiveTheme.Colors.AccentFill);
+    public static IBrush AccentText => Brush.Parse(ActiveTheme.Colors.AccentText);
+    public static IBrush Green => Brush.Parse(ActiveTheme.Colors.Success);
+    public static IBrush WarningBrush => Brush.Parse(ActiveTheme.Colors.Warning);
+    public static IBrush DangerBrush => Brush.Parse(ActiveTheme.Colors.Danger);
+    public static IBrush CloseHover => Brush.Parse(ActiveTheme.Colors.CloseHover);
+    public static IBrush HeaderBg => Brush.Parse(ActiveTheme.Colors.HeaderBackground);
+    public static IBrush HeaderText => Brush.Parse(ActiveTheme.Colors.HeaderText);
+    public static IBrush VideoBg => Brush.Parse(ActiveTheme.Colors.VideoBackground);
+    public static IBrush Scrim => Brush.Parse(ActiveTheme.Colors.Scrim);
 
-    public static TextBlock Label(string text, int size = Body, bool strong = false, IBrush? ink = null) => new()
+    public static TextBlock Label(string text, double size = -1, bool strong = false, IBrush? ink = null) => new()
     {
-        Text = text, FontSize = size, Foreground = ink ?? TextColor, TextWrapping = TextWrapping.Wrap,
+        Text = text, FontSize = size > 0 ? size : Body, Foreground = ink ?? TextColor, TextWrapping = TextWrapping.Wrap,
         FontWeight = strong ? FontWeight.SemiBold : FontWeight.Normal, VerticalAlignment = VerticalAlignment.Center
     };
 
@@ -62,8 +88,8 @@ internal static class Design
 
     public static Border Card(Control child) => new()
     {
-        Background = Surface, BorderBrush = Edge, BorderThickness = new(1), CornerRadius = new(Radius),
-        Padding = new(Unit * 2), Child = child
+        Background = Surface, BorderBrush = Edge, BorderThickness = new(BorderWidth), CornerRadius = new(Radius),
+        Padding = new(CardPadding), Child = child
     };
 
     public static TControl Named<TControl>(TControl control, string label) where TControl : Control
@@ -76,11 +102,11 @@ internal static class Design
     {
         var button = Named(new Button
         {
-            Content = label, FontSize = Body, MinHeight = 36, CornerRadius = new(Unit),
+            Content = label, FontSize = Body, MinHeight = 36, CornerRadius = new(ControlRadius),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center, Padding = new(14, 6),
             Background = primary ? Fill : Brushes.Transparent, BorderBrush = primary ? Fill : Edge,
-            Foreground = primary ? Brushes.White : TextColor, BorderThickness = new(1)
+            Foreground = primary ? AccentText : TextColor, BorderThickness = new(BorderWidth)
         }, label);
         button.Click += (_, _) => click();
         return button;

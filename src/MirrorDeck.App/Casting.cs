@@ -213,7 +213,7 @@ public sealed partial class Shell
         {
             var button = ActionButton(PresetName(preset), () => SelectPreset(preset));
             presetButtons[preset] = button;
-            button.Margin = new(0, 0, 8, 4);
+            button.Margin = new(0, 0, Unit, 4);
             if (Settings.Preset == preset) button.Background = SelectedBrush;
             presets.Children.Add(button);
         }
@@ -230,7 +230,7 @@ public sealed partial class Shell
                 await Scan(true);
             })));
         }
-        foreach (var button in actions.Children) button.Margin = new(0, 4, 8, 4);
+        foreach (var button in actions.Children) button.Margin = new(0, 4, Unit, 4);
         adbOptions.Children.Add(actions);
         adbOptions.Children.Add(new Expander
         {

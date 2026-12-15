@@ -59,7 +59,6 @@ public sealed partial class Shell
         private ViewerSurface? surface;
         private WindowPlacement placement;
         private bool ending;
-        private const int Bar = 34;
 
         internal AndroidViewer(CastRequest request, WindowPlacement? saved, Action<WindowPlacement> persist, Action disconnect)
         {
@@ -67,7 +66,7 @@ public sealed partial class Shell
             this.disconnect = disconnect;
             Title = request.Target.Model + " · " + T(request.Control ? "Controlling" : "MirrorOnly");
             WindowDecorations = WindowDecorations.BorderOnly;
-            Background = Brushes.Black;
+            Background = VideoBg;
             MinWidth = 360;
             MinHeight = 240;
             Width = 480;
@@ -83,13 +82,13 @@ public sealed partial class Shell
                 Width = Math.Clamp(saved.Width, MinWidth, 4096);
                 Height = Math.Clamp(saved.Height, MinHeight, 4096);
             }
-            var text = Label(request.Control ? Title : request.Target.Model, Caption, true);
+            var text = Label(request.Control ? Title : request.Target.Model, Caption, true, HeaderText);
             text.TextTrimming = TextTrimming.CharacterEllipsis;
             text.TextWrapping = TextWrapping.NoWrap;
             var badge = Label(T(request.Target.Wireless ? "Wifi" : "USB"), Caption, true, Purple);
             var name = Split(Design.Icon("Android"), Split(text, badge), "Auto,*");
             if (request.Recording != null) badge.Text += " ●";
-            var drag = new Border { Padding = new(10, 0), Child = name, Background = Surface };
+            var drag = new Border { Padding = new(10, 0), Child = name, Background = HeaderBg };
             drag.PointerPressed += (_, e) =>
             {
                 if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
@@ -102,9 +101,9 @@ public sealed partial class Shell
                 CaptionButton("M0 4L4 0H6L10 4V6L6 10H4L0 6Z M1 5L5 9L9 5L5 1Z M0 1L1 0L10 9L9 10Z", "HideViewer", Hide),
                 CaptionButton(Square, "Fullscreen", ToggleFull),
                 CaptionButton("M0 1L1 0L5 4L9 0L10 1L6 5L10 9L9 10L5 6L1 10L0 9L4 5Z", "Close", Close));
-            foreach (var item in commands.Children) { item.Height = Bar; item.Width = 38; }
+            foreach (var item in commands.Children) { item.Height = HeaderHeight; item.Width = DesktopHeaderButtonWidth; }
             commands.Spacing = 0;
-            header = new Border { Child = Split(drag, commands), Background = Surface, Height = Bar, VerticalAlignment = VerticalAlignment.Top };
+            header = new Border { Child = Split(drag, commands), Background = HeaderBg, BorderBrush = Edge, BorderThickness = new(0, 0, 0, BorderWidth), Height = HeaderHeight, VerticalAlignment = VerticalAlignment.Top };
             Content = header;
             SizeChanged += (_, _) => ArrangeSurface();
             PositionChanged += (_, _) => Remember();
@@ -150,7 +149,7 @@ public sealed partial class Shell
         {
             Remember();
             int Px(double value) => (int)Math.Round(value * RenderScaling);
-            surface?.Resize(header.IsVisible ? Px(Bar) : 0, Px(Bounds.Width), Px(Bounds.Height));
+            surface?.Resize(header.IsVisible ? Px(HeaderHeight) : 0, Px(Bounds.Width), Px(Bounds.Height));
         }
 
         internal bool TryAttach(Process child)

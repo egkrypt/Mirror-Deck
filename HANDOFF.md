@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 17:48 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 9d2a85c feat(settings): migrate viewer preferences and document the AI handoff
+Last updated: 2026-12-15 17:58 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 9ec4a1b docs: log session start on dev/1.2-beta
 
 ## Resume here
-- Current task: A3 — theme tokens — NOT STARTED
-- Exact next step: Start with src/MirrorDeck.App/Design.cs and src/MirrorDeck.Receiver/App.xaml. Save default and light screenshots, map existing role names to shared Core values and test both viewers. Follow the next-work table below. With hardware available, first run the B1–B3 and A1–A2 rows in docs/dev/TEST_CHECKLIST.md using artifacts/1.2/preview/MirrorDeck.App.exe.
+- Current task: A4 — private logs — NOT STARTED
+- Exact next step: Create src/MirrorDeck.Core/AppLog.cs (1 MiB rotation, bounded archives, privacy redaction, allowlisted fields), wire it into Receiver MainWindow.xaml.cs (AppendLogLine) and Avalonia ShellModel/Shell/Preferences ("Open logs folder"), and add LogTests.cs.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -55,7 +55,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | B3 | Device window | PARTIAL | Windows player header verified. Opt-in Android wrapper tested with a fixture. See remaining input and monitor checks. |
 | A1 | Session manager | PARTIAL | Shared lifetime, cancellation, window and state wired. Native event attribution, future recorder, clean feed and toolbar integration remain. |
 | A2 | Settings migration | DONE (not tested on real device) | Version 2 preserves global fields and saves hashed per-device views. See SettingsStore.cs, DeviceSettings.cs and SettingsTests.cs. |
-| A3 | Theme tokens | NOT STARTED | |
+| A3 | Theme tokens | DONE (not tested on real device) | ThemeTokens.cs, Design.cs, WindowChrome.cs, AndroidViewer.cs, ThemeManager.cs, App.xaml, PlayerOverlayWindow.xaml, ThemeTests.cs. OS High Contrast & live receiver theme switch pending manual check. |
 | A4 | Private logs | NOT STARTED | |
 | A5 | Shortcut registry | NOT STARTED | |
 | T1 | Tray and jump list | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 17:58 — Gemini
+- Did: Implemented A3 unified theme tokens in `src/MirrorDeck.Core/ThemeTokens.cs` (`ThemeCatalog.DefaultDark` and `DefaultLight`, WCAG contrast helper) and wired both Avalonia (`Design.cs`, `WindowChrome.cs`, `AndroidViewer.cs`, `Shell.cs`, `Devices.cs`, `Casting.cs`, `Preferences.cs`) and WPF (`ThemeManager.cs`, `App.xaml`, `PlayerOverlayWindow.xaml`, `PlayerWindow.cs`, `MainWindow.xaml.cs`, `DesktopReceiver.cs`, dialog XAMLs). Added live theme forwarding to `DesktopReceiver` and `ThemeTests.cs`.
+- Verified how: Release solution built with 0 warnings/errors. `Core.Tests` (including `ThemeTests`), `App.Tests`, `MirrorDeck.Tests`, `MirrorDeck.WindowTests`, preview staging, `--smoke`, and `linux-x64` cross-publish passed. Pixel comparison of pre/post A3 screenshots showed 0% diff on all 6 Avalonia captures and expected 0.4%–2.4% unified secondary/success/accent alignment on WPF captures (visually inspected `home.png`, `dark.png`, `device-bar.png`).
+- Not done / left: Manual Windows High Contrast and live desktop+receiver theme switching during an active AirPlay session remain in `TEST_CHECKLIST.md`. Next task is A4.
 ### 2026-12-15 17:48 — Gemini
 - Started by Gemini, state found: clean dev/1.2-beta at 9d2a85c, synced with origin, no stashes. Release solution build passed with 0 warnings/errors; Core.Tests and App.Tests passed. Spot-checked A2, A1, and B1 — code and statuses match. Continuing from Resume here with A3.
 - Verified how: `git status -sb`, `git log --oneline -20`, `dotnet build MirrorDeck.sln -c Release`, `dotnet run --project tests/MirrorDeck.Core.Tests -c Release`, `dotnet run --project tests/MirrorDeck.App.Tests -c Release`.

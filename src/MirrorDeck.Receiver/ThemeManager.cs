@@ -15,6 +15,9 @@ internal static partial class ThemeManager
     private const int DwmwaCaptionColor = 35;
     private const int DwmwaTextColor = 36;
 
+    public static ThemeTokens ActiveTokens { get; private set; } = ThemeCatalog.DefaultLight;
+    public static ThemePreference CurrentPreference { get; private set; } = ThemePreference.Dark;
+
     public static bool IsReducedMotion => !SystemParameters.ClientAreaAnimation;
 
     public static bool IsDarkEffective(ThemePreference pref)
@@ -29,9 +32,31 @@ internal static partial class ThemeManager
         };
     }
 
+    private static SolidColorBrush FreezeBrush(string hex)
+    {
+        if (!ThemeCatalog.TryParseColor(hex, out byte a, out byte r, out byte g, out byte b))
+            return Brushes.Transparent;
+        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
     public static void ApplyToApp(ThemePreference pref)
     {
+        CurrentPreference = pref;
         var res = Application.Current.Resources;
+        var tokens = ThemeCatalog.Resolve(pref, IsWindowsDarkTheme());
+        ActiveTokens = tokens;
+
+        res["Radius"] = new CornerRadius(tokens.Shape.ReceiverRadius);
+        res["BadgeRadius"] = new CornerRadius(tokens.Shape.BadgeRadius);
+        res["PageInset"] = new Thickness(tokens.Spacing.PagePadding);
+        res["CardInset"] = new Thickness(tokens.Spacing.CardPadding);
+        res["HeaderHeight"] = tokens.Header.Height;
+        res["HeaderButtonWidth"] = tokens.Header.ButtonWidth;
+        res["HeaderButtonHeight"] = tokens.Header.ButtonHeight;
+        res["AppFont"] = new FontFamily(tokens.Typography.ReceiverFontFamily);
+
         if (SystemParameters.HighContrast)
         {
             res["AppBgBrush"] = SystemColors.WindowBrush;
@@ -41,15 +66,54 @@ internal static partial class ThemeManager
             res["TextPrimaryBrush"] = SystemColors.WindowTextBrush;
             res["TextSecondaryBrush"] = SystemColors.GrayTextBrush;
             res["AccentBrush"] = SystemColors.HighlightBrush;
+            res["AccentTextBrush"] = SystemColors.HighlightTextBrush;
             res["SelectedBrush"] = SystemColors.ControlBrush;
             res["Action"] = SystemColors.HighlightBrush;
+            res["ActionHover"] = SystemColors.HighlightBrush;
             res["SuccessBrush"] = SystemColors.WindowTextBrush;
+            res["WarningBrush"] = SystemColors.WindowTextBrush;
+            res["ErrorBrush"] = SystemColors.WindowTextBrush;
+            res["Danger"] = SystemColors.HighlightBrush;
+            res["CloseHoverBrush"] = SystemColors.HighlightBrush;
+            res["HeaderBgBrush"] = SystemColors.WindowBrush;
+            res["HeaderTextBrush"] = SystemColors.WindowTextBrush;
+            res["VideoBgBrush"] = SystemColors.WindowBrush;
+            res["Sidebar"] = SystemColors.WindowBrush;
+            res["OverlayBgBrush"] = SystemColors.WindowBrush;
+            res["OverlayBorderBrush"] = SystemColors.ActiveBorderBrush;
+            res["OverlayTextBrush"] = SystemColors.WindowTextBrush;
+            res["OnSidebar"] = SystemColors.WindowTextBrush;
+            res["TrayHover"] = SystemColors.ControlBrush;
             return;
         }
 
-        string palette = IsDarkEffective(pref) ? "Dark" : "Light";
-        foreach (string role in new[] { "AppBg", "CardBg", "Surface", "BorderSubtle", "TextPrimary", "TextSecondary", "Accent", "Selected", "Success", "Warning", "Error" })
-            res[role + "Brush"] = res[palette + role];
+        var c = tokens.Colors;
+        res["AppBgBrush"] = FreezeBrush(c.Background);
+        res["CardBgBrush"] = FreezeBrush(c.Surface);
+        res["SurfaceBrush"] = FreezeBrush(c.SurfaceAlt);
+        res["BorderSubtleBrush"] = FreezeBrush(c.Border);
+        res["TextPrimaryBrush"] = FreezeBrush(c.Text);
+        res["TextSecondaryBrush"] = FreezeBrush(c.TextMuted);
+        res["AccentBrush"] = FreezeBrush(c.Accent);
+        res["AccentTextBrush"] = FreezeBrush(c.AccentText);
+        res["SelectedBrush"] = FreezeBrush(c.Selected);
+        res["Action"] = FreezeBrush(c.AccentFill);
+        res["ActionHover"] = FreezeBrush(c.AccentHover);
+        res["SuccessBrush"] = FreezeBrush(c.Success);
+        res["WarningBrush"] = FreezeBrush(c.Warning);
+        res["ErrorBrush"] = FreezeBrush(c.Danger);
+        res["Danger"] = FreezeBrush(c.DangerFill);
+        res["CloseHoverBrush"] = FreezeBrush(c.CloseHover);
+        res["HeaderBgBrush"] = FreezeBrush(c.HeaderBackground);
+        res["HeaderTextBrush"] = FreezeBrush(c.HeaderText);
+        res["VideoBgBrush"] = FreezeBrush(c.VideoBackground);
+        res["Sidebar"] = FreezeBrush(c.OverlayBackground);
+        res["OverlayBgBrush"] = FreezeBrush(c.OverlayBackground);
+        res["OverlayBorderBrush"] = FreezeBrush(c.OverlayBorder);
+        res["OverlayTextBrush"] = FreezeBrush(c.OverlayText);
+        res["OnSidebar"] = FreezeBrush(c.OverlayText);
+        res["RailSecondary"] = FreezeBrush(c.OverlayMuted);
+        res["TrayHover"] = FreezeBrush(c.OverlayHover);
     }
 
     public static void ApplyWindowBackdrop(Window window, ThemePreference pref)
@@ -64,16 +128,15 @@ internal static partial class ThemeManager
         if (Environment.OSVersion.Version.Build >= 22000)
         {
             // Keep system caption buttons, snapping and high contrast on the receiver.
-            int CaptionColor(string role)
+            static int CaptionColor(string hex)
             {
-                if (SystemParameters.HighContrast || window.TryFindResource(role) is not SolidColorBrush brush)
+                if (SystemParameters.HighContrast || !ThemeCatalog.TryParseColor(hex, out _, out byte r, out byte g, out byte b))
                     return -1; // DWMWA_COLOR_DEFAULT
-                var c = brush.Color;
-                return c.R | (c.G << 8) | (c.B << 16);
+                return r | (g << 8) | (b << 16);
             }
-            string palette = dark == 1 ? "Dark" : "Light";
-            int background = CaptionColor(palette + "AppBg");
-            int foreground = CaptionColor(palette + "TextPrimary");
+            var tokens = ThemeCatalog.Resolve(pref, IsWindowsDarkTheme());
+            int background = CaptionColor(tokens.Colors.HeaderBackground);
+            int foreground = CaptionColor(tokens.Colors.HeaderText);
             _ = DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref background, sizeof(int));
             _ = DwmSetWindowAttribute(hwnd, DwmwaTextColor, ref foreground, sizeof(int));
             int round = 2;

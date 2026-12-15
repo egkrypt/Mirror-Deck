@@ -52,3 +52,8 @@ Record the exact revision, platform, source model, connection type and observed 
 - [ ] On a test Windows account, upgrade a 1.0 or 1.1 install with a trusted device. Confirm settings, pairing, history and placement survive. Never include real settings or trust files in Git.
 - [ ] Remember two Apple devices. Give each a different zoom, rotation and scale mode. Close one in fullscreen and one normally. Restart Mirror Deck, reconnect each and confirm its picture. Test one-time approval separately and verify the app saves no view for the unremembered sender.
 - [ ] Forget a device from each UI, including during a cast. Reconnect and check the defaults and approval prompt. Clear all trust from the Windows receiver and verify old view choices are gone.
+
+## A3
+
+- [x] Automated screenshot parity: Avalonia Dark/Light captures showed 0% pixel diff; WPF Light/Dark and device header bar visually verified via `MirrorDeck.WindowTests`.
+- [ ] Enable Windows High Contrast and verify both Avalonia and WPF receiver windows remain legible. Switch Dark/Light/System in Settings while a Windows receiver player is open and verify live update.

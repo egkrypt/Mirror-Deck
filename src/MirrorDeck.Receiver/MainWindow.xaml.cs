@@ -858,7 +858,7 @@ public partial class MainWindow : Window
         var label = device.Mode switch { ReceiverMode.AndroidUsb => "Android USB", ReceiverMode.AndroidWifi => "Android Wi-Fi", _ => device.Mode.ToString() };
         details.Children.Add(new TextBlock { Text = $"{label} · {(active ? "Connected" : "Offline")} · Last connected {device.LastSeenUtc.LocalDateTime:g}", TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("TextSecondaryBrush") });
         row.Children.Add(details);
-        return new Border { Child = row, Padding = new Thickness(16), CornerRadius = new CornerRadius(6), Background = (Brush)FindResource("CardBgBrush") };
+        return new Border { Child = row, Padding = (Thickness)FindResource("CardInset"), CornerRadius = (CornerRadius)FindResource("Radius"), Background = (Brush)FindResource("CardBgBrush") };
     }
 
     // Navigation & smooth page transition

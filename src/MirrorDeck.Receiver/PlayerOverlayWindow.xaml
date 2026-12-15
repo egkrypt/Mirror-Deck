@@ -3,29 +3,29 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False"
-        FontFamily="Segoe UI Variable Text, Segoe UI">
+        FontFamily="{DynamicResource AppFont}">
     <Grid x:Name="RootGrid" Background="{StaticResource HitSurface}" MouseMove="OnOverlayMouseMove" MouseDown="OnOverlayMouseDown" MouseLeftButtonUp="EndPictureDrag" MouseWheel="OnPictureWheel">
         <!-- Top-left Live Stats HUD (Ctrl+I) -->
         <Border x:Name="StatsHud" Visibility="Collapsed"
                 HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,46,16,0"
-                Background="{StaticResource Sidebar}" BorderBrush="{StaticResource TrayHover}" BorderThickness="1"
-                CornerRadius="{StaticResource Radius}" Padding="14,10">
+                Background="{DynamicResource OverlayBgBrush}" BorderBrush="{DynamicResource OverlayBorderBrush}" BorderThickness="1"
+                CornerRadius="{DynamicResource Radius}" Padding="14,10">
             <StackPanel>
-                <TextBlock x:Name="StatsHeader" Text="Live Stream Stats" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource OnSidebar}" />
-                <TextBlock x:Name="StatsBody" FontFamily="Consolas" FontSize="12" Foreground="{StaticResource OnSidebar}" Margin="0,4,0,0" />
+                <TextBlock x:Name="StatsHeader" Text="Live Stream Stats" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource OverlayTextBrush}" />
+                <TextBlock x:Name="StatsBody" FontFamily="Consolas" FontSize="12" Foreground="{DynamicResource OverlayTextBrush}" Margin="0,4,0,0" />
             </StackPanel>
         </Border>
 
         <Canvas ClipToBounds="True" SizeChanged="HeaderBoundsChanged" Panel.ZIndex="4">
-            <Border x:Name="TopBar" Height="34" Background="{DynamicResource CardBgBrush}"
+            <Border x:Name="TopBar" Height="{DynamicResource HeaderHeight}" Background="{DynamicResource HeaderBgBrush}"
                     BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="0,0,0,1">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <StackPanel.Resources>
                             <Style TargetType="Button">
-                                <Setter Property="Width" Value="40"/>
-                                <Setter Property="Height" Value="32"/>
-                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                <Setter Property="Width" Value="{DynamicResource HeaderButtonWidth}"/>
+                                <Setter Property="Height" Value="{DynamicResource HeaderButtonHeight}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource HeaderTextBrush}"/>
                                 <Setter Property="Background" Value="Transparent"/>
                                 <Setter Property="Template">
                                     <Setter.Value>
@@ -44,13 +44,36 @@
                             </Style>
                         </StackPanel.Resources>
                         <Button x:Name="MinimizeDevice" Click="OnMinimize" ToolTip="Minimize (Ctrl+M)" AutomationProperties.Name="Minimize device">
-                            <Path Stroke="{DynamicResource TextPrimaryBrush}" Data="M0 5 H10"/>
+                            <Path Stroke="{DynamicResource HeaderTextBrush}" Data="M0 5 H10"/>
                         </Button>
                         <Button x:Name="HideDevice" Click="OnHide" ToolTip="Hide without disconnecting (Ctrl+H)" AutomationProperties.Name="Hide device">
-                            <Path Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.25" Data="M0 7 Q7 -3 14 7 Q7 17 0 7 M1 0 L13 14 M5 7 A2 2 0 1 1 9 7 A2 2 0 1 1 5 7"/>
+                            <Path Stroke="{DynamicResource HeaderTextBrush}" StrokeThickness="1.25" Data="M0 7 Q7 -3 14 7 Q7 17 0 7 M1 0 L13 14 M5 7 A2 2 0 1 1 9 7 A2 2 0 1 1 5 7"/>
                         </Button>
                         <Button x:Name="CloseDevice" Click="OnDisconnectClick" ToolTip="Disconnect this device (Ctrl+W)" AutomationProperties.Name="Disconnect device">
-                            <Path Stroke="{DynamicResource TextPrimaryBrush}" Data="M0 0 L10 10 M0 10 L10 0"/>
+                            <Button.Style>
+                                <Style TargetType="Button">
+                                    <Setter Property="Width" Value="{DynamicResource HeaderButtonWidth}"/>
+                                    <Setter Property="Height" Value="{DynamicResource HeaderButtonHeight}"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource HeaderTextBrush}"/>
+                                    <Setter Property="Background" Value="Transparent"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="Button">
+                                                <Border x:Name="Field" Background="{TemplateBinding Background}">
+                                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter TargetName="Field" Property="Background" Value="{DynamicResource CloseHoverBrush}"/>
+                                                        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </Button.Style>
+                            <Path Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" Data="M0 0 L10 10 M0 10 L10 0"/>
                         </Button>
                     </StackPanel>
                     <Border Background="Transparent" Padding="10,0,4,0"
@@ -59,10 +82,10 @@
                         <DockPanel VerticalAlignment="Center">
                             <Path Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Margin="0,0,8,0" Data="M1 1 H11 V16 H1 Z M5 13 H7"/>
                             <TextBlock x:Name="RecordingBadge" Foreground="{DynamicResource ErrorBrush}" Text="●" Margin="0,0,6,0" Visibility="Collapsed" AutomationProperties.Name="Recording"/>
-                            <Border DockPanel.Dock="Right" Background="{DynamicResource SelectedBrush}" CornerRadius="5" Padding="6,2" Margin="8,0">
-                                <TextBlock x:Name="Transport" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11"/>
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource SelectedBrush}" CornerRadius="{DynamicResource BadgeRadius}" Padding="6,2" Margin="8,0">
+                                <TextBlock x:Name="Transport" Foreground="{DynamicResource HeaderTextBrush}" FontSize="11"/>
                             </Border>
-                            <TextBlock x:Name="DeviceTitle" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="DeviceTitle" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource HeaderTextBrush}" FontWeight="SemiBold"/>
                         </DockPanel>
                     </Border>
                 </DockPanel>
@@ -71,16 +94,16 @@
         <!-- Toast notification (e.g. screenshot saved) -->
         <Border x:Name="ToastBadge" Visibility="Collapsed"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,56,0,0"
-                Background="{StaticResource Sidebar}" BorderBrush="{StaticResource TrayHover}" BorderThickness="1"
-                CornerRadius="{StaticResource Radius}" Padding="14,8">
-            <TextBlock x:Name="ToastText" Foreground="White" FontSize="13" TextWrapping="Wrap" />
+                Background="{DynamicResource OverlayBgBrush}" BorderBrush="{DynamicResource OverlayBorderBrush}" BorderThickness="1"
+                CornerRadius="{DynamicResource Radius}" Padding="14,8">
+            <TextBlock x:Name="ToastText" Foreground="{DynamicResource OverlayTextBrush}" FontSize="13" TextWrapping="Wrap" />
         </Border>
 
         <!-- Bottom floating auto-hiding toolbar -->
         <Border x:Name="FloatingToolbar" Opacity="0"
                 HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="10,0,10,16"
-                Background="{StaticResource Sidebar}" BorderBrush="{StaticResource TrayHover}" BorderThickness="1"
-                CornerRadius="{StaticResource Radius}" Padding="10,6">
+                Background="{DynamicResource OverlayBgBrush}" BorderBrush="{DynamicResource OverlayBorderBrush}" BorderThickness="1"
+                CornerRadius="{DynamicResource Radius}" Padding="10,6">
 
             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Header" ToolTip="Show or hide device name (H)" Click="OnHeaderClick" Style="{DynamicResource OverlayButton}"/>
@@ -126,7 +149,7 @@
                     <Slider x:Name="VolumeSlider" Width="128" Minimum="0" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
                             VerticalAlignment="Center" Margin="2,0,8,0" ValueChanged="OnVolumeChanged"
                             AutomationProperties.Name="Audio volume percent" />
-                    <TextBlock Width="42" VerticalAlignment="Center" Foreground="{StaticResource OnSidebar}" Text="{Binding ElementName=VolumeSlider, Path=Value, StringFormat={}{0:0}%}"/>
+                    <TextBlock Width="42" VerticalAlignment="Center" Foreground="{DynamicResource OverlayTextBrush}" Text="{Binding ElementName=VolumeSlider, Path=Value, StringFormat={}{0:0}%}"/>
                 </StackPanel>
 
                 <Button Content="Disconnect" Click="OnDisconnectClick"
@@ -139,8 +162,8 @@
                ToolTip="Drag to resize the video window. Drag the picture to move it.">
             <Thumb.Template>
                 <ControlTemplate TargetType="Thumb">
-                    <Border Background="{StaticResource Sidebar}" CornerRadius="6,0,0,0" Opacity="0.86">
-                        <Path Stroke="{StaticResource OnSidebar}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                    <Border Background="{DynamicResource OverlayBgBrush}" CornerRadius="6,0,0,0" Opacity="0.86">
+                        <Path Stroke="{DynamicResource OverlayTextBrush}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                               Data="M 6,20 L 20,6 M 13,20 L 20,13 M 19,20 L 20,19"/>
                     </Border>
                 </ControlTemplate>

@@ -41,8 +41,8 @@ public sealed partial class Shell
     {
         var button = Named(new Button
         {
-            Content = Symbol(geometry), Width = 46, Height = 40,
-            Background = Brushes.Transparent, Foreground = TextColor,
+            Content = Symbol(geometry), Width = TitleBarButtonWidth, Height = TitleBarHeight,
+            Background = Brushes.Transparent, Foreground = HeaderText,
             Padding = new(0), CornerRadius = new(0), BorderThickness = new(0),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
@@ -61,8 +61,8 @@ public sealed partial class Shell
         void Paint(bool hover)
         {
             bool close = key == "Close";
-            button.Background = hover ? close ? Brush.Parse("#C42B1C") : Edge : Brushes.Transparent;
-            button.Foreground = hover && close ? Brushes.White : TextColor;
+            button.Background = hover ? close ? CloseHover : Edge : Brushes.Transparent;
+            button.Foreground = hover && close ? AccentText : HeaderText;
         }
         button.PointerEntered += (_, _) => Paint(true);
         button.PointerExited += (_, _) => Paint(false);
@@ -73,8 +73,8 @@ public sealed partial class Shell
 
     private Control TitleBar()
     {
-        var brand = Row(new Image { Source = brandMark, Width = 24, Height = 24 }, Label(T("App"), Body, true));
-        brand.Margin = new(16, 0);
+        var brand = Row(new Image { Source = brandMark, Width = 24, Height = 24 }, Label(T("App"), Body, true, HeaderText));
+        brand.Margin = new(CardPadding, 0);
         var drag = new Border { Background = Bg, Child = brand };
         void ToggleSize() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
         drag.PointerPressed += (_, e) =>
@@ -90,6 +90,6 @@ public sealed partial class Shell
             maximize,
             CaptionButton("M0 1L1 0L5 4L9 0L10 1L6 5L10 9L9 10L5 6L1 10L0 9L4 5Z", "Close", Close));
         commands.Spacing = 0;
-        return new Border { Background = Bg, BorderBrush = Edge, BorderThickness = new(0, 0, 0, 1), Child = Split(drag, commands) };
+        return new Border { Background = Bg, BorderBrush = Edge, BorderThickness = new(0, 0, 0, BorderWidth), Child = Split(drag, commands) };
     }
 }

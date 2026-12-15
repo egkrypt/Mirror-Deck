@@ -8,7 +8,7 @@ public sealed partial class Shell
     private Control StatusChip(string status) =>
         new Border
         {
-            Background = Bg, Padding = new(10, 4), CornerRadius = new(16), VerticalAlignment = VerticalAlignment.Center,
+            Background = Bg, Padding = new(10, 4), CornerRadius = new(PillRadius), VerticalAlignment = VerticalAlignment.Center,
             Child = Label((status switch { "Ready" => "✓ ", "Off" => "○ ", "Checking" => "◌ ", _ => "! " }) + T(status),
                 Caption, false, status == "Ready" ? Green : Sub)
         };
@@ -22,14 +22,14 @@ public sealed partial class Shell
         if (id == "HDMI" || (id == "AirPlay" && smart != true))
             return Card(Split(Stack(Row(title, StatusChip(status)), hint), actions));
         var content = Stack(Split(title, StatusChip(status)), hint, actions);
-        content.Spacing = 12;
+        content.Spacing = SectionGap;
         return Card(content);
     }
 
     private Control DevicesPanel()
     {
         var content = Stack();
-        content.Spacing = 12;
+        content.Spacing = SectionGap;
         if (Platform.Available)
         {
             content.Children.Add(Label(T("Wireless"), Heading, true));
