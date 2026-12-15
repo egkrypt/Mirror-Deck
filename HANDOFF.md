@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:58 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 5914ff1 docs(research): document Google Cast receiver authentication constraints (Z1)
+Last updated: 2026-12-15 21:02 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 38278ed docs(research): document Windows MiracastReceiver API and packaging constraints (Z2)
 
 ## Resume here
-- Current task: Z3 — Rooted Android `FLAG_SECURE` opt-in research — NOT STARTED
-- Exact next step: Write `docs/dev/research/android-secure-windows.md` covering Android 12+ `FLAG_SECURE` / `SurfaceControl` behavior, no-DRM-bypass policy, and security tradeoffs; update `HANDOFF.md`, commit & push.
+- Current task: Z4 — Research only: PC audio & microphone routed to phone — NOT STARTED
+- Exact next step: Write `docs/dev/research/pc-audio-to-phone.md` evaluating ADB `AudioTrack` loopback, Bluetooth HFP/A2DP, USB AOA, and Android microphone injection limits; update `HANDOFF.md`, commit & push, then hand back to plan Phase P13–P15 (`D1–D3`).
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -95,7 +95,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | X1 | AirPlay video | DEFERRED | docs/dev/research/airplay-video-hls.md. UxPlay 1.74 `-hls` relies on GStreamer `playbin`; Mirror Deck intentionally builds without GStreamer (FFmpeg 7.1 LGPL + D3D11VA) and sets AirPlay feature bit 0 off. Screen Mirroring and Audio-Only AirPlay remain supported. |
 | Z1 | Cast research | DONE (not implemented) | docs/dev/research/google-cast.md. Official Google Cast senders require Cast Root CA TLS attestation (`tp.deviceauth`); deferred to avoid unauthorized certificate spoofing. |
 | Z2 | Miracast | DONE (not tested on real device) | src/MirrorDeck.Miracast/MiracastController.cs, docs/dev/research/miracast.md. Evaluated `Windows.Media.Miracast.MiracastReceiver` capability probe, Windows Wireless Display conflict detection, and `0x80073D54` package identity behavior; physical Miracast Wi-Fi hardware test pending. |
-| Z3 | Secure screens | NOT STARTED | |
+| Z3 | Secure screens | DONE (not implemented) | docs/dev/research/android-secure-windows.md. Researched Android 12+ `SurfaceFlinger` `FLAG_SECURE` enforcement; intentionally not implemented to preserve banking/authenticator security and never defeat DRM. |
 | Z4 | Audio return research | NOT STARTED | |
 | D1 | Features | NOT STARTED | |
 | D2 | Wiki | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 21:02 — Gemini
+- Did: Completed Z3 Android `FLAG_SECURE` research spike (`docs/dev/research/android-secure-windows.md`) documenting Android 12+ `SurfaceFlinger` restrictions and our explicit no-DRM-bypass / no-root-hook policy.
+- Verified how: Architecture & security review; no code changes required.
+- Not done / left: FAQ/Troubleshooting user explanation will be included in D2 Wiki documentation. Next task is Z4.
 ### 2026-12-15 20:58 — Gemini
 - Did: Completed Z2 Windows `MiracastReceiver` evaluation grounded in `src/MirrorDeck.Miracast/MiracastController.cs` (`InspectCapability`, `RunSessionDiagnosticAsync`, `SharedD3DSurface`, and Windows Wireless Display conflict/MSIX constraints) in `docs/dev/research/miracast.md`.
 - Verified how: Inspected `MiracastController.cs` and verified existing integration compiles cleanly (`MirrorDeck.Miracast.dll` in Release builds).
