@@ -1,6 +1,6 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 17:46 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: b7ffdcb feat(core): scope cast windows and cancellation to individual sessions (before this entry)
+Last updated: 2026-12-15 17:48 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 9d2a85c feat(settings): migrate viewer preferences and document the AI handoff
 
 ## Resume here
 - Current task: A3 — theme tokens — NOT STARTED
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 17:48 — Gemini
+- Started by Gemini, state found: clean dev/1.2-beta at 9d2a85c, synced with origin, no stashes. Release solution build passed with 0 warnings/errors; Core.Tests and App.Tests passed. Spot-checked A2, A1, and B1 — code and statuses match. Continuing from Resume here with A3.
+- Verified how: `git status -sb`, `git log --oneline -20`, `dotnet build MirrorDeck.sln -c Release`, `dotnet run --project tests/MirrorDeck.Core.Tests -c Release`, `dotnet run --project tests/MirrorDeck.App.Tests -c Release`.
+- Not done / left: A3 through D3.
 ### 2026-12-15 17:46 — Codex
 - Did: Implemented A2 in src/MirrorDeck.Core/SettingsStore.cs and DeviceSettings.cs. Upgrades keep the original global keys, unknown fields, trust records and placements. The Devices section stores a separate rotation, Fit/Fill/Stretch mode and zoom for remembered AirPlay and Miracast senders. Forget and Clear all remove the view. Fullscreen preserves the previous windowed view. The desktop Settings page warns about a newer file and leaves it untouched.
 - Did: Extended HANDOFF.md with a takeover guide, implementation order and links to the next source files. See b7ffdcb for A1 and the earlier entries for work that predates this session.
