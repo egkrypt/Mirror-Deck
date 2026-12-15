@@ -83,6 +83,12 @@ class Check
                    if ((string)((Button)ov.FindName("ZoomBtn")).Content != label) throw new Exception("Zoom");
                }
                Console.WriteLine("Volume, fit, fill, stretch and zoom controls OK");
+               var remembered = new DeviceView(90, 2, 175);
+               type.GetMethod("RestoreView").Invoke(pl, [remembered]);
+               DeviceView Saved() => (DeviceView)type.GetProperty("SavedView").GetValue(pl);
+               if (Saved() != remembered || (string)((Button)ov.FindName("ZoomBtn")).Content != "175%" ||
+                   (string)((Button)ov.FindName("FillModeBtn")).Content != "Stretch")
+                   throw new Exception("Saved viewer preferences did not reach toolbar");
                type.GetMethod("ToggleTopmost").Invoke(pl, null);
                void ClickDevice(string name) => ((Button)ov.FindName(name)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                var header = (Border)ov.FindName("TopBar");
@@ -101,6 +107,7 @@ class Check
                await Task.Delay(150);
                if (header.Visibility != Visibility.Collapsed || pl.WindowState != WindowState.Maximized)
                     throw new Exception("Fullscreen title should be hidden");
+               if (Saved() != remembered) throw new Exception("Fullscreen reset saved view");
                ClickDevice("MinimizeDevice");
                if (pl.IsVisible || ov.IsVisible) throw new Exception("Fullscreen minimize must hide");
                type.GetMethod("RestoreDevice", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(pl, null);
@@ -108,6 +115,7 @@ class Check
                await Task.Delay(120);
                if (header.Visibility != Visibility.Visible || pl.WindowState != WindowState.Normal)
                     throw new Exception("Fullscreen restore failed");
+               if (Saved() != remembered) throw new Exception("Fullscreen reset saved view");
                ClickDevice("MinimizeDevice");
                if (pl.WindowState != WindowState.Minimized) throw new Exception("Minimize failed");
                await Task.Delay(100);

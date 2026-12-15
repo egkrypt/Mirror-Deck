@@ -235,6 +235,22 @@ internal sealed partial class PlayerWindow : Window
         ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
     }
 
+    public void RestoreView(DeviceView view)
+    {
+        var safe = view.Validated();
+        rotationDegrees = safe.Rotation;
+        fillMode = safe.Fill;
+        zoomPercent = safe.Zoom;
+        overlay.SetFillModeState(fillMode);
+        overlay.SetZoom(zoomPercent);
+    }
+
+    public DeviceView SavedView => new(rotationDegrees, isFullscreen ? priorFill : fillMode,
+        isFullscreen ? priorZoom : zoomPercent);
+
+    internal VideoSettingsDto VideoSettings(AppSettings settings) =>
+        settings.ToVideoSettingsDto(rotationDegrees, fillMode, zoomPercent);
+
     public void SetMix(float volume, bool muted) => overlay.SetMix(volume, muted);
 
     public void ChangeZoom(int delta)

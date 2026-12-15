@@ -91,6 +91,8 @@ public sealed partial class Shell
                 if (TrySave()) Notify("Saved");
             }, true))),
             Card(Stack(Label(T("Performance"), Heading, true), Label(T("PerformanceHint")), PerformanceFlyout())));
+        if (Settings.SettingsVersion > SettingsStore.CurrentVersion)
+            controls.Children.Insert(0, Card(Label(T("SettingsNewer"))));
         if (Platform.Available)
             controls.Children.Add(Card(Stack(Label(T("Network"), Heading, true), Label(T(Platform.PrivateNetwork ? "Private" : "Public")),
                 Label(T("AdvancedHint")), ActionButton(T("Advanced"), () => _ = Receive(ReceiverAction.Advanced)))));

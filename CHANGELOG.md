@@ -4,6 +4,7 @@
 
 ### Changed
 
+- Remembered AirPlay and Miracast devices keep separate zoom, rotation and Fit, Fill or Stretch choices on Windows. Forgetting the device clears its view preferences. The settings screen warns when a newer version owns the file.
 - A single session now owns each cast's window and tracks its connection, audio and recording state. While a cast is starting or stopping, a second request cannot claim its slot.
 
 ### Fixed

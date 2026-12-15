@@ -110,6 +110,11 @@ public sealed partial class Shell
 #else
                     await Task.CompletedTask;
 #endif
+                    if (ok && remove)
+                    {
+                        Settings.ForgetView(device.Mode, device.DeviceId);
+                        TrySave();
+                    }
                     CloseDetails();
                     Refresh();
                     if (!ok) Notify("Failed");

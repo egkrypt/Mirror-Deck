@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace MirrorDeck.Core;
 
-public sealed class AppSettings
+public sealed partial class AppSettings
 {
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
     public string DisplayName { get; set; } = Environment.MachineName;
@@ -114,6 +114,7 @@ public sealed class AppSettings
 
 public sealed class SettingsStore : ISettingsStore
 {
+    public const int CurrentVersion = 2;
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -138,13 +139,21 @@ public sealed class SettingsStore : ISettingsStore
             if (File.Exists(SettingsPath))
             {
                 string json = File.ReadAllText(SettingsPath);
-                var loaded = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions);
+                using var document = JsonDocument.Parse(json);
+                var root = document.RootElement;
+                if (root.ValueKind == JsonValueKind.Object &&
+                    root.TryGetProperty(nameof(AppSettings.SettingsVersion), out var version) &&
+                    version.ValueKind == JsonValueKind.Number && version.TryGetInt32(out var number) && number > CurrentVersion)
+                    return new AppSettings { SettingsVersion = number };
+                var loaded = root.Deserialize<AppSettings>(JsonOptions);
                 if (loaded is not null)
                 {
                     if (string.IsNullOrWhiteSpace(loaded.DisplayName))
                         loaded.DisplayName = Environment.MachineName;
                     // Old troubleshooting overrides persisted indefinitely, even after upgrades.
                     if (loaded.SettingsVersion == 0) loaded.ForceSoftwareDecode = false;
+                    if (loaded.SettingsVersion < CurrentVersion) loaded.SettingsVersion = CurrentVersion;
+                    loaded.Devices ??= new();
                     if (!Enum.IsDefined(loaded.Preset)) loaded.Preset = QualityPreset.Balanced;
                     if (!Enum.IsDefined(loaded.Theme)) loaded.Theme = ThemePreference.Dark;
                     loaded.AdbPath ??= "";
@@ -159,7 +168,7 @@ public sealed class SettingsStore : ISettingsStore
         {
             // Fall back to safe defaults if file is corrupted or unreadable
         }
-        return new AppSettings();
+        return new AppSettings { SettingsVersion = CurrentVersion };
     }
 
     private static readonly object WriteLock = new();
@@ -171,7 +180,9 @@ public sealed class SettingsStore : ISettingsStore
 
     private void WriteSettings(AppSettings settings)
     {
-        settings.SettingsVersion = 1;
+        // Preserve files from a later release when opening an older preview.
+        if (settings.SettingsVersion > CurrentVersion) return;
+        settings.SettingsVersion = CurrentVersion;
         Directory.CreateDirectory(DataDirectory);
         string temp = SettingsPath + ".tmp";
         File.WriteAllText(temp, JsonSerializer.Serialize(settings, JsonOptions));

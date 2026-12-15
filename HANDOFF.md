@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 17:41 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 0766ad8 docs: resume the session manager from the verified 1.2 checkpoint (before this entry)
+Last updated: 2026-12-15 17:46 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: b7ffdcb feat(core): scope cast windows and cancellation to individual sessions (before this entry)
 
 ## Resume here
-- Current task: A2 — versioned settings — NOT STARTED
-- Exact next step: In src/MirrorDeck.Core/SettingsStore.cs add a v2 per-device section while preserving global and unknown legacy values. Test migration, device removal and reconnect with temporary data. Keep trust and control permissions out of preferences.
+- Current task: A3 — theme tokens — NOT STARTED
+- Exact next step: Start with src/MirrorDeck.App/Design.cs and src/MirrorDeck.Receiver/App.xaml. Save default and light screenshots, map existing role names to shared Core values and test both viewers. Follow the next-work table below. With hardware available, first run the B1–B3 and A1–A2 rows in docs/dev/TEST_CHECKLIST.md using artifacts/1.2/preview/MirrorDeck.App.exe.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -33,14 +33,28 @@ dotnet run --project tests/MirrorDeck.App.Tests -c Release
 - Build: PowerShell 7, `. ./scripts/dev-env.ps1`, `dotnet build MirrorDeck.sln -c Release`, `./scripts/stage-preview.ps1`. Run: artifacts/1.2/preview/MirrorDeck.App.exe (the 1.1 preview is preserved). Tests: `./scripts/run-all-tests.ps1` plus tests/MirrorDeck.Core.Tests and tests/MirrorDeck.App.Tests via dotnet run.
 - App data / settings location: %LOCALAPPDATA%\MirrorDeck\settings.json, Windows DPAPI pairing records. Linux XDG config and data under MirrorDeck. Keep build tools and outputs in .deps, .dotnet and artifacts.
 
+## What to work on next
+
+| Order | Start in | Next action and evidence |
+| --- | --- | --- |
+| Hardware as soon as available | [Device checklist](docs/dev/TEST_CHECKLIST.md) | Run the staged preview on a private LAN. Check AirPlay approval and audio, Samsung USB and Wi-Fi, disconnect, reconnect, fullscreen and per-device view choices. Reopen B1, B2 or B3 for failures and record the reproduction with no personal data. |
+| A3 · Themes | [Avalonia design](src/MirrorDeck.App/Design.cs), [WPF palette](src/MirrorDeck.Receiver/App.xaml), [theme manager](src/MirrorDeck.Receiver/ThemeManager.cs) | Capture the existing default look first. Map the two palettes to shared named values in Core. Preserve OS high contrast and the light sidebar. Replace inline colors and control dimensions in both viewer headers. Compare screenshots and run window tests. |
+| A4 · Logs | [Receiver](src/MirrorDeck.Receiver/MainWindow.xaml.cs), [Settings panel](src/MirrorDeck.App/Preferences.cs) | Reuse the 1 MiB rotation behavior in AppendLogLine. Share a bounded logger with the desktop. Allow only safe fields, add Open logs folder and test rotation, access failure and redaction. |
+| A5 · Shortcuts | [Desktop viewer](src/MirrorDeck.App/AndroidViewer.cs), [Windows player](src/MirrorDeck.Receiver/PlayerWindow.cs), [settings](src/MirrorDeck.Core/SettingsStore.cs) | Move shortcut handling to a shared action registry with configurable bindings, conflicts, reset and focus tests. Avoid sending viewer shortcuts to a controlled phone. |
+| T1, then F1 | [IPC](src/MirrorDeck.App/InstanceChannel.cs), [commands](src/MirrorDeck.App/Receiving.cs), [connection help](src/MirrorDeck.App/ConnectionHelp.cs) | Reuse existing forwarded actions and the current session snapshot. Keep only one tray icon. Cover empty state, hide, restore, quit, launch forwarding and private diagnostics. |
+| Later | [Roadmap §§6–17](docs/dev/ROADMAP_1.2.md) | Continue V, R, C, M, N, W, X, Z, D in order. Preserve 1.0 and 1.1 functionality. Defer version bump, Wiki publication and releases until their assigned tasks and acceptance checks. |
+
 ## Task status
+
+The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have older, narrower implementations, including screenshots, recording, quality presets, pairing and update checks. Inspect those before adding code.
+
 | ID | Task | Status | Notes / key files |
 |----|------|--------|-------------------|
 | B1 | AirPlay lifecycle and IPC | DONE (not tested on real device) | Receiving.cs, DesktopReceiver.cs, ChildJob.cs, InstanceChannel.cs. Verify physical LAN and adb as listed. |
 | B2 | Connection reliability | PARTIAL | LAN registration verified, phones pending. ConnectionHelp.cs and dnssd_publisher.cpp. |
 | B3 | Device window | PARTIAL | Windows player header verified. Opt-in Android wrapper tested with a fixture. See remaining input and monitor checks. |
 | A1 | Session manager | PARTIAL | Shared lifetime, cancellation, window and state wired. Native event attribution, future recorder, clean feed and toolbar integration remain. |
-| A2 | Settings migration | NOT STARTED | |
+| A2 | Settings migration | DONE (not tested on real device) | Version 2 preserves global fields and saves hashed per-device views. See SettingsStore.cs, DeviceSettings.cs and SettingsTests.cs. |
 | A3 | Theme tokens | NOT STARTED | |
 | A4 | Private logs | NOT STARTED | |
 | A5 | Shortcut registry | NOT STARTED | |
@@ -97,11 +111,17 @@ dotnet run --project tests/MirrorDeck.App.Tests -c Release
 
 
 - A1 uses an immutable Core snapshot for cross-thread reads. Session<TWindow> stays with its owning dispatcher. See src/MirrorDeck.Core/SessionManager.cs and tests/MirrorDeck.Core.Tests/SessionTests.cs. Existing engine events in EngineProtocol.cs lack a reliable run ID on all responses, so a fresh managed ID protects managed callbacks only.
+- A2 keeps global settings at the JSON root. See [the store](src/MirrorDeck.Core/SettingsStore.cs) and [migration tests](tests/MirrorDeck.Core.Tests/SettingsTests.cs). The older store preserves unknown values via JsonExtensionData. Devices keys hash the mode and identifier together. These hashes can be linked across sessions, so exclude them from logs and exports. No trust or control permission is granted by a preference.
 ## Known issues / bugs found
 - B1 reproduced before edits. On 0adc0e5 open Devices → Start receiving, then close the Windows receiver. An isolated source copy with temp data, loopback and timed close recorded the same shell PID 6116 visible → hidden → visible and receiver counts 0 → 1 → 0 (artifacts/1.2/repro/out/trace.txt). Shell.Receive explicitly hid Avalonia, awaited WindowsPlatform.OpenAsync launching Receiver.exe --receive-airplay, then showed Avalonia. No UAC or restart was needed.
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 17:46 — Codex
+- Did: Implemented A2 in src/MirrorDeck.Core/SettingsStore.cs and DeviceSettings.cs. Upgrades keep the original global keys, unknown fields, trust records and placements. The Devices section stores a separate rotation, Fit/Fill/Stretch mode and zoom for remembered AirPlay and Miracast senders. Forget and Clear all remove the view. Fullscreen preserves the previous windowed view. The desktop Settings page warns about a newer file and leaves it untouched.
+- Did: Extended HANDOFF.md with a takeover guide, implementation order and links to the next source files. See b7ffdcb for A1 and the earlier entries for work that predates this session.
+- Verified how: Release solution built with zero warnings or errors. Core migration and isolation tests, App tests, WPF toolbar and fullscreen tests passed. Linux x64 self-contained cross-publish succeeded on Windows. The Windows suite passed, including native replay, parser smoke tests, job cleanup, viewer fixture and ten AirPlay loopback cycles. Logs in artifacts/1.2/a2-build.log, a2-linux.log and a2-verified.log are local only. Gitleaks reported no staged findings.
+- Not done / left: A2 has no real-device upgrade or sender reconnect result. Only Windows receiver viewers consume these new view preferences. Android and VR still use their existing paths. No Linux runtime, physical device, capture, headset, owner acceptance, Wiki or release test. Next engineering task is A3. The app still reports 1.1.0-beta.1 until D3.
 ### 2026-12-15 17:41 — Codex
 - Did: Added SessionManager in Core and integrated it in the Avalonia session flow, WPF receiver and legacy Android and HDMI panels. Each run has a new ID. It tracks cancellation, the hosted window, mute, volume, rotation and recording state. scrcpy recording is tracked as requested because the process does not confirm recording start here. Only one active cast is allowed. Added onboarding instructions above.
 - Verified how: scripts/run-all-tests.ps1 passed, including the new Core contention and stale-callback tests, desktop viewer fixture, WPF window, child job, loopback, native suite, 22,000 malformed inputs and 240/240 frames for both 4K replays. Local log in artifacts/1.2/a1-verified.log.

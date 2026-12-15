@@ -235,5 +235,6 @@
   "CustomViewer": "Use Mirror Deck window controls (experimental)",
   "HideViewer": "Hide window",
   "Fullscreen": "Fullscreen",
+  "SettingsNewer": "A newer version saved your settings. Changes here are temporary. Open the newer version to save them.",
   "ViewerFallback": "The viewer could not be attached. Use the scrcpy window instead."
 }

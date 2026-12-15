@@ -218,6 +218,7 @@ public sealed partial class Shell : Window
 
     private bool TrySave()
     {
+        if (Settings.SettingsVersion > SettingsStore.CurrentVersion) { Notify("SettingsNewer"); return false; }
         try { model.Save(); return true; }
         catch { Notify("Failed"); return false; }
     }

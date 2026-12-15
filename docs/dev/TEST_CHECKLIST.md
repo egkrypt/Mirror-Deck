@@ -43,3 +43,12 @@ Record the exact revision, platform, source model, connection type and observed 
 - [ ] With a phone, stop and immediately reconnect the same device. Try a different source while the first is starting, playing and stopping. Confirm only one window and one audio stream remain. Repeat after a failed start, unplug and receiver shutdown.
 - [ ] Test the separate Android compatibility panel, the optional embedded viewer and HDMI capture. Verify recording files play after cancellation and no unrelated adb process is terminated.
 - [ ] Test late recording and disconnect events from the native receiver on fast reconnect. Its messages do not all carry a per-run identifier.
+
+## A2
+
+- [x] Use temporary files for unversioned, v1 and v2 settings. Check compatibility with global values, unknown properties, existing approval defaults, invalid device values, separate receiver modes, forget one and forget all.
+- [x] Check that a file declaring version 100 with an unknown theme stays byte-for-byte unchanged after Save.
+- [x] Restore 90° rotation, Stretch and 175% zoom on a Windows player. Check the toolbar and verify the view survives entering and exiting fullscreen.
+- [ ] On a test Windows account, upgrade a 1.0 or 1.1 install with a trusted device. Confirm settings, pairing, history and placement survive. Never include real settings or trust files in Git.
+- [ ] Remember two Apple devices. Give each a different zoom, rotation and scale mode. Close one in fullscreen and one normally. Restart Mirror Deck, reconnect each and confirm its picture. Test one-time approval separately and verify the app saves no view for the unremembered sender.
+- [ ] Forget a device from each UI, including during a cast. Reconnect and check the defaults and approval prompt. Clear all trust from the Windows receiver and verify old view choices are gone.

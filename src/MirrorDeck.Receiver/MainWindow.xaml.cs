@@ -633,6 +633,18 @@ public partial class MainWindow : Window
         string modeLabel = mode == ReceiverMode.AirPlay ? "AirPlay" : "Android Cast";
 
         var player = new PlayerWindow(deviceId, deviceName, modeLabel, trustStore, settings.AudioVolume, settings.AudioMuted) { FullscreenHover = settings.FullscreenHover };
+        bool Remembered() => trustStore.GetAll().Any(d => d.Mode == mode && d.DeviceId == deviceId);
+        if (Remembered())
+        {
+            player.RestoreView(settings.ViewFor(mode, deviceId));
+            cast.Rotated(player.SavedView.Rotation);
+            player.Closing += (_, _) =>
+            {
+                if (!Remembered()) return;
+                settings.RememberView(mode, deviceId, player.SavedView);
+                SaveDeviceSettings();
+            };
+        }
         if (mode == ReceiverMode.AirPlay)
         {
             player.SetAirPlayAudioRoute(settings.AirPlayAudioRoute);
@@ -678,7 +690,7 @@ public partial class MainWindow : Window
         AppendLogLine($"Attaching {mode} surface for session {version}.");
         await engineHost.AttachSurfaceAsync(hwnd);
         if (version != sessionVersion) return;
-        await engineHost.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto());
+        await engineHost.UpdateVideoSettingsAsync(player.VideoSettings(settings));
         if (!cast.IsCurrent) return;
         cast.Connected();
         if (mode == ReceiverMode.AirPlay) Publish("Connected", deviceName);
@@ -802,6 +814,8 @@ public partial class MainWindow : Window
                 await DisconnectActiveSessionAsync();
             }
             trustStore.Remove(device.DeviceId, device.Mode);
+            settings.ForgetView(device.Mode, device.DeviceId);
+            SaveDeviceSettings();
             await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
             RefreshTrustedDevicesList();
         };
@@ -1088,7 +1102,7 @@ public partial class MainWindow : Window
     {
         settingsStore.Save(settings);
         UpdateFooterSummary();
-        await engineHost.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto());
+        await engineHost.UpdateVideoSettingsAsync(activePlayer?.VideoSettings(settings) ?? settings.ToVideoSettingsDto());
         await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
         miracast.UpdateSuggestedQuality(settings.ToVideoSettingsDto());
         if (restartAirPlay && settings.AirPlayEnabled && startReceivers && !receiversPaused)
@@ -1149,9 +1163,20 @@ public partial class MainWindow : Window
             await StartAppleAsync();
     }
 
+    private void SaveDeviceSettings()
+    {
+        try { settingsStore.Save(settings); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            AppendLogLine("Could not save device preferences.");
+        }
+    }
+
     private async void OnClearTrustClick(object sender, RoutedEventArgs e)
     {
         trustStore.ClearAll();
+        settings.ClearViews();
+        SaveDeviceSettings();
         await engineHost.SetTrustedKeysAsync([]);
         RefreshTrustedDevicesList();
     }
