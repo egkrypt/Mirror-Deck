@@ -40,8 +40,8 @@ public sealed partial class Shell
             if (appleDetail != null) content.Children.Add(Label(appleDetail));
             if (appleState == "Connected") content.Children.Add(ActionButton(T("ShowPlayer"), () => _ = Receive(ReceiverAction.ShowPlayer)));
         }
-        var android = DeviceCard("Android", "Off", "Open", () => Go("Android"));
-        var vr = DeviceCard("VR", "Off", "Open", () => Go("VR"));
+        var android = DeviceCard("Android", phoneReady ? "Ready" : "Off", "Open", () => Go("Android"));
+        var vr = DeviceCard("VR", headsetReady ? "Ready" : "Off", "Open", () => Go("VR"));
         content.Children.Add(Label(T("Connect"), Heading, true));
         content.Children.Add(Split(android, vr, "*,*"));
         if (Platform.CanCapture) content.Children.Add(DeviceCard("HDMI", "Off", "Open", () => _ = Receive(ReceiverAction.Hdmi)));
@@ -55,8 +55,10 @@ public sealed partial class Shell
                 StatusChip(smart == null ? "Checking" : "Unavailable"))), why));
         }
 
+
         var saved = model.Saved;
-        content.Children.Add(Split(Label(T("Remembered"), Heading, true), ActionButton(T("Guide"), ConnectionGuide)));
+        content.Children.Add(Split(Label(T("Remembered"), Heading, true), Row(
+            ActionButton(T("Fix"), () => FixConnection(false)), ActionButton(T("Guide"), ConnectionGuide))));
         if (saved.Count == 0)
             content.Children.Add(Card(Stack(Label(T("Start"), Heading, true), Label(T("StartHint"), Body, false, Sub))));
         foreach (var device in DeviceList.Sorted(saved, online))

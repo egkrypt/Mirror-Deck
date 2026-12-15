@@ -106,7 +106,7 @@
   "Code": "Pairing code",
   "Device": "Device",
   "Target": "Select a device",
-  "DeviceWaiting": "Waiting for an authorized device…",
+  "DeviceWaiting": "No device detected. Connect a USB data cable, unlock the device and approve debugging.",
   "DeviceReady": "Ready",
   "Battery": "Battery",
   "View": "View",
@@ -220,5 +220,15 @@
   "DiscoveryFailed": "AirPlay discovery failed. Check the network and firewall.",
   "PrivateRequired": "Connect to a trusted private network before starting AirPlay.",
   "ReceiverBusy": "Stop the other receiver or resume receiving first.",
-  "ReceiverTimeout": "The receiver did not respond in time. Check the network and try again."
+  "ReceiverTimeout": "The receiver did not respond in time. Check the network and try again.",
+  "AdvertisedName": "Discoverable as “{0}”",
+  "ConnectedName": "Connected to {0}",
+  "ScanTimeout": "The device check timed out. Check your cable or wireless debugging, then retry.",
+  "RestartAdb": "Restart adb",
+  "PairAgain": "No secure wireless target found. Pair again using Android Wireless debugging on the same private network.",
+  "LanAdvice": "Use the same trusted network on both devices. Guest Wi-Fi, client isolation and VPNs can block discovery. Try a private hotspot to compare.",
+  "UsbAdvice": "Unlock your phone and use a data cable. For Wi-Fi, pair with a fresh code, leave Wireless debugging on and check that both devices are on a private network.",
+  "ReceiverSetup": "Review Windows receiver settings",
+  "LanReady": "Private network available",
+  "DiscoveryHint": "Windows DNS-SD can advertise AirPlay without Bonjour. If another receiver is running, close it and retry."
 }

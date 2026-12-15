@@ -59,7 +59,7 @@ public sealed class ProcessRunner(Action<Process> requestStop, Func<Process, boo
         process.ErrorDataReceived += Handle;
         if (!(launch?.Invoke(process) ?? process.Start())) throw new IOException();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        if (line == null) timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        if (line == null) timeout.CancelAfter(TimeSpan.FromSeconds(9));
         try
         {
             process.BeginOutputReadLine();

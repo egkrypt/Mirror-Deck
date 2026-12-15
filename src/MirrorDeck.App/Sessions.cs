@@ -98,6 +98,7 @@ public sealed partial class Shell
                 if (sample.Reduced) tip.Text = T("Adapted");
                 if (!sample.Started || saved) return;
                 saved = true;
+                status.Text = T("ConnectedName", device.Model) + " · " + T(request.Control ? "Controlling" : "MirrorOnly");
                 try
                 {
                     Platform.Devices().TrustDevice(device.LocalId, "", device.Model, device.Mode);

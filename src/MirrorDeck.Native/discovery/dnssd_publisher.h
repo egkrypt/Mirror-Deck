@@ -71,6 +71,9 @@ private:
     std::atomic<bool> stop_requested_{false};
 
     // Bonjour state
+    // Callback context must outlive the registration and its event thread.
+    int32_t bonjour_ap_result_ = 0;
+    int32_t bonjour_raop_result_ = 0;
     void* bonjour_module_ = nullptr;
     void* bonjour_airplay_ref_ = nullptr;
     void* bonjour_raop_ref_ = nullptr;

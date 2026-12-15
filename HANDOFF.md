@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 17:14 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 4333901 docs: add 1.2 roadmap and handoff log (before this entry)
+Last updated: 2026-12-15 17:19 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 70e13dc fix(airplay): keep the desktop alive across receiver toggles and own helper lifetimes (before this entry)
 
 ## Resume here
-- Current task: B2 — connection reliability — NOT STARTED
-- Exact next step: Bound Android discovery and check timeout cleanup in Casting.Scan and DesktopReceiver.ExecuteAsync. Test private LAN discovery and actionable status.
+- Current task: B3 — device window — NOT STARTED
+- Exact next step: Update PlayerWindow.cs and PlayerOverlayWindow.xaml to separate window movement from floating badge movement. Test controls against the actual video HWND.
 - Uncommitted or stashed work: none
 
 ## Project facts
@@ -17,7 +17,7 @@ Branch: dev/1.2-beta · Last commit: 4333901 docs: add 1.2 roadmap and handoff l
 | ID | Task | Status | Notes / key files |
 |----|------|--------|-------------------|
 | B1 | AirPlay lifecycle and IPC | DONE (not tested on real device) | Receiving.cs, DesktopReceiver.cs, ChildJob.cs, InstanceChannel.cs. Verify physical LAN and adb as listed. |
-| B2 | Connection reliability | NOT STARTED | |
+| B2 | Connection reliability | PARTIAL | LAN registration verified, phones pending. ConnectionHelp.cs and dnssd_publisher.cpp. |
 | B3 | Device window | NOT STARTED | |
 | A1 | Session manager | NOT STARTED | |
 | A2 | Settings migration | NOT STARTED | |
@@ -72,11 +72,16 @@ Branch: dev/1.2-beta · Last commit: 4333901 docs: add 1.2 roadmap and handoff l
 - Versions checked in .deps/UxPlay/uxplay.cpp, the scrcpy distribution and src project files. Use portable code and preserve Linux.
 
 - B1 uses a per-process, non-inheritable job handle for managed tools and preserves unrelated user processes. See [Microsoft job objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) and [pipe options](https://learn.microsoft.com/en-us/dotnet/api/system.io.pipes.pipeoptions). The native status callbacks are in src/MirrorDeck.Native/airplay/airplay_receiver.cpp and discovery/dnssd_publisher.cpp.
+- [DNS-SD registration](https://learn.microsoft.com/en-us/windows/win32/api/windns/nf-windns-dnsserviceregister) is asynchronous. Keep context alive across timeout and use [registration cancellation](https://learn.microsoft.com/en-us/windows/win32/api/windns/nf-windns-dnsserviceregistercancel) for pending registrations. See the native publisher and tests.
 ## Known issues / bugs found
 - B1 reproduced before edits. On 0adc0e5 open Devices → Start receiving, then close the Windows receiver. An isolated source copy with temp data, loopback and timed close recorded the same shell PID 6116 visible → hidden → visible and receiver counts 0 → 1 → 0 (artifacts/1.2/repro/out/trace.txt). Shell.Receive explicitly hid Avalonia, awaited WindowsPlatform.OpenAsync launching Receiver.exe --receive-airplay, then showed Avalonia. No UAC or restart was needed.
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH.
 ## Session log (newest first)
+### 2026-12-15 17:19 — Codex
+- Did: B2 audit found async DNS-SD registration storing a pointer to a stack variable beyond timeout and Bonjour keeping a callback pointer past function return. Moved state to owned storage, bounded registration and discovery, guarded Android target selection and added connection guidance. Only publish Ready after the listener and discovery acknowledge success.
+- Verified how: Native build and native test suite passed. Windows solution and Core tests passed. Private LAN registration test with a temporary receiver reported Ready after 2.126 seconds and Off after 2.426 seconds. No receiver left running.
+- Not done / left: Verify visibility and streams with actual iOS and Android hardware. The initial connection drawer is an entry point for the more detailed F1 checks.
 ### 2026-12-15 17:14 — Codex
 - Did: Reproduced and removed the window swap. Retained Avalonia and hosted WPF windows on a dedicated dispatcher. AirPlay runs the existing native engine inside the desktop, keeping the standalone worker for tests. Added current-user activation IPC and Windows job tracking. Staged 1.2 separately. Version bump remains D3.
 - Not done / left: Physical connection, foreground behavior under OS restrictions and real external helper tests. Process assignment occurs immediately after launch, so double-check rapidly spawning descendants. Native crashes can now take down the whole desktop. Existing engine-only firewall rules may need manual review.

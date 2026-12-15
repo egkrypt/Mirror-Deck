@@ -12,6 +12,9 @@ Record the exact revision, platform, source model, connection type and observed 
 
 ## B2
 
+- [x] On this Windows private LAN, run --airplay-loopback-test --discovery in a complete developer build. This mode actually advertises a temporary receiver and always asks for approval. DNS-SD registration and native startup reported Ready after 2.126 seconds and Off after 2.426 seconds in the latest test. External visibility still needs a phone.
+- [x] Native suite including DNS-SD registration and replay passed. Core tests reject non-private wireless discovery and raw TCP targets and accept an authorized TLS service name.
+
 - [ ] Time startup with receiving enabled on private Ethernet and private Wi-Fi. Verify the advertised name appears on iPhone and iPad. Complete PIN and approval and play audio and video. Reject a second sender and check the old player.
 - [ ] Verify public/mixed network, missing mDNS, guest network, port collision and VPN error states and recovery. Check no listener remains after stop.
 - [ ] Test Samsung USB authorization, rejection and reconnect. Pair on Android 11+ via code, verify discovery and retry with wireless debugging disabled, and unplug during connection.

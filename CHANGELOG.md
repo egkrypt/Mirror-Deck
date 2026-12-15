@@ -7,6 +7,8 @@
 - AirPlay starts and stops in the Windows desktop without replacing the main window. A second launch forwards the requested action. The receiver reports listening and discovery states.
 - Windows tracks app-owned helper processes in a kill-on-close job.
 
+- AirPlay registration callbacks retain their state during late completion. Android device checks have a shared deadline and explain blocked wireless connections. Fix connection opens network and USB guidance.
+
 ## 1.1.0-beta.1 (in development)
 
 - New Avalonia shell with a dedicated Windows receiver for existing AirPlay, Smart View, capture, Android and advanced settings. Existing settings and paired devices remain in place.

@@ -20,6 +20,14 @@ internal static class CastTests
         var fake = new FakeTools();
         var paths = new Tools("adb", "scrcpy");
         var discovery = new Discovery(paths, fake, () => true);
+        fake.Override = "adb-demo._adb-tls-connect._tcp. device model:Phone";
+        Must((await discovery.List(default)).Single().Wireless);
+        try { await new Discovery(paths, fake, () => false).List(default); throw new Exception(); }
+        catch (CastException ex) when (ex.Reason == CastError.Unsafe) {}
+        fake.Override = "192.168.1.4:5555 device model:Phone";
+        try { await discovery.List(default); throw new Exception(); }
+        catch (CastException ex) when (ex.Reason == CastError.PairAgain) {}
+        fake.Override = null;
         var device = (await discovery.List(default)).Single();
         Must(await discovery.Battery(device, default) == 71);
         var request = CastRequest.From(settings, device, true) with { Streaming = true, Control = true, Crop = "1440:810:20:0" };
@@ -64,6 +72,7 @@ internal static class CastTests
     {
         internal readonly List<IReadOnlyList<string>> Casts = [];
         internal bool Usb, SkipFrames;
+        internal string? Override;
         internal bool Authorized = true;
         private bool wireless;
         public Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
@@ -73,7 +82,7 @@ internal static class CastTests
             if (args.Contains("--help"))
                 result = "--video-bit-rate --max-size --max-fps --video-codec --video-buffer --no-audio --print-fps --crop --serial --no-control --window-title --window-borderless --window-width --window-height --always-on-top --record";
             else if (args.Contains("devices"))
-                result = "Q10001 " + (Authorized ? "device" : "unauthorized") + " model:Quest_3S\n" +
+                result = Override ?? "Q10001 " + (Authorized ? "device" : "unauthorized") + " model:Quest_3S\n" +
                     (wireless ? "192.168.1.9:5555 device model:Quest_3S" : "");
             else if (args.Contains("pair"))
             {

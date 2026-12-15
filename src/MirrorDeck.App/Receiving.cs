@@ -6,6 +6,7 @@ namespace MirrorDeck.Desktop;
 public sealed partial class Shell
 {
     internal static readonly bool loopbackTest = Environment.GetCommandLineArgs().Contains("--airplay-loopback-test");
+    private static readonly bool testDiscovery = loopbackTest && Environment.GetCommandLineArgs().Contains("--discovery");
     private string appleState = "Off";
     private string? appleDetail;
     private bool stoppingReceiver;
@@ -19,9 +20,15 @@ public sealed partial class Shell
 
     private void ReceiverState(string state, string? detail = null)
     {
-        if (lifetime.IsCancellationRequested) return;
+        if (lifetime.IsCancellationRequested || state == "Off" && appleState == "Error") return;
         appleState = state;
-        appleDetail = state == "Error" ? T(detail ?? "AirPlayError") : detail;
+        appleDetail = state switch
+        {
+            "Error" => T(detail ?? "AirPlayError"),
+            "Ready" => T("AdvertisedName", detail ?? Settings.DisplayName),
+            "Connected" => T("ConnectedName", detail ?? T("AirPlay")),
+            _ => detail
+        };
         if (page == "Devices" && drawer == null) Refresh();
     }
 
@@ -45,7 +52,7 @@ public sealed partial class Shell
         {
             if (receiver == null)
             {
-                receiver = new(Settings, loopbackTest ? Path.Combine(Path.GetTempPath(), "md-test-" + Guid.NewGuid()) : Platform.ConfigPath, loopbackTest);
+                receiver = new(Settings, loopbackTest ? Path.Combine(Path.GetTempPath(), "md-test-" + Guid.NewGuid()) : Platform.ConfigPath, loopbackTest && !testDiscovery);
                 receiver.Changed += (state, detail) => Dispatcher.UIThread.Post(() => ReceiverState(state, detail));
             }
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -84,13 +91,18 @@ public sealed partial class Shell
         Activate();
         if (command == "--toggle-airplay") _ = Receive(ReceiverAction.AirPlay);
         else if (command == "--settings") Go("Settings");
-        else if (command == "--fix-connection") _ = Receive(ReceiverAction.Advanced);
+        else if (command == "--fix-connection") FixConnection(false);
         else if (command == "--recordings") Link(Directory.CreateDirectory(Path.Combine(Platform.DataPath, "Captures")).FullName);
     }
 
     private async Task TestReceiver()
     {
         var pid = Environment.ProcessId;
+        if (testDiscovery)
+        {
+            Settings.DisplayName = "Mirror Deck Test";
+            Settings.AskEveryTime = true;
+        }
         var watch = Stopwatch.StartNew();
         var command = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false, CreateNoWindow = true };
         command.ArgumentList.Add("--airplay-loopback-test");
@@ -102,10 +114,11 @@ public sealed partial class Shell
             if (second.ExitCode != 0 || page != "Settings") throw new InvalidOperationException("IPC activation failed.");
         }
         Go("Devices");
-        for (int i = 0; i < 20; ++i)
+        for (int i = 0; i < (testDiscovery ? 2 : 20); ++i)
         {
             await Receive(ReceiverAction.AirPlay);
             await Task.Delay(100);
+            if (testDiscovery) Console.WriteLine($"Private LAN {appleState} after {watch.ElapsedMilliseconds} ms");
             if (appleState != (i % 2 == 0 ? "Ready" : "Off") || !IsVisible || Environment.ProcessId != pid)
                 throw new InvalidOperationException($"Toggle {i + 1}: {appleState}");
             foreach (var name in new[] { "MirrorDeck.App", "MirrorDeck.Receiver", "MirrorDeck.Engine" })
@@ -119,7 +132,7 @@ public sealed partial class Shell
             }
         }
         await CloseReceiver();
-        Console.WriteLine($"10 AirPlay loopback cycles passed in {watch.ElapsedMilliseconds} ms.");
+        if (!testDiscovery) Console.WriteLine($"10 AirPlay loopback cycles passed in {watch.ElapsedMilliseconds} ms.");
         Close();
     }
 }

@@ -287,6 +287,19 @@ public partial class MainWindow : Window
 
     private async Task RefreshDiagnosticsAsync()
     {
+        try { await ReadDiagnosticsAsync().WaitAsync(TimeSpan.FromSeconds(9)); }
+        catch
+        {
+            lastNetworkSnapshot = null;
+            MiracastCardStatus.Text = "Unavailable · check Wi-Fi and retry";
+            DiagnosticsList.Children.Clear();
+            DiagnosticsList.Children.Add(new TextBlock { Text = "Network checks failed. Check your adapter and retry." });
+            FooterNetworkText.Text = "Network check failed";
+        }
+    }
+
+    private async Task ReadDiagnosticsAsync()
+    {
         var cap = await Task.Run(MiracastController.InspectCapability);
         miracastReportCache = cap.DiagnosticReport;
         MiracastCardStatus.Text = cap.IsSupported && !settings.MiracastEnabled ? "Off" : cap.StatusTitle;

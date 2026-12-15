@@ -36,45 +36,52 @@ std::wstring utf8_to_wide(const std::string& s) {
     return out;
 }
 
+// The API may complete after our deadline. Both parties own the request,
+// including the cancellation handle and a copy of the service instance.
 struct WinDnsSync {
-    HANDLE event = nullptr;
-    DWORD status = ERROR_TIMEOUT;
+    HANDLE event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    std::atomic<DWORD> status{ERROR_TIMEOUT};
+    DNS_SERVICE_REGISTER_REQUEST request{};
+    DNS_SERVICE_CANCEL cancel{};
+    ~WinDnsSync() {
+        if (request.pServiceInstance) DnsServiceFreeInstance(request.pServiceInstance);
+        if (event) CloseHandle(event);
+    }
 };
 
+using DnsOperation = std::shared_ptr<WinDnsSync>;
+
 void WINAPI win_dns_callback(DWORD status, void* context, DNS_SERVICE_INSTANCE* instance) {
-    if (instance) {
-        DnsServiceFreeInstance(instance);
-    }
-    auto* sync = static_cast<WinDnsSync*>(context);
-    if (sync) {
-        sync->status = status;
-        SetEvent(sync->event);
-    }
+    std::unique_ptr<DnsOperation> owner(static_cast<DnsOperation*>(context));
+    auto& op = **owner;
+    if (instance && instance != op.request.pServiceInstance) DnsServiceFreeInstance(instance);
+    op.status.store(status);
+    SetEvent(op.event);
 }
 
 bool apply_win_dnssd(DNS_SERVICE_INSTANCE* instance, bool add, DWORD* out_status) {
-    WinDnsSync sync{};
-    sync.event = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!sync.event) {
-        if (out_status) *out_status = GetLastError();
+    auto op = std::make_shared<WinDnsSync>();
+    auto& req = op->request;
+    req.Version = DNS_QUERY_REQUEST_VERSION1;
+    req.pServiceInstance = DnsServiceCopyInstance(instance);
+    if (!op->event || !req.pServiceInstance) {
+        if (out_status) *out_status = ERROR_NOT_ENOUGH_MEMORY;
         return false;
     }
-
-    DNS_SERVICE_REGISTER_REQUEST req{};
-    req.Version = DNS_QUERY_REQUEST_VERSION1;
-    req.pServiceInstance = instance;
     req.pRegisterCompletionCallback = win_dns_callback;
-    req.pQueryContext = &sync;
-
-    DWORD status = add ? DnsServiceRegister(&req, nullptr) : DnsServiceDeRegister(&req, nullptr);
+    auto* context = new DnsOperation(op);
+    req.pQueryContext = context;
+    DWORD status = add ? DnsServiceRegister(&req, &op->cancel) : DnsServiceDeRegister(&req, nullptr);
     if (status == DNS_REQUEST_PENDING) {
-        if (WaitForSingleObject(sync.event, 5000) == WAIT_OBJECT_0) {
-            status = sync.status;
+        if (WaitForSingleObject(op->event, 2400) == WAIT_OBJECT_0) {
+            status = op->status.load();
         } else {
+            if (add) DnsServiceRegisterCancel(&op->cancel);
             status = ERROR_TIMEOUT;
         }
+    } else {
+        delete context; // No asynchronous callback for an immediate failure.
     }
-    CloseHandle(sync.event);
     if (out_status) *out_status = status;
     return status == ERROR_SUCCESS;
 }
@@ -259,8 +266,8 @@ bool DnsSdPublisher::start_bonjour(const AirPlayServiceRecords& records, std::st
 
     ServiceRef ap_ref = nullptr;
     ServiceRef raop_ref = nullptr;
-    int32_t ap_cb_err = ERROR_TIMEOUT;
-    int32_t raop_cb_err = ERROR_TIMEOUT;
+    bonjour_ap_result_ = ERROR_TIMEOUT;
+    bonjour_raop_result_ = ERROR_TIMEOUT;
 
     int32_t err = fn_reg(
         &ap_ref, 0, 0,
@@ -268,7 +275,7 @@ bool DnsSdPublisher::start_bonjour(const AirPlayServiceRecords& records, std::st
         htons(records.airplay_port),
         static_cast<uint16_t>(records.airplay_txt.size()),
         records.airplay_txt.empty() ? nullptr : records.airplay_txt.data(),
-        bonjour_reg_callback, &ap_cb_err);
+        bonjour_reg_callback, &bonjour_ap_result_);
     if (err != 0 || !ap_ref) {
         FreeLibrary(mod);
         detail = "Bonjour failed to register _airplay._tcp (code " + std::to_string(err) + ").";
@@ -281,7 +288,7 @@ bool DnsSdPublisher::start_bonjour(const AirPlayServiceRecords& records, std::st
         htons(records.raop_port),
         static_cast<uint16_t>(records.raop_txt.size()),
         records.raop_txt.empty() ? nullptr : records.raop_txt.data(),
-        bonjour_reg_callback, &raop_cb_err);
+        bonjour_reg_callback, &bonjour_raop_result_);
     if (err != 0 || !raop_ref) {
         fn_dealloc(ap_ref);
         FreeLibrary(mod);
@@ -296,7 +303,7 @@ bool DnsSdPublisher::start_bonjour(const AirPlayServiceRecords& records, std::st
         fd_set fds{};
         FD_ZERO(&fds);
         FD_SET(static_cast<SOCKET>(fd), &fds);
-        timeval tv{ 4, 0 };
+        timeval tv{ 1, 400000 };
         if (select(0, &fds, nullptr, nullptr, &tv) > 0) {
             const int32_t pr = fn_process(ref);
             return pr == 0 && cb_err == 0;
@@ -304,7 +311,7 @@ bool DnsSdPublisher::start_bonjour(const AirPlayServiceRecords& records, std::st
         return false;
     };
 
-    if (!wait_confirm(ap_ref, ap_cb_err) || !wait_confirm(raop_ref, raop_cb_err)) {
+    if (!wait_confirm(ap_ref, bonjour_ap_result_) || !wait_confirm(raop_ref, bonjour_raop_result_)) {
         fn_dealloc(raop_ref);
         fn_dealloc(ap_ref);
         FreeLibrary(mod);

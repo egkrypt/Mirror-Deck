@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace MirrorDeck.Core;
 
-public enum CastError { None, Unauthorized, Offline, Missing, Busy, Permission, Version, Failed, Unsafe, Crop, Restore }
+public enum CastError { None, Unauthorized, Offline, Missing, Busy, Permission, Version, Failed, Unsafe, PairAgain, Crop, Restore }
 public sealed class CastException(CastError reason) : Exception
 {
     public CastError Reason { get; } = reason;
@@ -43,8 +43,13 @@ public sealed class Discovery(Tools tools, IProcessRunner runner, Func<bool> pri
         var raw = await Adb(token, "devices", "-l");
         var devices = AdbDevices.ParseDevices(raw);
         if (devices.Count == 0 && raw.Contains("no permissions")) throw new CastException(CastError.Permission);
-        return devices.Where(d => !d.Wireless || (privateNetwork() && (d.Serial == temporary ||
+        var trusted = devices.Any(d => d.Wireless) && privateNetwork();
+        if (devices.Count > 0 && devices.All(d => d.Wireless) && !trusted)
+            throw new CastException(CastError.Unsafe);
+        var allowed = devices.Where(d => !d.Wireless || (trusted && (d.Serial == temporary ||
             d.Serial.TrimEnd('.').EndsWith("._adb-tls-connect._tcp", StringComparison.Ordinal)))).ToList();
+        if (devices.Count != 0 && allowed.Count == 0) throw new CastException(CastError.PairAgain);
+        return allowed;
     }
 
     public async Task Require(AndroidTarget device, CancellationToken token)

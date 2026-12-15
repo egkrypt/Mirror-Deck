@@ -49,7 +49,7 @@ public sealed partial class Shell
         {
             CastError.Crop => "CropError", CastError.Offline => "DeviceOffline", CastError.Missing => "MissingDevice",
             CastError.Failed => "FailedCast", _ => error.Reason.ToString()
-        } : "FailedCast";
+        } : ex is OperationCanceledException or TimeoutException ? "ScanTimeout" : "FailedCast";
         state.Text = wizardState.Text = T(key);
         Notify(key);
     }
@@ -172,7 +172,7 @@ public sealed partial class Shell
             {
                 state.Text = T("Checking");
                 await locator.InstallAsync(lifetime.Token);
-                if (locator.Find(Settings) == null) { Notify("TrustPath"); return; }
+                if (locator.Find(Settings) == null) { state.Text = T("TrustPath"); Notify("TrustPath"); return; }
                 Refresh();
             }), true);
             adbOptions.Children.Add(Card(Stack(Label(T("ToolIntro")), Row(get, ActionButton(T("Offline"), Offline)))));
@@ -189,6 +189,7 @@ public sealed partial class Shell
             }
         }
         adbOptions.Children.Add(Split(state, wizard));
+        adbOptions.Children.Add(ActionButton(T("Fix"), () => FixConnection(true)));
         if (vr)
         {
             adbOptions.Children.Add(Split(Label(T("View")), eye, "120,*"));
@@ -220,7 +221,7 @@ public sealed partial class Shell
         if (installed)
         {
             actions.Children.Add(vr ? wireless : ActionButton(T("Pair"), Pair));
-            actions.Children.Add(ActionButton(T("Fix"), () => Confirm("FixConfirm", async () =>
+            actions.Children.Add(ActionButton(T("RestartAdb"), () => Confirm("FixConfirm", async () =>
             {
                 await discovery!.Restart(lifetime.Token);
                 await Scan(true);
@@ -280,14 +281,18 @@ public sealed partial class Shell
             page is not ("VR" or "Android") || lifetime.IsCancellationRequested) return;
         int current = generation;
         scanning = true;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(8));
+        var token = timeout.Token;
         try
         {
             if (!verified.Contains(tools!))
             {
-                await engine!.Verify(lifetime.Token);
+                await engine!.Verify(token).WaitAsync(token);
+                if (current != generation) return;
                 verified.Add(tools!);
             }
-            var list = await discovery.List(lifetime.Token);
+            var list = await discovery.List(token).WaitAsync(token);
             if (current != generation || (vr && Selected.Transport == "AirPlay")) return;
             var selected = ShellModel.SelectTarget(list, vr, preferred, serial);
             if (selected != null) preferred = null;
@@ -302,8 +307,7 @@ public sealed partial class Shell
                 if (vr && newTarget && selected != null && !discovery.Temporary)
                     profile.SelectedItem = Headset.Detect(selected.Model) ?? Headset.Profiles.First(p => p.Id == "generic");
             }
-            online.Clear();
-            foreach (var d in list.Where(d => d.Authorized)) online.Add(d.LocalId);
+            UpdateTargets(list);
             serial = selected?.Serial ?? serial;
             UpdateSelection();
             var status = selected?.State switch
@@ -316,7 +320,7 @@ public sealed partial class Shell
             {
                 try
                 {
-                    var level = await discovery.Battery(selected, lifetime.Token);
+                    var level = await discovery.Battery(selected, token).WaitAsync(token);
                     if (current == generation && Device == selected && level.HasValue)
                         state.Text += " · " + T("BatteryValue", level);
                 }
@@ -325,9 +329,14 @@ public sealed partial class Shell
         }
         catch (Exception e)
         {
-            if (current == generation && !(vr && Selected.Transport == "AirPlay"))
+            if (!lifetime.IsCancellationRequested && current == generation && !(vr && Selected.Transport == "AirPlay"))
             {
+                changing = true;
+                devices.ItemsSource = null;
+                changing = false;
                 control.IsChecked = false;
+                UpdateTargets([]);
+                UpdateSelection();
                 start.IsEnabled = false;
                 usbButton.IsVisible = discovery?.Temporary == true;
                 DisplayError(e);

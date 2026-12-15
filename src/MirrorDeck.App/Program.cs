@@ -39,7 +39,7 @@ public sealed class DesktopApp : Application
             if (OperatingSystem.IsWindows() && (!smoke || Shell.loopbackTest))
             {
                 var channel = new InstanceChannel();
-                var listener = channel.Listen(shell.HandleCommand);
+                _ = channel.Listen(shell.HandleCommand);
                 desktop.Exit += (_, _) => channel.Dispose();
                 if (!smoke && desktop.Args is [var command] && command != "--minimized")
                     shell.Opened += (_, _) => shell.HandleCommand(command);

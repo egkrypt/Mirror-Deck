@@ -167,16 +167,30 @@ public sealed partial class Shell : Window
         else Close();
     }
 
+    private bool phoneReady, headsetReady;
+    private void UpdateTargets(List<AndroidTarget> detected)
+    {
+        online.Clear();
+        phoneReady = headsetReady = false;
+        foreach (var d in detected.Where(d => d.Authorized))
+        {
+            online.Add(d.LocalId);
+            if (Headset.Detect(d.Model) != null) headsetReady = true;
+            else phoneReady = true;
+        }
+    }
+
     private async Task KnownDevices()
     {
         if (page != "Devices" || model.Testing || locator.Find(Settings) is not { } installed) return;
         try
         {
-            var detected = await new Discovery(installed, runner, () => Platform.PrivateNetwork).List(lifetime.Token);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            var detected = await new Discovery(installed, runner, () => Platform.PrivateNetwork).List(timeout.Token).WaitAsync(timeout.Token);
             if (page != "Devices" || lifetime.IsCancellationRequested || drawer != null) return;
-            online.Clear();
-            foreach (var d in detected.Where(d => d.Authorized)) online.Add(d.LocalId);
-            if (online.Count > 0) Refresh();
+            UpdateTargets(detected);
+            Refresh();
         }
         catch { /* The casting page explains tool and permission failures. */ }
     }
@@ -219,6 +233,7 @@ public sealed partial class Shell : Window
         page = target;
         scroller.Offset = default;
         Refresh();
+        if (page == "Devices") _ = KnownDevices();
     }
 
     private void Refresh()
