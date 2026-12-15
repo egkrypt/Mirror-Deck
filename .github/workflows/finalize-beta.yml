@@ -1,0 +1,68 @@
+name: Finalize the verified 1.2 beta draft
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/finalize-beta.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'egkrypt/Mirror-Deck' && github.event.before == '0690cb78c7520fa3ab33fd713284601e46b54b86'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: v1.2.0-beta.1
+    steps:
+      - name: Verify the original tag and all seven draft digests from job 152866724120
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GH_REPO"
+          test "$(gh api "$endpoint/commits/$RELEASE_TAG" --jq '.sha')" = 8b73e161b33acac548b8dcfe28f856887ab5713c
+          gh api "$endpoint/releases?per_page=100" | jq -e '
+            [.[] | select(.tag_name == env.RELEASE_TAG)] |
+            if length == 1 and .[0].draft and .[0].prerelease then .[0] else error("Missing original draft") end
+          ' > draft.json
+          cat > expected.txt <<'HASHES'
+          092bfb87296ec315c027a912fb34e6b3c21c1304d1ad416a0fb8c8baebb99eec  MirrorDeck-1.2.0-beta.1-linux-x64.AppImage
+          0e456fc18bd862d4d10c6e58e10f7f308846b9ebc7404c3ca0793727b343a416  MirrorDeck-1.2.0-beta.1-Setup.exe
+          43b5a2dfa3be0a10f04880ea772c35a390acde323fe087268189cb00f60a3a30  MirrorDeck-1.2.0-beta.1-win-x64.zip
+          553ad45597498bbff75683b9113cf394571ae5fb0d20d15a39ec43459be7f147  mirrordeck_1.2.0.beta.1_amd64.deb
+          66f7ba1d8822ce70b87062b30b1a6655965258cd3b805009bab95c452184dffd  MirrorDeck-1.2.0-beta.1-source.zip
+          c5ae258aff4e7c6e52007d799db3a8a68b873109bcf4baacbe555dc3918b5f52  SHA256SUMS.txt
+          d5b05956b77de4311e21b15debf35a0d4ec62650eb1a00d53418f32af316c58c  MirrorDeck-1.2.0-beta.1-linux-x64.tar.gz
+          HASHES
+          jq -r '.assets[] | (.digest | ltrimstr("sha256:")) + "  " + .name' draft.json | LC_ALL=C sort > uploaded.txt
+          diff -u expected.txt uploaded.txt
+      - name: Match the checksum list to GitHub asset names without deleting files
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GH_REPO/releases"
+          release_id=$(jq -er '.id | numbers' draft.json)
+          deb=$(jq -er '.assets[] | select(.name | endswith(".deb")) | .id' draft.json)
+          orig='mirrordeck_1.2.0~beta.1_amd64.deb'
+          actual='mirrordeck_1.2.0.beta.1_amd64.deb'
+          gh api -X PATCH "$endpoint/assets/$deb" -f "name=$orig" --silent || echo 'Checking the canonical GitHub name'
+          name=$(gh api "$endpoint/assets/$deb" --jq '.name')
+          if [[ "$name" == "$orig" ]]; then
+            sed -i "s/  $actual$/  $orig/" expected.txt
+          elif [[ "$name" == "$actual" ]]; then
+            # GitHub canonicalized the tilde. Preserve the original build manifest.
+            old=$(jq -er '.assets[] | select(.name == "SHA256SUMS.txt") | .id' draft.json)
+            gh api -X PATCH "$endpoint/assets/$old" -f name=SHA256SUMS-build.txt -f 'label=Build checksums before GitHub renamed the Debian file' --silent
+            grep -v '  SHA256SUMS.txt$' expected.txt > SHA256SUMS.txt
+            gh release upload "$RELEASE_TAG" SHA256SUMS.txt
+            sed -i 's/  SHA256SUMS.txt$/  SHA256SUMS-build.txt/' expected.txt
+            sha256sum SHA256SUMS.txt >> expected.txt
+            LC_ALL=C sort -o expected.txt expected.txt
+          else
+            exit 1
+          fi
+          gh api "$endpoint/$release_id" > final.json
+          jq -e '.draft and .prerelease and .tag_name == env.RELEASE_TAG and all(.assets[]; .state == "uploaded")' final.json
+          jq -r '.assets[] | (.digest | ltrimstr("sha256:")) + "  " + .name' final.json | LC_ALL=C sort > final.txt
+          diff -u expected.txt final.txt
+          gh api -X PATCH "$endpoint/$release_id" -F draft=false -F prerelease=true -f make_latest=false |
+            jq -e 'select(.tag_name == env.RELEASE_TAG and .draft == false and .prerelease == true) | .html_url'

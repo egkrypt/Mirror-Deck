@@ -16,8 +16,6 @@ env:
   NUGET_PACKAGES: ${{ github.workspace }}/.deps/nuget
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
   RELEASE_TAG: v1.2.0-beta.1
-  # A single retry from the first main push after the failed 8b73e16 archive.
-  RETRY_ARCHIVE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '8b73e161b33acac548b8dcfe28f856887ab5713c' && github.repository == 'egkrypt/Mirror-Deck' }}
 
 permissions:
   contents: read
@@ -38,16 +36,6 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-
-      - name: Rebuild the unchanged tag with the corrected packaging script
-        if: env.RETRY_ARCHIVE == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "8b73e161b33acac548b8dcfe28f856887ab5713c"
-          git checkout --detach "refs/tags/$RELEASE_TAG"
-          git restore --source="$GITHUB_SHA" -- scripts/build-release.ps1
-          git diff --exit-code HEAD -- . ':!scripts/build-release.ps1'
 
       - name: Setup .NET 10 SDK
         uses: actions/setup-dotnet@v5
@@ -143,10 +131,10 @@ jobs:
       - name: Windows packages and smoke
         if: runner.os == 'Windows'
         env:
-          WINDOWS_SIGN_PFX: ${{ (env.RETRY_ARCHIVE == 'true' || ((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1')) && secrets.WINDOWS_SIGN_PFX || '' }}
-          WINDOWS_SIGN_PASSWORD: ${{ (env.RETRY_ARCHIVE == 'true' || ((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1')) && secrets.WINDOWS_SIGN_PASSWORD || '' }}
+          WINDOWS_SIGN_PFX: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1' && secrets.WINDOWS_SIGN_PFX || '' }}
+          WINDOWS_SIGN_PASSWORD: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1' && secrets.WINDOWS_SIGN_PASSWORD || '' }}
         run: |
-          ./scripts/build-release.ps1 -Source:($env:RETRY_ARCHIVE -eq 'true' -or $env:GITHUB_REF -eq 'refs/tags/v1.2.0-beta.1')
+          ./scripts/build-release.ps1 -Source:($env:GITHUB_REF -eq 'refs/tags/v1.2.0-beta.1')
           foreach ($name in 'App','Receiver') {
             $p = Start-Process "artifacts/windows-stage/MirrorDeck.$name.exe" -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
             if (!$p.WaitForExit(30000) -or $p.ExitCode) { throw "$name smoke failed" }
@@ -159,7 +147,6 @@ jobs:
 
   release:
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '8b73e161b33acac548b8dcfe28f856887ab5713c' && github.repository == 'egkrypt/Mirror-Deck') ||
       ((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) &&
       github.ref == 'refs/tags/v1.2.0-beta.1' && github.repository == 'egkrypt/Mirror-Deck')
     needs: build
@@ -191,6 +178,9 @@ jobs:
             grep -Fx "$entry" ../source-files.txt
           done
           unzip -tq "$base-win-x64.zip"
+          # GitHub turns a tilde into a dot in asset names. Keep Debian metadata unchanged.
+          mv "${files[5]}" "${files[5]/\~/.}"
+          files[5]="${files[5]/\~/.}"
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
       - uses: actions/attest@v4.2.2
