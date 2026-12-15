@@ -6,6 +6,7 @@ static class CustomizeTests
     {
         TestThemeDocumentValidationAndMapping();
         TestLayoutDocumentValidationAndMapping();
+        TestBuiltInPresetsAndContrast();
         Console.WriteLine("Customize (C1+) tests passed.");
     }
 
@@ -95,6 +96,39 @@ static class CustomizeTests
         var badGrid = parsed with { MultiDeviceGrid = "3x3" };
         var (_, gridErrs) = LayoutDocument.ParseAndValidate(badGrid.Serialize());
         Check(gridErrs.Any(e => e.Contains("multiDeviceGrid", StringComparison.Ordinal)));
+    }
+
+    private static void TestBuiltInPresetsAndContrast()
+    {
+        Check(CustomizePresets.BuiltInThemes.Count == 5);
+        Check(CustomizePresets.BuiltInLayouts.Count == 5);
+
+        foreach (var theme in CustomizePresets.BuiltInThemes)
+        {
+            var (parsed, errors) = ThemeDocument.ParseAndValidate(theme.Serialize());
+            Check(parsed != null && errors.Count == 0);
+            Check(ThemeCatalog.ContrastRatio(theme.Colors.Text, theme.Colors.Background) >= 4.5);
+            Check(ThemeCatalog.ContrastRatio(theme.Colors.Text, theme.Colors.Surface) >= 4.5);
+            Check(CustomizePresets.ComputeContrastWarnings(theme).Count == 0);
+        }
+
+        var hc = CustomizePresets.BuiltInThemes.Single(t => t.Id == "high-contrast");
+        Check(ThemeCatalog.ContrastRatio(hc.Colors.Text, hc.Colors.Background) >= 7.0);
+
+        foreach (var layout in CustomizePresets.BuiltInLayouts)
+        {
+            var (parsed, errors) = LayoutDocument.ParseAndValidate(layout.Serialize());
+            Check(parsed != null && errors.Count == 0);
+        }
+
+        var dupTheme = CustomizePresets.DuplicateTheme(hc, "high-contrast-copy", "My High Contrast");
+        Check(dupTheme.Id == "high-contrast-copy" && !CustomizePresets.IsBuiltInThemeId(dupTheme.Id));
+        var dupLayout = CustomizePresets.DuplicateLayout(CustomizePresets.BuiltInLayouts[0], "my-layout", "My Layout");
+        Check(dupLayout.Id == "my-layout" && !CustomizePresets.IsBuiltInLayoutId(dupLayout.Id));
+
+        // Low-contrast draft emits contrast warning
+        var badContrast = dupTheme with { Colors = dupTheme.Colors with { Text = "#555555", Background = "#444444" } };
+        Check(CustomizePresets.ComputeContrastWarnings(badContrast).Any(w => w.Contains("Text on Background")));
     }
 
     private static void Check(bool condition)

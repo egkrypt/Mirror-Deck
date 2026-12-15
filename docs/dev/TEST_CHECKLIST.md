@@ -159,3 +159,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `CustomizeTests` verified `LayoutDocument` round-trip serialization, `ToToolbarPosition()`, sidebar bounds, duplicate section detection, and grid validation.
 - [ ] Validate exported layout `.json` files externally against [docs/schemas/layout.schema.json](docs/schemas/layout.schema.json) once the C4–C6 layout editor ships.
+
+## C3
+
+- [x] `CustomizeTests` verified all 5 built-in themes and 5 built-in layouts pass schema validation, achieve >= 4.5:1 primary/surface contrast (>= 7.0:1 for High Contrast), emit zero contrast warnings cleanly, and clone without mutating built-in definitions.
+- [ ] Visually inspect **OLED Black**, **High Contrast**, **Midnight Blue**, **Compact**, **Streamer**, **Presenter**, and **Multi-device Grid** presets once C4–C6 UI wiring ships.

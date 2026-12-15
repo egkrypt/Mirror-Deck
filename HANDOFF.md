@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:10 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 8cca5f6 feat(themes): add theme JSON format, validator and schema
+Last updated: 2026-12-15 20:17 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 44afdb8 feat(layouts): add layout JSON format, validator and schema
 
 ## Resume here
-- Current task: C3 — built-in theme and layout presets — NOT STARTED
-- Exact next step: Create src/MirrorDeck.Core/CustomizePresets.cs defining the 5 built-in themes (Default, Light, OLED Black, High Contrast, Midnight Blue) and 5 built-in layouts (Default, Compact, Streamer, Presenter, Multi-device Grid), Duplicate(), ComputeContrastWarnings(), and add tests in CustomizeTests.cs.
+- Current task: C4 — Customize page & visual theme/layout editor — NOT STARTED
+- Exact next step: Add ActiveThemeId/ActiveLayoutId to SettingsStore.cs, create CustomizeStore.cs in Core, add Customize nav rail tab + CustomizePage.cs with Themes & Layouts tabs, live miniature Main+Device window previews, hex color pickers with swatches, contrast warnings, Undo/Reset/Save/Rename/Delete, and visit Customize in Shell.Smoke().
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -76,7 +76,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | R9 | Update consent | DONE (not tested on real device) | SettingsStore.cs, UpdatePanel.cs, Shell.cs, Strings.json, ReceiverOptionsTests.cs. AutoCheckUpdates defaults off, prompts once via consent drawer before any GitHub API call, and never auto-downloads; live interactive first-run & GitHub check pending. |
 | C1 | Theme schema | DONE (not tested on real device) | ThemeDocument.cs, ThemeTokens.cs, docs/schemas/theme.schema.json, CustomizeTests.cs. Defines schemaVersion=1 theme JSON format, field-level validator, remote-URL/traversal rejection, and ToThemeTokens() mapping. |
 | C2 | Layout schema | DONE (not tested on real device) | LayoutDocument.cs, docs/schemas/layout.schema.json, CustomizeTests.cs. Defines schemaVersion=1 layout JSON format, sidebar/sections/toolbar/grid validation, and ToToolbarPosition() mapping. |
-| C3 | Presets | NOT STARTED | |
+| C3 | Presets | DONE (not tested on real device) | CustomizePresets.cs, CustomizeTests.cs. Defines 5 built-in themes (Default, Light, OLED Black, High Contrast WCAG AAA, Midnight Blue), 5 built-in layouts (Default, Compact, Streamer, Presenter, Multi-device Grid), Duplicate(), and ComputeContrastWarnings(). |
 | C4 | Editor | NOT STARTED | |
 | C5 | Import and reload | NOT STARTED | |
 | C6 | Live application | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:17 — Gemini
+- Did: Implemented C3 built-in Theme & Layout presets (`CustomizePresets.cs`) providing 5 built-in themes (`default`, `light`, `oled-black`, `high-contrast`, `midnight-blue`), 5 built-in layouts (`default`, `compact`, `streamer`, `presenter`, `multi-device-grid`), safe `DuplicateTheme`/`DuplicateLayout` helpers, and `ComputeContrastWarnings` WCAG AA checker. Added full preset/contrast assertions in `CustomizeTests.cs`.
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `CustomizeTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Interactive preset selection & duplication covered in C4–C6. Next task is C4.
 ### 2026-12-15 20:10 — Gemini
 - Did: Implemented C2 Layout JSON format & schema (`LayoutDocument.cs`, `docs/schemas/layout.schema.json`, and layout validation/round-trip tests in `CustomizeTests.cs`). Validates sidebar position/width, section IDs & duplicates, device list style, viewer toolbar position, device header style, and multi-device grid preset.
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
