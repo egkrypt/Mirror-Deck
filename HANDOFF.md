@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 19:55 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 06af576 feat(android): add enhanced connection history and opt-in auto-reconnect
+Last updated: 2026-12-15 20:03 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 7cc0273 feat(android): add Android 11+ QR and code wireless pairing
 
 ## Resume here
-- Current task: N3 — Drag & drop files (→ `/sdcard/Download`) and APKs (install) with progress/result — NOT STARTED
-- Exact next step: Add `RunWithTimeout` in `Processes.cs`, `AndroidFileTransfer` in `AndroidExtras.cs`, `PushFileAsync` / `InstallApkAsync` in `Discovery.cs`, drag-and-drop + file-picker send UI in `Sessions.cs` & `AndroidViewer.cs` + `Strings.json`, extend `AndroidExtrasTests.cs`, and verify.
+- Current task: N4 — Bidirectional clipboard sync (scrcpy sync toggle + manual PC clipboard push) — NOT STARTED
+- Exact next step: Add `AndroidClipboardSync` to `SettingsStore.cs`, `ClipboardSync` (`--no-clipboard-autosync`) to `CastRequest`, `PushClipboardTextAsync` to `Discovery.cs`, toggle in `Casting.cs` + **Send PC clipboard** button in `Sessions.cs` + `Strings.json`, extend `AndroidExtrasTests.cs`, and verify.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -85,7 +85,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | M3 | Per-session options | DONE (not tested on real device) | SessionManager.cs, Casting.cs (Core + App), DesktopReceiver.cs, Sessions.cs, SessionGridWindow.cs, Shell.cs, TrayController.cs, Strings.json, MultiDeviceTests.cs. Per-session quality preset override (`CastRequest.FromPreset`), initial & live 90° rotation (`--display-orientation`), mute/unmute, and independent per-device MP4 recording across active session cards, grid tiles, and tray submenus; physical multi-device test pending. |
 | N1 | History and reconnect | DONE (not tested on real device) | SettingsStore.cs, SessionHistory.cs, AndroidExtras.cs, Devices.cs, Casting.cs, Sessions.cs, Preferences.cs, Strings.json, AndroidExtrasTests.cs. Connection history shows sanitized device model + quick Open Android action; opt-in `AutoReconnectKnownAndroid` re-arms only after disconnect/unplug via `AutoReconnectTracker`; real USB/Wi-Fi plug-in test pending. |
 | N2 | Wireless pairing and QR | DONE (not tested on real device) | QrCodeGenerator.cs, AndroidExtras.cs, Discovery.cs, Casting.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Generates ISO/IEC 18004 Version 4-M `WIFI:T:ADB;S:...;P:...;;` QR code alongside 6-digit code pairing, polls `adb mdns services` on private Wi-Fi, and pairs via stdin `adb pair`; physical Android 11+ camera scan check pending. |
-| N3 | Files and APKs | NOT STARTED | |
+| N3 | Files and APKs | DONE (not tested on real device) | Processes.cs, AndroidExtras.cs, Discovery.cs, Sessions.cs, AndroidViewer.cs, Strings.json, AndroidExtrasTests.cs. Drag & drop or **Send file / APK** picker pushes regular files to `/sdcard/Download/` and installs `.apk`s (`adb install -r`) with live per-item progress/summary and 120s transfer timeout; physical device drop test pending. |
 | N4 | Clipboard | NOT STARTED | |
 | N5 | Screen and power | NOT STARTED | |
 | N6 | Virtual display | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:03 — Gemini
+- Did: Implemented N3 drag-and-drop file transfers to `/sdcard/Download/` and `.apk` installations (`IProcessRunner.RunWithTimeout` 120s, `AndroidFileTransfer.Classify`/`SanitizeRemoteFileName`, `Discovery.PushFileAsync`/`InstallApkAsync`, Avalonia `DragDrop.DropEvent` on active cards & `AndroidViewer` + **Send file / APK** file picker in `Sessions.cs`, `Strings.json`, and `AndroidExtrasTests.cs`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including N3 classification & fake transfer tests), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Dropping a real PDF/image and `.apk` package onto an active session card or `AndroidViewer` window against a connected phone remains in `TEST_CHECKLIST.md`. Next task is N4.
 ### 2026-12-15 19:55 — Gemini
 - Did: Implemented N2 Android 11+ wireless pairing with both pairing-code and QR code support (`QrCodeGenerator.cs` Version 4-M encoder, `AdbPairing`, `Discovery.ListMdnsServices`/`PairQr`, upgraded `Pair()` drawer + mDNS polling loop in `Casting.cs`/`Shell.cs`/`Strings.json`, and `AndroidExtrasTests.cs` coverage).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including QR format-bit, finder/alignment matrix checks, mDNS parser, and fake `adb pair`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.

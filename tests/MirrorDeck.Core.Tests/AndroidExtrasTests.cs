@@ -11,7 +11,59 @@ internal static class AndroidExtrasTests
     {
         TestHistoryAndAutoReconnect();
         TestQrCodeAndWirelessPairing().GetAwaiter().GetResult();
-        Console.WriteLine("AndroidExtrasTests (N1 history/reconnect & N2 QR pairing) passed.");
+        TestFileTransferClassification().GetAwaiter().GetResult();
+        Console.WriteLine("AndroidExtrasTests (N1 history/reconnect, N2 QR pairing, N3 file/APK drop) passed.");
+    }
+
+    private static async Task TestFileTransferClassification()
+    {
+        var dir = Directory.CreateTempSubdirectory("md-n3-xfer-");
+        try
+        {
+            string doc = Path.Combine(dir.FullName, "my;doc file.pdf");
+            await File.WriteAllTextAsync(doc, "pdf");
+            string apk = Path.Combine(dir.FullName, "sample.APK");
+            await File.WriteAllTextAsync(apk, "apk");
+            string missing = Path.Combine(dir.FullName, "missing.txt");
+
+            Check(AndroidFileTransfer.SanitizeRemoteFileName("bad;name|test?.txt") == "bad_name_test_.txt",
+                "Remote filename sanitization failed");
+
+            var batch = AndroidFileTransfer.Classify([doc, apk, dir.FullName, missing]);
+            Check(batch.Files.Count == 1 && batch.Files[0].RemotePath == "/sdcard/Download/my_doc file.pdf",
+                "Regular file classification/sanitization mismatch");
+            Check(batch.Apks.Count == 1 && batch.Apks[0] == apk, "APK classification failed");
+            Check(batch.Skipped.Count == 2, "Expected directory and missing path to be skipped");
+
+            var fake = new FakeTransferRunner();
+            var discovery = new Discovery(new Tools("adb", "scrcpy"), fake, () => true);
+            var target = new AndroidTarget("SER-1", "Pixel 8", "device", false);
+            await discovery.PushFileAsync(target, doc, batch.Files[0].RemotePath, default);
+            await discovery.InstallApkAsync(target, apk, default);
+            Check(fake.PushCalled && fake.InstallCalled, "Discovery push/install did not invoke RunWithTimeout");
+        }
+        finally { dir.Delete(true); }
+    }
+
+    private sealed class FakeTransferRunner : IProcessRunner
+    {
+        public bool PushCalled { get; private set; }
+        public bool InstallCalled { get; private set; }
+
+        public Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
+            string? input = null, Action<string>? line = null, string? adb = null) =>
+            Task.FromResult(new Output(0, ""));
+
+        public Task<Output> RunWithTimeout(string path, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken token)
+        {
+            if (args.Contains("push") && timeout.TotalSeconds >= 60) PushCalled = true;
+            if (args.Contains("install") && timeout.TotalSeconds >= 60)
+            {
+                InstallCalled = true;
+                return Task.FromResult(new Output(0, "Success"));
+            }
+            return Task.FromResult(new Output(0, ""));
+        }
     }
 
     private static async Task TestQrCodeAndWirelessPairing()

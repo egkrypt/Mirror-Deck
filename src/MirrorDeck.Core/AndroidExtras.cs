@@ -99,3 +99,60 @@ public static class AdbPairing
         return null;
     }
 }
+
+public sealed record TransferBatch(
+    IReadOnlyList<(string LocalPath, string RemotePath)> Files,
+    IReadOnlyList<string> Apks,
+    IReadOnlyList<string> Skipped);
+
+/// <summary>
+/// Partitions dropped/selected local items into regular files pushed to /sdcard/Download
+/// and .apk packages installed via adb install, rejecting directories or missing paths.
+/// </summary>
+public static class AndroidFileTransfer
+{
+    public const string RemoteDownloadsDir = "/sdcard/Download/";
+
+    public static string SanitizeRemoteFileName(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName)) return "file";
+        var cleaned = new List<char>(fileName.Length);
+        foreach (char c in fileName.Trim())
+        {
+            if (char.IsControl(c) || c is '/' or '\\' or ':' or '*' or '?' or '"' or '<' or '>' or '|' or ';' or '$' or '`')
+                cleaned.Add('_');
+            else
+                cleaned.Add(c);
+        }
+        string result = new string(cleaned.ToArray()).Trim('.', ' ');
+        return string.IsNullOrWhiteSpace(result) ? "file" : result;
+    }
+
+    public static TransferBatch Classify(IEnumerable<string> paths)
+    {
+        var files = new List<(string LocalPath, string RemotePath)>();
+        var apks = new List<string>();
+        var skipped = new List<string>();
+
+        foreach (string raw in paths)
+        {
+            if (string.IsNullOrWhiteSpace(raw) || Directory.Exists(raw) || !File.Exists(raw))
+            {
+                skipped.Add(Path.GetFileName(raw) is { Length: > 0 } n ? n : raw);
+                continue;
+            }
+
+            if (string.Equals(Path.GetExtension(raw), ".apk", StringComparison.OrdinalIgnoreCase))
+            {
+                apks.Add(raw);
+            }
+            else
+            {
+                string safeName = SanitizeRemoteFileName(Path.GetFileName(raw));
+                files.Add((raw, RemoteDownloadsDir + safeName));
+            }
+        }
+
+        return new TransferBatch(files, apks, skipped);
+    }
+}

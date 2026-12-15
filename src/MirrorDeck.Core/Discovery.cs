@@ -102,6 +102,23 @@ public sealed class Discovery(Tools tools, IProcessRunner runner, Func<bool> pri
             throw new CastException(CastError.Failed);
     }
 
+    public async Task PushFileAsync(AndroidTarget target, string localPath, string remotePath, CancellationToken token)
+    {
+        if (!File.Exists(localPath) || !remotePath.StartsWith(AndroidFileTransfer.RemoteDownloadsDir, StringComparison.Ordinal))
+            throw new CastException(CastError.Failed);
+        var result = await runner.RunWithTimeout(tools.Adb, ["-s", target.Serial, "push", localPath, remotePath], TimeSpan.FromSeconds(120), token);
+        if (result.Exit != 0) throw new CastException(Error(result.Text, result.Exit));
+    }
+
+    public async Task InstallApkAsync(AndroidTarget target, string apkPath, CancellationToken token)
+    {
+        if (!File.Exists(apkPath) || !string.Equals(Path.GetExtension(apkPath), ".apk", StringComparison.OrdinalIgnoreCase))
+            throw new CastException(CastError.Failed);
+        var result = await runner.RunWithTimeout(tools.Adb, ["-s", target.Serial, "install", "-r", apkPath], TimeSpan.FromSeconds(120), token);
+        if (result.Exit != 0 || !result.Text.Contains("Success", StringComparison.OrdinalIgnoreCase))
+            throw new CastException(Error(result.Text, result.Exit));
+    }
+
     public async Task Restart(CancellationToken token)
     {
         if (temporary != null) await Restore();

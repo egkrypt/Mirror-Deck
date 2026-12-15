@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using MirrorDeck.Platform.Windows;
 
@@ -66,7 +67,13 @@ public sealed partial class Shell
         private WindowPlacement placement;
         private bool ending;
 
-        internal AndroidViewer(CastRequest request, WindowPlacement? saved, Action<WindowPlacement> persist, Action disconnect, HotkeyRegistry? registry = null)
+        internal AndroidViewer(
+            CastRequest request,
+            WindowPlacement? saved,
+            Action<WindowPlacement> persist,
+            Action disconnect,
+            HotkeyRegistry? registry = null,
+            Action<IEnumerable<string>>? onFilesDropped = null)
         {
             this.persist = persist;
             this.disconnect = disconnect;
@@ -159,6 +166,17 @@ public sealed partial class Shell
                 }
                 e.Handled = true;
             };
+            if (onFilesDropped != null)
+            {
+                DragDrop.SetAllowDrop(this, true);
+                AddHandler(DragDrop.DropEvent, (_, e) =>
+                {
+                    var items = e.DataTransfer.TryGetFiles();
+                    if (items == null) return;
+                    var paths = items.Select(f => f.TryGetLocalPath()).Where(p => !string.IsNullOrEmpty(p)).Cast<string>().ToList();
+                    if (paths.Count > 0) onFilesDropped(paths);
+                });
+            }
             Closing += (_, _) =>
             {
                 recTimer?.Stop();

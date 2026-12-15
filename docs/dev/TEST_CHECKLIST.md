@@ -204,3 +204,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `AndroidExtrasTests` verified ISO/IEC 18004 format bits (`0x5412`), 33×33 QR matrix structure, `WIFI:T:ADB;S:...;P:...;;` payload generation, private-IPv4 mDNS `_adb-tls-pairing._tcp` parsing, and `Discovery.PairQr` stdin flow. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
 - [ ] Open Android → **Pair** on a private Wi-Fi network, scan the displayed QR code from Android 11+ **Developer options → Wireless debugging → Pair device with QR code**, and verify automatic pairing and device appearance (also test manual 6-digit code fallback).
+
+## N3
+
+- [x] `AndroidExtrasTests` verified `AndroidFileTransfer.Classify` separates `.apk` installs from `/sdcard/Download/` pushes, sanitizes unsafe filename characters, skips folders/missing files, and invokes `RunWithTimeout` (>= 60s). Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
+- [ ] During an active Android cast, drag & drop a file and an `.apk` onto the session card and onto an embedded viewer window (plus click **Send file / APK**); confirm live progress, `/sdcard/Download/` placement, and app installation.

@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 
 namespace MirrorDeck.Desktop;
@@ -133,7 +135,7 @@ public sealed partial class Shell
                             {
                                 try { store.SaveWindowPlacement(device.LocalId, placement); }
                                 catch { entry.TipText = T("Failed"); entry.RefreshCard?.Invoke(); }
-                            }, cast.Stop, new HotkeyRegistry(Settings.Hotkeys));
+                            }, cast.Stop, new HotkeyRegistry(Settings.Hotkeys), paths => _ = TransferFilesToCastAsync(entry, paths));
                             bool attached;
                             try { attached = viewer.TryAttach(process); }
                             catch { viewer.Finish(); throw; }
@@ -281,7 +283,19 @@ public sealed partial class Shell
                 else entry.TipText = T("Failed");
                 SyncDynamicLabels();
             });
-            var actions = Row(stop, shotBtn, openShotFolder, showBtn, fullBtn);
+            var sendFilesBtn = ActionButton(T("SendFilesBtn"), async () =>
+            {
+                var sp = TopLevel.GetTopLevel(this)?.StorageProvider;
+                if (sp == null) return;
+                var picked = await sp.OpenFilePickerAsync(new FilePickerOpenOptions
+                {
+                    Title = T("SendFilesBtn"),
+                    AllowMultiple = true
+                });
+                var paths = picked.Select(f => f.TryGetLocalPath()).Where(p => !string.IsNullOrEmpty(p)).Cast<string>().ToList();
+                if (paths.Count > 0) await TransferFilesToCastAsync(entry, paths);
+            });
+            var actions = Row(stop, shotBtn, sendFilesBtn, openShotFolder, showBtn, fullBtn);
             var perSessionControls = new WrapPanel();
             void AddPerSessionBtn(Control c) { c.Margin = new(0, 2, Unit, 2); perSessionControls.Children.Add(c); }
             if (info != null)
@@ -293,6 +307,7 @@ public sealed partial class Shell
             }
 
             var cardStack = Stack(status, progress, sessionMeta, tip, actions, perSessionControls,
+                Label(T("DropFilesHint"), Caption, false, Sub),
                 Label(T("PerSessionRestartHint"), Caption, false, Sub));
 
             if (request.Control)
@@ -330,7 +345,16 @@ public sealed partial class Shell
                     ActionButton(T("OpenFolder"), TrayOpenRecordingsFolder)));
             }
 
-            sessionPanel.Children.Add(Card(cardStack));
+            var card = Card(cardStack);
+            DragDrop.SetAllowDrop(card, true);
+            card.AddHandler(DragDrop.DropEvent, (_, e) =>
+            {
+                var items = e.DataTransfer.TryGetFiles();
+                if (items == null) return;
+                var paths = items.Select(f => f.TryGetLocalPath()).Where(p => !string.IsNullOrEmpty(p)).Cast<string>().ToList();
+                if (paths.Count > 0) _ = TransferFilesToCastAsync(entry, paths);
+            });
+            sessionPanel.Children.Add(card);
         }
 
         if (recTickActions.Count > 0)
@@ -342,6 +366,52 @@ public sealed partial class Shell
             };
             castRecTimer.Start();
         }
+    }
+
+    private async Task TransferFilesToCastAsync(ActiveCast entry, IEnumerable<string> paths)
+    {
+        if (discovery == null || !entry.Session.IsCurrent) return;
+        var batch = AndroidFileTransfer.Classify(paths);
+        int sent = 0, installed = 0, failed = 0;
+        int total = batch.Files.Count + batch.Apks.Count;
+        if (total == 0)
+        {
+            entry.TipText = T("TransferNoneValid");
+            entry.RefreshCard?.Invoke();
+            return;
+        }
+
+        int step = 0;
+        foreach (var (local, remote) in batch.Files)
+        {
+            if (!entry.Session.IsCurrent) break;
+            step++;
+            entry.TipText = T("TransferProgress", step, total, Path.GetFileName(local));
+            entry.RefreshCard?.Invoke();
+            try
+            {
+                await discovery.PushFileAsync(entry.Request.Target, local, remote, entry.Session.Token);
+                sent++;
+            }
+            catch { failed++; }
+        }
+
+        foreach (string apk in batch.Apks)
+        {
+            if (!entry.Session.IsCurrent) break;
+            step++;
+            entry.TipText = T("InstallingApkProgress", step, total, Path.GetFileName(apk));
+            entry.RefreshCard?.Invoke();
+            try
+            {
+                await discovery.InstallApkAsync(entry.Request.Target, apk, entry.Session.Token);
+                installed++;
+            }
+            catch { failed++; }
+        }
+
+        entry.TipText = T("TransferDoneSummary", sent, installed, failed + batch.Skipped.Count);
+        entry.RefreshCard?.Invoke();
     }
 
     private async Task<string?> CaptureSessionScreenshotAsync(ActiveCast entry)

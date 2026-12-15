@@ -418,5 +418,11 @@
   "PairQrHelp": "On your phone open Developer options → Wireless debugging → Pair device with QR code. Requires private Wi-Fi with mDNS enabled.",
   "PairQrWaiting": "Waiting for Android device to scan QR code via adb mdns services...",
   "PairQrFound": "Device detected at {0} — pairing...",
-  "PairQrFailed": "QR pairing failed. Try pairing with IP & 6-digit code above, or check private Wi-Fi / client isolation."
+  "PairQrFailed": "QR pairing failed. Try pairing with IP & 6-digit code above, or check private Wi-Fi / client isolation.",
+  "SendFilesBtn": "Send file / APK",
+  "DropFilesHint": "Tip: drag & drop files onto this card or viewer window to send to /sdcard/Download, or drop .apk files to install.",
+  "TransferNoneValid": "No valid files or APKs found (folders cannot be dropped).",
+  "TransferProgress": "Sending {0}/{1}: {2}...",
+  "InstallingApkProgress": "Installing APK {0}/{1}: {2}...",
+  "TransferDoneSummary": "Transfer finished · Sent {0} file(s), installed {1} APK(s), {2} failed/skipped."
 }

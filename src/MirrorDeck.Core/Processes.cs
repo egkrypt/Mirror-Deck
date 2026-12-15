@@ -19,6 +19,9 @@ public interface IProcessRunner
     Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
         string? input, Action<string>? line, string? adb, Action<Process>? onStarted) =>
         Run(path, args, token, input, line, adb);
+
+    Task<Output> RunWithTimeout(string path, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken token) =>
+        Run(path, args, token);
 }
 
 public sealed class ProcessRunner(Action<Process> requestStop, Func<Process, bool>? launch = null) : IProcessRunner
@@ -39,10 +42,17 @@ public sealed class ProcessRunner(Action<Process> requestStop, Func<Process, boo
 
     public Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
         string? input = null, Action<string>? line = null, string? adb = null) =>
-        Run(path, args, token, input, line, adb, null);
+        RunCoreAsync(path, args, token, input, line, adb, null, TimeSpan.FromSeconds(9));
 
-    public async Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
-        string? input, Action<string>? line, string? adb, Action<Process>? onStarted)
+    public Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
+        string? input, Action<string>? line, string? adb, Action<Process>? onStarted) =>
+        RunCoreAsync(path, args, token, input, line, adb, onStarted, TimeSpan.FromSeconds(9));
+
+    public Task<Output> RunWithTimeout(string path, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken token) =>
+        RunCoreAsync(path, args, token, null, null, null, null, timeout);
+
+    private async Task<Output> RunCoreAsync(string path, IReadOnlyList<string> args, CancellationToken token,
+        string? input, Action<string>? line, string? adb, Action<Process>? onStarted, TimeSpan commandTimeout)
     {
         token.ThrowIfCancellationRequested();
         var start = Command(path, args);
@@ -69,7 +79,7 @@ public sealed class ProcessRunner(Action<Process> requestStop, Func<Process, boo
         process.ErrorDataReceived += Handle;
         if (!(launch?.Invoke(process) ?? process.Start())) throw new IOException();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-        if (line == null) timeout.CancelAfter(TimeSpan.FromSeconds(9));
+        if (line == null) timeout.CancelAfter(commandTimeout);
         try
         {
             if (line != null) (onStarted ?? ViewerStarted)?.Invoke(process);
