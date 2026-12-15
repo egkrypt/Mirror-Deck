@@ -878,8 +878,11 @@ public partial class MainWindow : Window
         }
     }
 
+    private AudioDeviceDto[] cachedAudioDevices = [];
+
     private void PopulateAudioDevices(AudioDeviceDto[] devices)
     {
+        cachedAudioDevices = devices;
         loadingUi = true;
         AudioDeviceCombo.Items.Clear();
         AudioDeviceCombo.Items.Add(new ComboBoxItem { Content = "System default audio output", Tag = string.Empty });

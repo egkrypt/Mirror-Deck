@@ -144,6 +144,7 @@ public sealed partial class Shell
         {
             controls.Children.Add(Card(Stack(Label(T("Network"), Heading, true), Label(T(Platform.PrivateNetwork ? "Private" : "Public")),
                 Label(T("AdvancedHint")), ActionButton(T("Advanced"), () => _ = Receive(ReceiverAction.Advanced)))));
+            controls.Children.Add(AudioOutputPanel());
             controls.Children.Add(AccessControlPanel());
         }
         controls.Children.Add(ShortcutsPanel());
@@ -423,5 +424,63 @@ public sealed partial class Shell
             }
         }
         return Card(items);
+    }
+
+    private Control AudioOutputPanel()
+    {
+        var ids = new List<string> { string.Empty };
+        var combo = Choice("AudioOutputDevice", [T("AudioDefaultDevice")], 0);
+        bool populating = false;
+        var hint = Label(T("AudioDevicesHint"), Caption, false, Sub);
+
+#if WINDOWS
+        void Populate(AudioDeviceDto[] list)
+        {
+            populating = true;
+            ids.Clear();
+            ids.Add(string.Empty);
+            var labels = new List<string> { T("AudioDefaultDevice") };
+            foreach (var d in list)
+            {
+                ids.Add(d.Id);
+                labels.Add(d.IsDefault ? $"{d.Name} (Default)" : d.Name);
+            }
+            combo.ItemsSource = labels;
+            int idx = ids.IndexOf(Settings.AudioDeviceId ?? string.Empty);
+            combo.SelectedIndex = idx >= 0 ? idx : 0;
+            populating = false;
+        }
+#endif
+
+        async Task LoadDevicesAsync()
+        {
+#if WINDOWS
+            if (receiver == null) return;
+            var list = await receiver.GetAudioDevices();
+            Populate(list);
+            if (list.Length > 0) hint.IsVisible = false;
+#else
+            await Task.CompletedTask;
+#endif
+        }
+
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (populating || combo.SelectedIndex < 0 || combo.SelectedIndex >= ids.Count) return;
+            Settings.AudioDeviceId = ids[combo.SelectedIndex];
+            TrySave();
+#if WINDOWS
+            if (receiver != null) _ = receiver.ApplyAudioDevice(Settings.AudioDeviceId);
+#endif
+        };
+
+#if WINDOWS
+        if (receiver != null && !model.Testing) _ = LoadDevicesAsync();
+#endif
+        return Card(Stack(
+            Label(T("AudioOutputSection"), Heading, true),
+            Label(T("AudioOutputDevice")),
+            Split(combo, ActionButton(T("RefreshAudioDevices"), () => _ = LoadDevicesAsync())),
+            hint));
     }
 }

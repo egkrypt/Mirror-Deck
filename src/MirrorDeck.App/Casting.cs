@@ -17,7 +17,7 @@ public sealed partial class Shell
     private readonly SessionManager sessions = new();
     private Session<AndroidViewer>? session;
     private Task? running;
-    private ComboBox devices = new(), profile = new(), eye = new();
+    private ComboBox devices = new(), profile = new(), eye = new(), audioMode = new();
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();
     private CheckBox customViewer = new(), cleanFeed = new();
     private TextBox crop = new();
@@ -120,6 +120,9 @@ public sealed partial class Shell
         profile = Named(new ComboBox { ItemsSource = Headset.Profiles, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch }, T("Model"));
         control = Toggle("Control", false);
         audio = Toggle("Audio", !vr);
+        audioMode = Choice("AudioSource", [T("AudioDeviceOutput"), T("AudioPhoneAndPc"), T("AudioMic")], 0);
+        audio.IsCheckedChanged += (_, _) => audioMode.IsEnabled = audio.IsChecked == true;
+        audioMode.IsEnabled = audio.IsChecked == true;
         record = Toggle("Record", false);
         streaming = Toggle("Streaming", false);
         pin = Toggle("Pin", false);
@@ -237,7 +240,7 @@ public sealed partial class Shell
         adbOptions.Children.Add(new Expander
         {
             Header = T("ShowMore"), HorizontalAlignment = HorizontalAlignment.Stretch,
-            Content = Stack(audio, record, adapt, Label(T("AutoHelp"), Caption, false, Sub))
+            Content = Stack(audio, audioMode, record, adapt, Label(T("AutoHelp"), Caption, false, Sub))
         });
         panel.Children.Add(form);
         panel.Children.Add(sessionPanel);
@@ -269,6 +272,7 @@ public sealed partial class Shell
         wireless.IsVisible = discovery?.Temporary != true && !vision && Device is { Wireless: false, Authorized: true };
         eye.IsEnabled = !vision;
         audio.IsVisible = !vr || Selected.Vendor != "Meta" && !vision;
+        audioMode.IsVisible = audio.IsVisible;
         if (vision)
         {
             issues.Text = T(Selected.SupportLevel) + " · " + T(Platform.Available ? "VisionGuide" : "LinuxIntro") + " " + T("Protected");

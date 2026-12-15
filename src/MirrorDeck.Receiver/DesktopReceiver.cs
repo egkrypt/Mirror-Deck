@@ -144,6 +144,18 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.SetDeviceBlockedAsync(device, blocked)).Task.Unwrap();
     }
 
+    public async Task<AudioDeviceDto[]> GetAudioDevices()
+    {
+        var window = await ready.Task;
+        return await window.Dispatcher.InvokeAsync(window.GetCachedAudioDevicesAsync).Task.Unwrap();
+    }
+
+    public async Task ApplyAudioDevice(string deviceId)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyAudioDevicePreferenceAsync(deviceId)).Task.Unwrap();
+    }
+
     public async Task DisconnectActive()
     {
         var window = await ready.Task;
@@ -427,6 +439,27 @@ public partial class MainWindow
         CustomQualityRow.Visibility = settings.Preset == QualityPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
         ShowMix();
         loadingUi = false;
+    }
+
+    internal async Task<AudioDeviceDto[]> GetCachedAudioDevicesAsync()
+    {
+        if (cachedAudioDevices.Length == 0 && engineHost.IsConnected)
+        {
+            await engineHost.RequestAudioDevicesAsync();
+            await Task.Delay(120);
+        }
+        return cachedAudioDevices;
+    }
+
+    internal async Task ApplyAudioDevicePreferenceAsync(string deviceId)
+    {
+        settings.AudioDeviceId = deviceId ?? string.Empty;
+        settingsStore.Save(settings);
+        loadingUi = true;
+        SelectComboByTag(AudioDeviceCombo, settings.AudioDeviceId);
+        if (AudioDeviceCombo.SelectedIndex < 0) AudioDeviceCombo.SelectedIndex = 0;
+        loadingUi = false;
+        await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
     }
 
     internal async Task ApplyAccessControlPreferenceAsync(AirPlayPinMode pinMode, string? password, bool allowListOnly)

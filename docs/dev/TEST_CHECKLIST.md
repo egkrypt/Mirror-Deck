@@ -129,3 +129,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `MirrorDeck.NativeTests.exe` verified `MD_PIN_PASSWORD` binds cleanly. `ReceiverOptionsTests` verified `AccessPolicy` decisions (blocked, allow-list denial, remembered auto-allow, ask-every-time prompt). `MirrorDeck.Tests` verified DPAPI `airplay-password.bin` encryption, `SetBlocked` exclusion from `IsTrusted` and `GetAirPlayPublicKeys`, and unblock.
 - [ ] Configure a fixed password in Settings → **Access control**, connect an iPhone, and confirm iOS prompts for the password. Test **Block** in an approval popup (and Unblock in Settings/Devices) and test **Only allow remembered devices** with an unknown device.
+
+## R6
+
+- [x] `ReceiverOptionsTests` verified `AndroidAudioMode` (`DeviceOutput`, `PhoneAndPc` → `--audio-dup`, `Microphone` → `--audio-source=mic`, and `--no-audio` override).
+- [ ] While AirPlay is running, switch **Audio output** device in Settings and confirm sound routes to the selected headset/speaker. Test Android **Play on phone and PC (`--audio-dup`)** (Android 11+) and **Phone microphone (`--audio-source=mic`)** on a real phone.

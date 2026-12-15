@@ -33,6 +33,7 @@ public sealed partial class Shell
                 Streaming = vr ? streaming.IsChecked == true : cleanFeed.IsChecked == true,
                 Control = controlling, Pin = !vr && pin.IsChecked == true,
                 Audio = audio.IsVisible && audio.IsChecked == true && (!vr || Headset.Detect(device.Model)?.Vendor != "Meta"),
+                AudioMode = audio.IsChecked == true ? (AndroidAudioMode)Math.Clamp(audioMode.SelectedIndex, 0, 2) : AndroidAudioMode.DeviceOutput,
                 Auto = adapt.IsChecked == true,
                 Recording = record.IsChecked == true ? MediaPaths.RecordingFile(Settings.RecordingsFolder, Platform.DataPath, device.Model) : null,
                 Crop = vr && eye.SelectedIndex > 0 ? crop.Text : null

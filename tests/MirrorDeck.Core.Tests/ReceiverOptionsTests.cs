@@ -9,6 +9,7 @@ static class ReceiverOptionsTests
         TestDisplayProfile();
         TestDisplayNameNormalization();
         TestAccessPolicy();
+        TestAndroidAudioModes();
         Console.WriteLine("ReceiverOptions (R1+) tests passed.");
     }
 
@@ -124,6 +125,22 @@ static class ReceiverOptionsTests
         Check(AccessPolicy.Evaluate(isBlocked: false, isTrusted: true, allowListOnly: true, askEveryTime: false) == AccessDecision.Allow);
         Check(AccessPolicy.Evaluate(isBlocked: false, isTrusted: true, allowListOnly: true, askEveryTime: true) == AccessDecision.Prompt);
         Check(AccessPolicy.Evaluate(isBlocked: false, isTrusted: false, allowListOnly: false, askEveryTime: false) == AccessDecision.Prompt);
+    }
+
+    private static void TestAndroidAudioModes()
+    {
+        var device = new AndroidTarget("SER999", "Pixel 9", "device", false);
+        var std = new CastRequest(device, false, 1920, 60, 12, 50, "h264", Audio: true, AudioMode: AndroidAudioMode.DeviceOutput).Arguments();
+        Check(!std.Contains("--no-audio") && !std.Contains("--audio-dup") && !std.Contains("--audio-source=mic"));
+
+        var dup = new CastRequest(device, false, 1920, 60, 12, 50, "h264", Audio: true, AudioMode: AndroidAudioMode.PhoneAndPc).Arguments();
+        Check(!dup.Contains("--no-audio") && dup.Contains("--audio-dup") && !dup.Contains("--audio-source=mic"));
+
+        var mic = new CastRequest(device, false, 1920, 60, 12, 50, "h264", Audio: true, AudioMode: AndroidAudioMode.Microphone).Arguments();
+        Check(!mic.Contains("--no-audio") && mic.Contains("--audio-source=mic") && !mic.Contains("--audio-dup"));
+
+        var muted = new CastRequest(device, false, 1920, 60, 12, 50, "h264", Audio: false, AudioMode: AndroidAudioMode.PhoneAndPc).Arguments();
+        Check(muted.Contains("--no-audio") && !muted.Contains("--audio-dup") && !muted.Contains("--audio-source=mic"));
     }
 
     private static void Check(bool condition)

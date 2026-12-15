@@ -2,9 +2,17 @@ using System.Text.RegularExpressions;
 
 namespace MirrorDeck.Core;
 
+public enum AndroidAudioMode
+{
+    DeviceOutput = 0,
+    PhoneAndPc = 1,
+    Microphone = 2
+}
+
 public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize, int Fps, int Mbps, int Buffer,
     string Codec, bool Control = false, bool Audio = false, string? Crop = null, bool Streaming = false,
-    bool Auto = false, string? Recording = null, bool Pin = false, int StreamWidth = 1280, int StreamHeight = 720)
+    bool Auto = false, string? Recording = null, bool Pin = false, int StreamWidth = 1280, int StreamHeight = 720,
+    AndroidAudioMode AudioMode = AndroidAudioMode.DeviceOutput)
 {
     public static CastRequest From(AppSettings settings, AndroidTarget device, bool headset)
     {
@@ -31,6 +39,8 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
         if (Headset || !Control) args.Add("--no-control");
         else args.AddRange(["--keyboard=sdk", "--mouse=sdk", "--shortcut-mod=lalt"]);
         if (!Audio) args.Add("--no-audio");
+        else if (AudioMode == AndroidAudioMode.PhoneAndPc) args.Add("--audio-dup");
+        else if (AudioMode == AndroidAudioMode.Microphone) args.Add("--audio-source=mic");
         if (Crop != null) args.Add("--crop=" + Crop);
         if (Streaming) args.AddRange(["--window-borderless", $"--window-width={StreamWidth}", $"--window-height={StreamHeight}"]);
         if (Streaming || Pin) args.Add("--always-on-top");
