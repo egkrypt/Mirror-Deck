@@ -2,9 +2,11 @@
 
 Mirror a phone, tablet or headset to your PC. No Mirror Deck account, ads or telemetry.
 
-**1.2.0-beta.1 is in development.** This branch builds on the Avalonia desktop shell, embedded Windows AirPlay/Miracast receiver, and `adb` / `scrcpy` Android engine with theme and layout customization, Clean Feed for OBS, MP4 recording, Fix Connection diagnostics, multi-device sessions + Grid view, and expanded Android controls.
+**[Get Mirror Deck 1.2.0-beta.1](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.2.0-beta.1)** · [Windows x64 setup](https://github.com/egkrypt/Mirror-Deck/releases/download/v1.2.0-beta.1/MirrorDeck-1.2.0-beta.1-Setup.exe) · [Checksums](https://github.com/egkrypt/Mirror-Deck/releases/download/v1.2.0-beta.1/SHA256SUMS.txt)
 
-> **Hardware validation notice:** Real physical iPhone/iPad, Android, VR headset, Capture Card, and Linux runtime checks are tracked in [the hardware test checklist](docs/dev/TEST_CHECKLIST.md) and are pending owner testing.
+This pre-release adds a movable viewer, themes and layouts, per-device controls, MP4 recording, a clean feed for OBS and connection diagnostics. Linux x64 support is experimental.
+
+> **Hardware validation notice:** iPhone, iPad, Android, VR, capture cards, Windows upgrades and physical Linux desktops still need [hardware testing](docs/dev/TEST_CHECKLIST.md).
 
 - [Features table](FEATURES.md) · [Changelog](CHANGELOG.md) · [Wiki source](docs/wiki/Home.md) · [GitHub Wiki](https://github.com/egkrypt/Mirror-Deck/wiki) · [Build from source](docs/BUILD.md)
 - [Offline tools](docs/TOOLS.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Third-party licenses](THIRD-PARTY-NOTICES.md)

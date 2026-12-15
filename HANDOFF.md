@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 22:36 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 5206e32 fix(tray): route viewer commands to the selected cast and support HDMI (before this entry)
+Last updated: 2026-12-15 22:46 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 3b7183c fix(release): match Windows runtime and notices to the source bundle (before this entry)
 
 ## Resume here
-- Current task: D3 — recheck native package pins — PARTIAL
-- Exact next step: Check Windows and Ubuntu jobs for this push, including the winpthreads package extraction and both uploads. Log the result. Run the owner checklist starting at B1–B3. Do not publish earlier builds.
+- Current task: D3 — owner-approved beta release — PARTIAL
+- Exact next step: Watch the exact tag workflow on GitHub. Check both jobs, attestation, digests, published prerelease flag and assets. Never retag or replace a release. Continue hardware tests with the owner.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -95,7 +95,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | Z4 | Audio return research | DONE (verified) | Research only in docs/dev/research/pc-audio-to-phone.md. No return channel. |
 | D1 | Features | DONE (not tested on real device) | README, FEATURES, actual Windows UI screenshots and first-run decline, welcome and Features smoke. Hardware results pending. |
 | D2 | Wiki | PARTIAL | 38 Wiki source files validated. GitHub Wiki unavailable. See Needs the user. |
-| D3 | Release | PARTIAL | Version, CI, changelog, preview and release notes prepared. Awaiting pinned package verification, owner acceptance, tag, matching sources, final hashes, installation and publication. |
+| D3 | Release | PARTIAL | Owner authorized beta publication. Tagged workflow verifies the draft before publishing. Check the latest session log for the release result. |
 
 ## Decisions (what, why, source)
 - The new brief supersedes the previous development branch and authorizes development pushes. Started at origin/main bd58690 then fast-forwarded the new branch to local 0adc0e5 to keep 1.1. Preserve main, old tags and release assets. Existing approval and hardware evidence still matter for release quality.
@@ -112,10 +112,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 - B1 reproduced before edits. On 0adc0e5 open Devices → Start receiving, then close the Windows receiver. An isolated source copy with temp data, loopback and timed close recorded the same shell PID 6116 visible → hidden → visible and receiver counts 0 → 1 → 0 (artifacts/1.2/repro/out/trace.txt). Shell.Receive explicitly hid Avalonia, awaited WindowsPlatform.OpenAsync launching Receiver.exe --receive-airplay, then showed Avalonia. No UAC or restart was needed.
 ## Needs the user (hardware tests, manual steps, confirmations)
 - D2: GitHub reports Wiki enabled, but the Wiki Git remote returned repository not found. Open [Wiki](https://github.com/egkrypt/Mirror-Deck/wiki), choose **Create the first page**, save Home, then retry the publisher. If a page exists already, verify Wiki write access instead.
-- D3: Test with the owner before release. iPhone, iPad, Android, VR, capture, clean Windows upgrade, Linux desktop and signed installer checks remain open. Confirm the historical 1.1 target and review the release steps below. GitHub CLI is absent from PATH.
+- D3: The owner requested publication of this beta with device testing still outstanding. iPhone, iPad, Android, VR, capture, clean Windows upgrade, Linux desktop and signed installer checks remain open. Confirm the historical 1.1 target and review the release steps below. GitHub CLI is absent from PATH.
 ## Release steps for the owner and next maintainer
 
-GitHub CLI was absent on this machine. The public API and Git refs showed only [v1.0.0-beta.1](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.0.0-beta.1). Check again, including private drafts, before any release action. Use a signed-in maintainer account. These are separate steps with checks between them.
+GitHub CLI was absent on the development PC. The release job uses the hosted CLI. Before the 1.2 tag the public API and Git refs showed only [v1.0.0-beta.1](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.0.0-beta.1). Check again, including private drafts, before any release action. Use a signed-in maintainer account. These are separate steps with checks between them.
 
 ```powershell
 gh auth status
@@ -130,33 +130,17 @@ git ls-remote origin refs/heads/main refs/heads/dev/1.2-beta 'refs/tags/v1.*'
 gh release create v1.1.0-beta.1 --draft --prerelease --target 0adc0e5699732f208b3b38b38b0791e62e3bb503 --title 'Mirror Deck 1.1.0-beta.1' --notes-file docs/releases/v1.1.0-beta.1.md
 ```
 
-For 1.2 first run the [device checklist](docs/dev/TEST_CHECKLIST.md) with the owner and review branch CI. Check for an existing PR before creating another one. Review the diff and require passing tests before merging.
-
-```powershell
-gh pr list --head dev/1.2-beta --base main
-gh pr create --draft --base main --head dev/1.2-beta --title 'Mirror Deck 1.2.0-beta.1' --body-file docs/releases/v1.2.0-beta.1.md
-gh pr checks dev/1.2-beta --watch
-```
-
-After owner acceptance, resolve the draft and merge the reviewed commit. Stop on failure, an unexpected SHA or an existing release/tag. Use the actual merged PR commit, even if main has since advanced.
-
-```powershell
-gh pr ready dev/1.2-beta
-gh pr merge dev/1.2-beta --merge --match-head-commit (git rev-parse HEAD)
-git fetch origin main
-$accepted = gh pr view dev/1.2-beta --json mergeCommit --jq '.mergeCommit.oid'
-if (!$accepted -or (git rev-parse origin/main) -ne $accepted) { throw 'Review accepted SHA' }
-git tag -a v1.2.0-beta.1 $accepted -m 'Mirror Deck 1.2.0-beta.1'
-if ($LASTEXITCODE) { throw 'Check for an existing tag' }
-git push origin refs/tags/v1.2.0-beta.1
-if ($LASTEXITCODE) { throw 'Tag push failed' }
-gh workflow run ci.yml --ref v1.2.0-beta.1 -f draft=true
-gh run list --workflow ci.yml --event workflow_dispatch --limit 5
-```
-
-The workflow creates a draft prerelease only after the tagged builds, smoke tests, six-file inventory, SHA-256 checks and attestations succeed. Inspect the exact run with `gh run watch <run-id> --exit-status`. Test the actual installer in a clean Windows environment and review the draft assets, signing and Linux behavior with the owner. Never publish failed builds. The owner can publish the reviewed prerelease from GitHub. Do not move tags or replace assets.
+The owner authorized releasing 1.2.0-beta.1 on December 15. The branch history is linear with no existing pull requests. Fast-forward main and create the annotated beta tag together. The exact tag push runs the Windows and Linux CI matrix, then the release job. Branch builds cannot publish. A manual run with draft enabled remains draft only. Do not repeat the tag push or move the tag. Verify the run on [GitHub Actions](https://github.com/egkrypt/Mirror-Deck/actions) and check [the beta release](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.2.0-beta.1). If CI stops after creating a draft, inspect the existing draft, compare all seven digests, and preserve uploaded assets. Never republish or overwrite a previously published release. Keep the earlier 1.1 decision separate.
 
 ## Session log (newest first)
+### 2026-12-15 22:46 — Codex
+- Did: Owner requested release after the successful [pinned build](https://github.com/egkrypt/Mirror-Deck/actions/runs/49629271591). Added a publishing path scoped to this exact beta tag. It verifies source entries, builds the two package sets and six-file hash list, attests them, checks for an existing release, uploads a draft and compares all seven asset digests before publication. Manual dispatch stays draft only. Updated release and install notes.
+- Verified how: Prior pinned CI and local suite passed. Actionlint, Wiki validation and release version checks passed. main was an ancestor and only v1.0.0-beta.1 was published. The public 1.0 source digest matches the CI pin. Sources: https://docs.github.com/en/rest/releases/releases and https://cli.github.com/manual/gh_release_create.
+- Not done / left: Confirm the tag workflow and release URL. Device, clean installation and physical Linux checks are still open and listed in the release notes. The separate historical 1.1 draft was not requested by the latest instruction.
+### 2026-12-15 22:44 — Codex
+- Did: Finished the Windows and Linux verification for 3b7183c. Refreshed the local preview, checklist and handoff. The final documentation checkpoint changes only the handoff and checklist.
+- Verified how: [CI 49629271591](https://github.com/egkrypt/Mirror-Deck/actions/runs/49629271591) succeeded. Windows job 152845556638 logged the libwinpthread checksum and libplist 2.7.0-4 check, Windows tests, native fuzz, setup and ZIP packaging, and smoke launches. Ubuntu job 152845556186 passed tests, Linux packaging and Xvfb smoke. The run uploaded packages-Windows and packages-Linux. The draft job correctly skipped this branch push. Local full suite passed again, including 10 AirPlay loopback cycles, mock Android and HDMI, worker recovery and 4K playback. Evidence: artifacts/1.2/verified-3b7183c.log. All 50 task IDs are present.
+- Not done / left: The simulated tests do not validate audio or connectivity with phones. Run B1–B3, A1 and the full device checklist. A1 still needs native event attribution, M2 has control cards without live video, D2 requires GitHub Wiki initialization or write access. D3 requires joint testing before release. Check the actual tagged package, install/upgrade, signing and hashes later. No default branch, tag, public release or historical asset was changed.
 ### 2026-12-15 22:36 — Codex
 - Did: Followed up on the source recipe check. [Hosted run 49627248316](https://github.com/egkrypt/Mirror-Deck/actions/runs/49627248316) passed both package jobs, but the MSYS2 log showed libwinpthread r598 instead of the r777-2 recipe. CI now fetches the pinned r777-2 package separately, verifies SHA-256, stages its DLL before the native tests, packages its matching license and checks libplist 2.7.0-4. Updated docs/BUILD.md, the changelog and the owner checklist, including the two schema links.
 - Verified how: Official download SHA-256 matched the cached MSYS2 package. Extracted DLL matched the locally tested preview, and COPYING matched the local installed license. actionlint, PowerShell parsing, version, Wiki and relative documentation checks passed. The 5206e32 shallow clone had zero warnings/errors and passed managed tests. Full prepared Windows suite passed including both 4K codecs (240/240 each), 22,000 malformed inputs, crash recovery, WPF, mock Android and the ten-cycle AirPlay loopback. No app, adb or scrcpy helpers remained. Inno compiled a local QA installer only. Gitleaks found no leaks in the 64 commits through 5206e32.

@@ -3,6 +3,7 @@ name: MirrorDeck CI
 on:
   push:
     branches: [ main, master, release/1.1.0-beta, dev/1.2-beta ]
+    tags: [ 'v1.2.0-beta.1' ]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -129,8 +130,8 @@ jobs:
       - name: Windows packages and smoke
         if: runner.os == 'Windows'
         env:
-          WINDOWS_SIGN_PFX: ${{ github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.2.0-beta.1' && secrets.WINDOWS_SIGN_PFX || '' }}
-          WINDOWS_SIGN_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.2.0-beta.1' && secrets.WINDOWS_SIGN_PASSWORD || '' }}
+          WINDOWS_SIGN_PFX: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1' && secrets.WINDOWS_SIGN_PFX || '' }}
+          WINDOWS_SIGN_PASSWORD: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1' && secrets.WINDOWS_SIGN_PASSWORD || '' }}
         run: |
           ./scripts/build-release.ps1 -Source:($env:GITHUB_REF -eq 'refs/tags/v1.2.0-beta.1')
           foreach ($name in 'App','Receiver') {
@@ -143,8 +144,8 @@ jobs:
           path: artifacts/packages/*
           if-no-files-found: error
 
-  draft:
-    if: github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.2.0-beta.1' && github.repository == 'egkrypt/Mirror-Deck'
+  release:
+    if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1' && github.repository == 'egkrypt/Mirror-Deck'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -168,14 +169,43 @@ jobs:
           base=MirrorDeck-1.2.0-beta.1
           files=("$base-Setup.exe" "$base-win-x64.zip" "$base-source.zip" "$base-linux-x64.AppImage" "$base-linux-x64.tar.gz" "mirrordeck_1.2.0~beta.1_amd64.deb")
           test "$(find . -type f | wc -l)" -eq "${#files[@]}"
+          unzip -tq "$base-source.zip"
+          unzip -Z1 "$base-source.zip" > ../source-files.txt
+          for entry in MirrorDeck.sln LICENSE scripts/build-release.ps1 third_party_sources/{UxPlay-dcbeb07.zip,ffmpeg-7.1.6.tar.xz,libplist-2.7.0.tar.bz2,openssl-3.6.5.tar.gz,mingw-w64-winpthreads/PKGBUILD}; do
+            grep -Fx "$entry" ../source-files.txt
+          done
+          unzip -tq "$base-win-x64.zip"
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
       - uses: actions/attest@v4.2.2
         with:
           subject-checksums: out/SHA256SUMS.txt
-      - name: Create draft only
+      - name: Stage a new draft and verify all uploaded asset digests
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$endpoint?per_page=100" --paginate --jq '.[].tag_name' > existing-tags.txt
+          if grep -Fxq "$GITHUB_REF_NAME" existing-tags.txt; then
+            echo 'Release or draft already exists. Preserve it and inspect manually.'
+            exit 1
+          fi
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
             --title 'Mirror Deck 1.2.0-beta.1' --notes-file docs/releases/v1.2.0-beta.1.md out/*
+          gh api "$endpoint?per_page=100" | jq -e '
+            [.[] | select(.tag_name == env.GITHUB_REF_NAME)] |
+            if length == 1 and .[0].draft and .[0].prerelease then .[0] else error("Expected one new beta draft") end
+          ' > draft.json
+          (cd out && sha256sum *) | LC_ALL=C sort > local-hashes.txt
+          jq -r '.assets[] | (.digest | ltrimstr("sha256:")) + "  " + .name' draft.json | LC_ALL=C sort > uploaded-hashes.txt
+          diff -u local-hashes.txt uploaded-hashes.txt
+      - name: Publish the approved beta tag only
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id=$(jq -er '.id | numbers' draft.json)
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -F prerelease=true -f make_latest=false |
+            jq -e 'select(.tag_name == env.GITHUB_REF_NAME and .draft == false and .prerelease == true) | .html_url'

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0-beta.1 (in development)
+## 1.2.0-beta.1 · December 15, 2026
 
 ### Changed
 
