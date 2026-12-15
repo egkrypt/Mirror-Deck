@@ -3,7 +3,7 @@ param([switch]$SkipNative)
 . "$PSScriptRoot/dev-env.ps1"
 Push-Location $repoRoot
 try {
-    $dest = "artifacts/1.1/preview"
+    $dest = "artifacts/1.2/preview"
     foreach ($project in 'Engine','Receiver','App') {
         dotnet publish "src/MirrorDeck.$project" -r win-x64 --self-contained true -c Release -o $dest
         if ($LASTEXITCODE) { throw "Publish failed for $project" }

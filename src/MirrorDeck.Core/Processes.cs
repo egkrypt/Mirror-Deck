@@ -17,7 +17,7 @@ public interface IProcessRunner
         string? input = null, Action<string>? line = null, string? adb = null);
 }
 
-public sealed class ProcessRunner(Action<Process> requestStop) : IProcessRunner
+public sealed class ProcessRunner(Action<Process> requestStop, Func<Process, bool>? launch = null) : IProcessRunner
 {
     public static ProcessStartInfo Command(string path, IReadOnlyList<string> args)
     {
@@ -57,7 +57,7 @@ public sealed class ProcessRunner(Action<Process> requestStop) : IProcessRunner
         }
         process.OutputDataReceived += Handle;
         process.ErrorDataReceived += Handle;
-        if (!process.Start()) throw new IOException();
+        if (!(launch?.Invoke(process) ?? process.Start())) throw new IOException();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         if (line == null) timeout.CancelAfter(TimeSpan.FromSeconds(15));
         try
@@ -84,11 +84,12 @@ public sealed class ProcessRunner(Action<Process> requestStop) : IProcessRunner
         }
     }
 
-    public static async Task Screenshot(string adb, string serial, string path, CancellationToken token)
+    public async Task Screenshot(string adb, string serial, string path, CancellationToken token)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(12));
-        using var proc = Process.Start(Command(adb, ["-s", serial, "exec-out", "screencap", "-p"]))!;
+        using var proc = new Process { StartInfo = Command(adb, ["-s", serial, "exec-out", "screencap", "-p"]) };
+        if (!(launch?.Invoke(proc) ?? proc.Start())) throw new IOException();
         try
         {
             var error = proc.StandardError.ReadToEndAsync(timeout.Token);

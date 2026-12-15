@@ -19,7 +19,7 @@ internal static class EnginePlayback
 
         try
         {
-            if (!engine.Start())
+            if (!MirrorDeck.Platform.Windows.ChildJob.Start(engine))
                 return "Playback failed. The engine process could not be started.";
         }
         catch (Win32Exception error)

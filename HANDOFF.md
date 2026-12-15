@@ -1,22 +1,22 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 17:03 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 0adc0e5 Phase 5, 1.1 beta packaging (before this log)
+Last updated: 2026-12-15 17:14 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 4333901 docs: add 1.2 roadmap and handoff log (before this entry)
 
 ## Resume here
-- Current task: B1 — AirPlay lifecycle and IPC — NOT STARTED
-- Exact next step: Reproduce Shell.Receive → WindowsPlatform.OpenAsync on the unchanged 1.1 preview and inspect process ownership.
+- Current task: B2 — connection reliability — NOT STARTED
+- Exact next step: Bound Android discovery and check timeout cleanup in Casting.Scan and DesktopReceiver.ExecuteAsync. Test private LAN discovery and actionable status.
 - Uncommitted or stashed work: none
 
 ## Project facts
 - Stack / UI toolkit: C# .NET 10.0.404, Avalonia 12.2.1 desktop and Windows WPF receiver, native C++ and FFmpeg 7.1.6. Read [roadmap](docs/dev/ROADMAP_1.2.md) and [1.1 history](docs/HANDOFF-1.1.md). Older root notes preserved under docs/history.
 - AirPlay engine (+version): UxPlay 1.74 dcbeb07 linked in MirrorDeck.Native via Engine. Android engine (+version): external scrcpy 5.1 and adb 1.0.41 (Windows reference 37.0.4).
-- Build: PowerShell 7, `. ./scripts/dev-env.ps1`, `dotnet build MirrorDeck.sln -c Release`, `./scripts/stage-preview.ps1`. Run: artifacts/1.1/preview/MirrorDeck.App.exe at baseline. Tests: `./scripts/run-all-tests.ps1` plus tests/MirrorDeck.Core.Tests and tests/MirrorDeck.App.Tests via dotnet run.
+- Build: PowerShell 7, `. ./scripts/dev-env.ps1`, `dotnet build MirrorDeck.sln -c Release`, `./scripts/stage-preview.ps1`. Run: artifacts/1.2/preview/MirrorDeck.App.exe (the 1.1 preview is preserved). Tests: `./scripts/run-all-tests.ps1` plus tests/MirrorDeck.Core.Tests and tests/MirrorDeck.App.Tests via dotnet run.
 - App data / settings location: %LOCALAPPDATA%\MirrorDeck\settings.json, Windows DPAPI pairing records. Linux XDG config and data under MirrorDeck. Keep build tools and outputs in .deps, .dotnet and artifacts.
 
 ## Task status
 | ID | Task | Status | Notes / key files |
 |----|------|--------|-------------------|
-| B1 | AirPlay lifecycle and IPC | NOT STARTED | |
+| B1 | AirPlay lifecycle and IPC | DONE (not tested on real device) | Receiving.cs, DesktopReceiver.cs, ChildJob.cs, InstanceChannel.cs. Verify physical LAN and adb as listed. |
 | B2 | Connection reliability | NOT STARTED | |
 | B3 | Device window | NOT STARTED | |
 | A1 | Session manager | NOT STARTED | |
@@ -71,11 +71,16 @@ Branch: dev/1.2-beta · Last commit: 0adc0e5 Phase 5, 1.1 beta packaging (before
 - The new brief supersedes the previous development branch and authorizes development pushes. Started at origin/main bd58690 then fast-forwarded the new branch to local 0adc0e5 to keep 1.1. Preserve main, old tags and release assets. Existing approval and hardware evidence still matter for release quality.
 - Versions checked in .deps/UxPlay/uxplay.cpp, the scrcpy distribution and src project files. Use portable code and preserve Linux.
 
+- B1 uses a per-process, non-inheritable job handle for managed tools and preserves unrelated user processes. See [Microsoft job objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) and [pipe options](https://learn.microsoft.com/en-us/dotnet/api/system.io.pipes.pipeoptions). The native status callbacks are in src/MirrorDeck.Native/airplay/airplay_receiver.cpp and discovery/dnssd_publisher.cpp.
 ## Known issues / bugs found
-- Owner reports the shell returning after closing AirPlay. Reproduce before editing.
+- B1 reproduced before edits. On 0adc0e5 open Devices → Start receiving, then close the Windows receiver. An isolated source copy with temp data, loopback and timed close recorded the same shell PID 6116 visible → hidden → visible and receiver counts 0 → 1 → 0 (artifacts/1.2/repro/out/trace.txt). Shell.Receive explicitly hid Avalonia, awaited WindowsPlatform.OpenAsync launching Receiver.exe --receive-airplay, then showed Avalonia. No UAC or restart was needed.
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH.
 ## Session log (newest first)
+### 2026-12-15 17:14 — Codex
+- Did: Reproduced and removed the window swap. Retained Avalonia and hosted WPF windows on a dedicated dispatcher. AirPlay runs the existing native engine inside the desktop, keeping the standalone worker for tests. Added current-user activation IPC and Windows job tracking. Staged 1.2 separately. Version bump remains D3.
+- Not done / left: Physical connection, foreground behavior under OS restrictions and real external helper tests. Process assignment occurs immediately after launch, so double-check rapidly spawning descendants. Native crashes can now take down the whole desktop. Existing engine-only firewall rules may need manual review.
+- Verified how: Solution built without warnings. App.Tests passed including abrupt parent termination. Ten real native loopback cycles with suppressed discovery passed in 16.4 s total on the staged desktop. Forwarded --settings reached the original shell. Process counts sampled after each toggle showed just the original desktop. No MirrorDeck, adb or scrcpy processes after exit. See docs/dev/TEST_CHECKLIST.md.
 ### 2026-12-15 — Codex
 - Did: Inspected branch, build files, source structure, 1.1 notes and saved the brief.
 - Not done / left: B1 through D3.

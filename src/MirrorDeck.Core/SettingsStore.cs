@@ -161,7 +161,14 @@ public sealed class SettingsStore : ISettingsStore
         return new AppSettings();
     }
 
+    private static readonly object WriteLock = new();
+
     public void Save(AppSettings settings)
+    {
+        lock (WriteLock) WriteSettings(settings);
+    }
+
+    private void WriteSettings(AppSettings settings)
     {
         settings.SettingsVersion = 1;
         Directory.CreateDirectory(DataDirectory);

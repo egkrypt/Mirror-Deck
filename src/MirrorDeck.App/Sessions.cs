@@ -13,7 +13,7 @@ public sealed partial class Shell
 
     private async Task StartSession()
     {
-        if (busy || session != null || model.InReceiver) return;
+        if (busy || session != null) return;
         if (vr && Selected.Transport == "AirPlay")
         {
             Details(T("AirPlay"), Stack(Label(T("VisionGuide")), ActionButton(T("Receive"), () => _ = Receive(ReceiverAction.AirPlay), true)));
@@ -58,7 +58,7 @@ public sealed partial class Shell
             try
             {
                 var file = MediaFile(".png");
-                await ProcessRunner.Screenshot(tools!.Adb, device.Serial, file, token);
+                await runner.Screenshot(tools!.Adb, device.Serial, file, token);
                 tip.Text = T("SavedMedia", file);
             }
             catch { tip.Text = T("Failed"); }

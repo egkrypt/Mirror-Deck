@@ -14,8 +14,9 @@ public sealed class DesktopApp : Application
     {
         if (OperatingSystem.IsWindows())
             installLock = new Mutex(false, @"Local\MirrorDeck.KryptTechnologies.Running");
-        using var instance = new Mutex(true, "MirrorDeck.Desktop.1.1", out bool first);
-        if (!first && !args.Contains("--smoke")) return 1;
+        bool test = args.Contains("--smoke");
+        using var instance = new Mutex(true, test ? null : Shell.loopbackTest ? "MirrorDeck.LoopbackTest" : "MirrorDeck.Desktop.1.1", out bool first);
+        if (!first) return OperatingSystem.IsWindows() ? InstanceChannel.Forward(args.Where(a => a != "--airplay-loopback-test").ToArray()) : 1;
         return AppBuilder.Configure<DesktopApp>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
     }
 
@@ -29,11 +30,20 @@ public sealed class DesktopApp : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var smoke = desktop.Args?.Contains("--smoke") == true;
+            var smoke = desktop.Args?.Contains("--smoke") == true || Shell.loopbackTest;
             IPlatform platform = OperatingSystem.IsLinux() || (smoke && desktop.Args!.Contains("--linux-layout"))
                 ? new MirrorDeck.Platform.Linux.LinuxPlatform() : new WindowsPlatform();
             var vm = new ShellModel(platform, smoke ? Path.Combine(Path.GetTempPath(), "md-smoke-" + Guid.NewGuid()) : null);
-            desktop.MainWindow = new Shell(vm, smoke, desktop.Args?.Contains("--minimized") == true);
+            var shell = new Shell(vm, smoke, desktop.Args?.Contains("--minimized") == true);
+            desktop.MainWindow = shell;
+            if (OperatingSystem.IsWindows() && (!smoke || Shell.loopbackTest))
+            {
+                var channel = new InstanceChannel();
+                var listener = channel.Listen(shell.HandleCommand);
+                desktop.Exit += (_, _) => channel.Dispose();
+                if (!smoke && desktop.Args is [var command] && command != "--minimized")
+                    shell.Opened += (_, _) => shell.HandleCommand(command);
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }

@@ -2,6 +2,12 @@
 
 Please [report vulnerabilities privately](https://github.com/egkrypt/Mirror-Deck/security/advisories/new). If private reports are unavailable, request a private contact in a general issue. Keep exploit details, diagnostic files, media, addresses and credentials out of public reports.
 
+## 1.2 development
+
+The desktop hosts live AirPlay and native decoding in its own process. A fatal native failure can now end the desktop. The standalone receiver test path retains its isolated worker. Desktop activation accepts a fixed list of commands through a current-user pipe. Windows jobs track app-launched helpers. Other running adb servers remain independent.
+
+The desktop listener now belongs to MirrorDeck.App.exe. Existing firewall allowances for MirrorDeck.Engine.exe do not cover this path. Review the specific program and private-subnet ports before confirming any new rules. Remove the matching rules with configure-firewall.ps1 -Remove from the app directory. To review an old path, supply -EngineExe with the original full path to MirrorDeck.Engine.exe.
+
 ## 1.1 preview
 
 Use USB first. Android debugging authorization gives the PC broad access, including when the viewer is in mirror-only mode. Revoke debugging trust on the device when finished. Forgetting a display name in Mirror Deck does not revoke adb keys. Linux saves display labels and hashed target IDs as local user data. These records never grant permission to a new device.

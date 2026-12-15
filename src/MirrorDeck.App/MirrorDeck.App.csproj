@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="'$(OS)' == 'Windows_NT' and '$(RuntimeIdentifier)' != 'linux-x64'">net10.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <OutputType>WinExe</OutputType>
@@ -8,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.BuildServices" Version="12.0.0" ExcludeAssets="all" PrivateAssets="all" />
+    <ProjectReference Condition="'$(TargetFramework)' == 'net10.0-windows10.0.19041.0'" Include="../MirrorDeck.Receiver/MirrorDeck.Receiver.csproj" />
     <ProjectReference Include="../MirrorDeck.Core/MirrorDeck.Core.csproj"/>
     <ProjectReference Include="../MirrorDeck.Platform.Windows/MirrorDeck.Platform.Windows.csproj"/>
     <ProjectReference Include="../MirrorDeck.Platform.Linux/MirrorDeck.Platform.Linux.csproj"/>

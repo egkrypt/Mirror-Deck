@@ -16,7 +16,7 @@
     <ProjectReference Include="../MirrorDeck.Platform.Windows/MirrorDeck.Platform.Windows.csproj" />
     <ProjectReference Include="../MirrorDeck.Core/MirrorDeck.Core.csproj" />
     <ProjectReference Include="../MirrorDeck.Miracast/MirrorDeck.Miracast.csproj" />
-    <ProjectReference Include="../MirrorDeck.Engine/MirrorDeck.Engine.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../MirrorDeck.Engine/MirrorDeck.Engine.csproj" />
   </ItemGroup>
   <Target Name="CopyEngine" AfterTargets="Build">
     <MSBuild Projects="../MirrorDeck.Engine/MirrorDeck.Engine.csproj" Targets="GetTargetPath">

@@ -33,10 +33,12 @@ public sealed partial class Shell
         if (Platform.Available)
         {
             content.Children.Add(Label(T("Wireless"), Heading, true));
-            var apple = DeviceCard("AirPlay", "Off", "Receive", () => _ = Receive(ReceiverAction.AirPlay));
+            var apple = DeviceCard("AirPlay", appleState, AppleOn ? "StopReceiving" : "Receive", () => _ = Receive(ReceiverAction.AirPlay));
             if (smart == true)
                 content.Children.Add(Split(apple, DeviceCard("Smart", "Off", "Receive", () => _ = Receive(ReceiverAction.SmartView)), "*,*"));
             else content.Children.Add(apple);
+            if (appleDetail != null) content.Children.Add(Label(appleDetail));
+            if (appleState == "Connected") content.Children.Add(ActionButton(T("ShowPlayer"), () => _ = Receive(ReceiverAction.ShowPlayer)));
         }
         var android = DeviceCard("Android", "Off", "Open", () => Go("Android"));
         var vr = DeviceCard("VR", "Off", "Open", () => Go("VR"));

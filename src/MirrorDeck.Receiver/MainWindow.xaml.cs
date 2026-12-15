@@ -42,14 +42,15 @@ public partial class MainWindow : Window
     {
     }
 
-    public MainWindow(SettingsStore settingsStore, AppSettings settings, bool startReceivers)
+    public MainWindow(SettingsStore settingsStore, AppSettings settings, bool startReceivers, bool embedded = false)
     {
         this.settingsStore = settingsStore;
         history = new SessionHistory(settingsStore.DataDirectory);
         this.settings = settings;
         this.startReceivers = startReceivers;
         trustStore = new TrustStore(settingsStore.DataDirectory);
-        engineHost = new EngineHost(settingsStore.DataDirectory);
+        this.embedded = embedded;
+        engineHost = new EngineHost(settingsStore.DataDirectory, embedded);
 
         InitializeComponent();
 
@@ -63,7 +64,7 @@ public partial class MainWindow : Window
         miracast.StatusChanged += (_, msg) => Dispatcher.Invoke(() => MiracastCardStatus.Text = msg);
 
         SourceInitialized += (_, _) => ThemeManager.ApplyWindowBackdrop(this, settings.Theme);
-        Loaded += OnWindowLoaded;
+        if (!embedded) Loaded += OnWindowLoaded;
         Closing += OnWindowClosing;
     }
 
@@ -217,6 +218,7 @@ public partial class MainWindow : Window
             settingsStore.Save(settings);
             AirPlayCardStatus.Text = "Off · reconnect to a private network";
             MiracastCardStatus.Text = "Paused · private network required";
+            Publish("Error", "PrivateRequired");
             await RefreshDiagnosticsAsync();
         }
         finally { checkingNetwork = false; }
@@ -400,6 +402,8 @@ public partial class MainWindow : Window
     {
         Dispatcher.Invoke(async () =>
         {
+            if (closing) return;
+            EmbeddedEvent(ev);
             switch (ev.Type)
             {
                 case "AirPlayStatus":
@@ -1117,7 +1121,7 @@ public partial class MainWindow : Window
     {
         if (MessageBox.Show(this, "Allow this engine through Windows Firewall on Private networks? Only local subnet devices will be allowed on TCP 7000, 7100 and UDP 5353, 6000, 6001, 7011. Windows will ask for administrator approval.",
             "Review firewall settings", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        string enginePath = Path.Combine(AppContext.BaseDirectory, "MirrorDeck.Engine.exe");
+        string enginePath = Path.Combine(AppContext.BaseDirectory, embedded ? "MirrorDeck.App.exe" : "MirrorDeck.Engine.exe");
         if (!await Task.Run(() => NetworkDiagnostics.TryAddPrivateFirewallRules(enginePath)))
             MessageBox.Show(this, "Firewall changes were cancelled or failed. Check Windows Firewall before trying again.");
     }
@@ -1155,6 +1159,7 @@ public partial class MainWindow : Window
 
     private async void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (embedded && !closing) { e.Cancel = true; Hide(); return; }
         if (closing) { e.Cancel = true; return; }
         closing = true;
         e.Cancel = startReceivers;

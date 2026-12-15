@@ -41,7 +41,7 @@
   "Clear": "Clear history",
   "Empty": "Connections will appear here. Screen previews are never stored.",
   "Advanced": "Windows receiver & audio",
-  "AdvancedHint": "Open the Windows receiver for volume, outputs, authorization, diagnostics, capture and player controls. Close it to return here.",
+  "AdvancedHint": "Adjust Windows audio, authorization and capture options in the receiver panel.",
   "AirPlayDetails": "On a private network, start receiving. On the same network, open Screen Mirroring in Control Center and select your receiver. Confirm the code on both screens.",
   "SmartDetails": "Smart View requires a compatible Wi-Fi Direct adapter, driver and Windows Wireless Display feature. Try an Android USB cable if wireless display is unavailable.",
   "HDMIDetails": "Connect the device to an HDMI adapter, then to a USB capture card. Choose the card in Mirror Deck. A PC HDMI output cannot receive video.",
@@ -210,5 +210,15 @@
   "Verified": "SHA-256 verified. Close Mirror Deck before running the installer. File saved to {0}",
   "ShowDownload": "Open downloads folder",
   "UpdateFailed": "Could not check GitHub. Check your connection and retry.",
-  "SelectTarget": "Choose a device from the list, or reconnect the one you selected."
+  "SelectTarget": "Choose a device from the list, or reconnect the one you selected.",
+  "Starting": "Starting…",
+  "Stopping": "Stopping…",
+  "Connected": "Connected",
+  "StopReceiving": "Stop receiving",
+  "ShowPlayer": "Show device window",
+  "ListenFailed": "AirPlay could not bind its ports. Close other receivers and try again.",
+  "DiscoveryFailed": "AirPlay discovery failed. Check the network and firewall.",
+  "PrivateRequired": "Connect to a trusted private network before starting AirPlay.",
+  "ReceiverBusy": "Stop the other receiver or resume receiving first.",
+  "ReceiverTimeout": "The receiver did not respond in time. Check the network and try again."
 }

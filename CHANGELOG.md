@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0-beta.1 (in development)
+
+### Fixed
+
+- AirPlay starts and stops in the Windows desktop without replacing the main window. A second launch forwards the requested action. The receiver reports listening and discovery states.
+- Windows tracks app-owned helper processes in a kill-on-close job.
+
 ## 1.1.0-beta.1 (in development)
 
 - New Avalonia shell with a dedicated Windows receiver for existing AirPlay, Smart View, capture, Android and advanced settings. Existing settings and paired devices remain in place.

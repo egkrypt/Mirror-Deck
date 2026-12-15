@@ -15,8 +15,8 @@ public interface IDeviceStore
     bool Remove(string deviceId, ReceiverMode? mode = null);
 }
 
-public enum ReceiverAction { Advanced, AirPlay, Hdmi, Minimized, Android, SmartView }
-public interface IAirPlayHost { bool Available { get; } Task OpenAsync(ReceiverAction action); }
+public enum ReceiverAction { Advanced, AirPlay, Hdmi, ShowPlayer, Minimized, Android, SmartView }
+public interface IAirPlayHost { bool Available { get; } }
 public interface ICaptureSource { bool CanCapture { get; } }
 public interface IWindowChrome { bool CustomTitleBar { get; } }
 public interface IAutoStart { bool Enabled { get; set; } }
@@ -26,7 +26,6 @@ public interface IPlatform : IAirPlayHost, ICaptureSource, IWindowChrome, IFirew
     string ConfigPath { get; }
     string DataPath { get; }
     IDeviceStore Devices();
-    Task<bool> SmartViewAsync();
 }
 
 public static class DeviceList

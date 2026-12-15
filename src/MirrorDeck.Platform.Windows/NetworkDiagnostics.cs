@@ -168,7 +168,7 @@ public static partial class NetworkDiagnostics
         try
         {
             var path = Path.GetFullPath(engineExePath);
-            if (!File.Exists(path) || Path.GetFileName(path) != "MirrorDeck.Engine.exe") return false;
+            if (!File.Exists(path) || Path.GetFileName(path) is not ("MirrorDeck.Engine.exe" or "MirrorDeck.App.exe")) return false;
             string escaped = path.Replace("'", "''");
             var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..16];
             var script = "$ErrorActionPreference='Stop'; $p='" + escaped + "'; " +

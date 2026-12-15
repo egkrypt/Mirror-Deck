@@ -72,7 +72,7 @@ static async Task WatchStopAsync(Stream pipe, EventWaitHandle stop, Cancellation
     }
 }
 
-internal static class EngineDaemon
+public static class EngineDaemon
 {
     private static NamedPipeClientStream? activePipe;
     private static readonly SemaphoreSlim WriteLock = new(1, 1);
@@ -80,7 +80,7 @@ internal static class EngineDaemon
     private static EventWaitHandle? fileStop;
     private static Task? fileTask;
 
-    internal static async Task<int> RunAsync(string pipeName)
+    public static async Task<int> RunAsync(string pipeName)
     {
         using var pipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);

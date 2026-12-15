@@ -1,6 +1,35 @@
 using MirrorDeck.Core;
 using MirrorDeck.Desktop;
 
+if (args is ["--job-child"])
+{
+    await Task.Delay(TimeSpan.FromSeconds(20));
+    return;
+}
+if (args is ["--job-parent"])
+{
+    using var child = MirrorDeck.Platform.Windows.ChildJob.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!)
+    {
+        UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "--job-child" }
+    });
+    Console.WriteLine(child.Id);
+    await Task.Delay(TimeSpan.FromSeconds(20));
+    return;
+}
+if (OperatingSystem.IsWindows())
+{
+    using var parent = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!)
+    {
+        UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true, ArgumentList = { "--job-parent" }
+    })!;
+    string? id = await parent.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5));
+    using var child = System.Diagnostics.Process.GetProcessById(int.Parse(id!));
+    parent.Kill();
+    await parent.WaitForExitAsync();
+    await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(4));
+    Console.WriteLine("Windows job terminated a child on abrupt parent exit.");
+}
+
 var dir = Directory.CreateTempSubdirectory("md-ui-test-");
 try
 {
@@ -16,21 +45,13 @@ try
     var vm = new ShellModel(host);
     vm.Settings.DisplayName = "Before";
     vm.Save();
-    var session = vm.Receive(ReceiverAction.AirPlay);
-    if (!vm.InReceiver) throw new Exception();
-    try { await vm.Receive(ReceiverAction.Hdmi); throw new Exception(); }
-    catch (InvalidOperationException) {}
-    new SettingsStore(dir.FullName).Save(new() { DisplayName = "After" });
-    host.End.SetResult();
-    await session;
-    if (vm.InReceiver || vm.Settings.DisplayName != "After") throw new Exception();
-    Console.WriteLine("Exclusive session and settings reload passed.");
+    if (new ShellModel(host).Settings.DisplayName != "Before") throw new Exception();
+    Console.WriteLine("Settings reload passed.");
 }
 finally { dir.Delete(true); }
 
 sealed class FakeHost(string directory) : IPlatform
 {
-    public TaskCompletionSource End = new();
     public bool Available => true;
     public bool CanCapture => true;
     public bool CustomTitleBar => false;
@@ -38,6 +59,4 @@ sealed class FakeHost(string directory) : IPlatform
     public string ConfigPath => directory;
     public string DataPath => directory;
     public IDeviceStore Devices() => throw new NotSupportedException();
-    public Task<bool> SmartViewAsync() => Task.FromResult(false);
-    public Task OpenAsync(ReceiverAction action) => End.Task;
 }

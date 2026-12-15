@@ -32,7 +32,7 @@ public sealed partial class Shell : Window
         else
         {
             locator = new MirrorDeck.Platform.Windows.WindowsTools(Platform.DataPath);
-            runner = new ProcessRunner(p => p.CloseMainWindow());
+            runner = new ProcessRunner(p => p.CloseMainWindow(), MirrorDeck.Platform.Windows.ChildJob.Start);
         }
         poll.Tick += async (_, _) => await Scan();
         Title = T("App");
@@ -57,12 +57,14 @@ public sealed partial class Shell : Window
         {
             if (started) return;
             started = true;
+            if (loopbackTest) { await TestReceiver(); return; }
             if (smoke)
             {
                 await Smoke();
                 return;
             }
-            if (minimized && Platform.Available) { await Receive(ReceiverAction.Minimized); Close(); return; }
+            if (Platform.Available && Settings.AirPlayEnabled) await Receive(ReceiverAction.AirPlay);
+            if (minimized) WindowState = WindowState.Minimized;
             await Probe();
             await KnownDevices();
         };
@@ -89,9 +91,19 @@ public sealed partial class Shell : Window
                 await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(Close);
                 return;
             }
+            if (HasReceiver)
+            {
+                e.Cancel = true;
+                if (stoppingReceiver) return;
+                stoppingReceiver = true;
+                lifetime.Cancel();
+                await CloseReceiver();
+                Avalonia.Threading.Dispatcher.UIThread.Post(Close);
+                return;
+            }
             poll.Stop();
             lifetime.Cancel();
-            if (smoke || model.InReceiver) return;
+            if (smoke) return;
             var last = Settings.ShellPlacement;
             if (WindowState == WindowState.Normal) Settings.ShellPlacement = new(Position.X, Position.Y, Width, Height, false);
             else if (WindowState == WindowState.Maximized)
@@ -161,7 +173,7 @@ public sealed partial class Shell : Window
         try
         {
             var detected = await new Discovery(installed, runner, () => Platform.PrivateNetwork).List(lifetime.Token);
-            if (page != "Devices" || lifetime.IsCancellationRequested || drawer != null || model.InReceiver) return;
+            if (page != "Devices" || lifetime.IsCancellationRequested || drawer != null) return;
             online.Clear();
             foreach (var d in detected.Where(d => d.Authorized)) online.Add(d.LocalId);
             if (online.Count > 0) Refresh();
@@ -171,22 +183,17 @@ public sealed partial class Shell : Window
 
     private async Task Probe()
     {
-        try { smart = await Platform.SmartViewAsync().WaitAsync(TimeSpan.FromSeconds(10)); }
+        try
+        {
+#if WINDOWS
+            smart = Platform.Available && await Task.Run(MirrorDeck.App.DesktopReceiver.SmartSupported).WaitAsync(TimeSpan.FromSeconds(8));
+#else
+            smart = false;
+            await Task.CompletedTask;
+#endif
+        }
         catch { smart = false; }
-        if (page == "Devices" && !lifetime.IsCancellationRequested && !model.InReceiver && drawer == null) Refresh();
-    }
-
-    private async Task Receive(ReceiverAction action)
-    {
-        if (!Platform.Available || model.InReceiver) { Notify("Missing"); return; }
-        Hide();
-        bool failed = false;
-        try { await model.Receive(action); }
-        catch { failed = true; }
-        if (lifetime.IsCancellationRequested) return;
-        Refresh();
-        Show(); Activate();
-        if (failed) Notify("AirPlayError");
+        if (page == "Devices" && !lifetime.IsCancellationRequested && drawer == null) Refresh();
     }
 
     private bool TrySave()

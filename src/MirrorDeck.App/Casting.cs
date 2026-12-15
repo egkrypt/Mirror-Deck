@@ -5,7 +5,7 @@ namespace MirrorDeck.Desktop;
 public sealed partial class Shell
 {
     private readonly IToolLocator locator;
-    private readonly IProcessRunner runner;
+    private readonly ProcessRunner runner;
     private readonly DispatcherTimer poll = new() { Interval = TimeSpan.FromSeconds(3) };
     private Discovery? discovery;
     private Tools? tools;

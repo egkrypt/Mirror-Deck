@@ -17,6 +17,8 @@ internal sealed class EngineHost : IAsyncDisposable
     private readonly SemaphoreSlim writeLock = new(1, 1);
     private readonly string dataDir;
 
+    private readonly bool embedded;
+    private Task<int>? localWorker;
     private Process? engineProcess;
     private NamedPipeServerStream? pipe;
     private CancellationTokenSource? readerCts;
@@ -36,10 +38,11 @@ internal sealed class EngineHost : IAsyncDisposable
     public event EventHandler<EngineEvent>? EventReceived;
     public event EventHandler<string>? HostStateChanged;
 
-    public bool IsConnected => pipe is { IsConnected: true } && engineProcess is { HasExited: false };
+    public bool IsConnected => pipe is { IsConnected: true } && (engineProcess is { HasExited: false } || localWorker is { IsCompleted: false });
 
-    public EngineHost(string dataDir)
+    public EngineHost(string dataDir, bool embedded = false)
     {
+        this.embedded = embedded;
         this.dataDir = dataDir;
     }
 
@@ -57,6 +60,7 @@ internal sealed class EngineHost : IAsyncDisposable
         await lifecycleLock.WaitAsync();
         try
         {
+            if (disposed) return false;
             await TearDownProcessLockedAsync();
 
             string pipeName = EngineProtocol.PipePrefix + Guid.NewGuid().ToString("N");
@@ -64,25 +68,26 @@ internal sealed class EngineHost : IAsyncDisposable
                 pipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
                 PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly | PipeOptions.FirstPipeInstance);
 
-            engineProcess = new Process { StartInfo = CreateStartInfo(pipeName) };
-            if (!engineProcess.Start())
+            using var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(6));
+            Task exit;
+            if (embedded)
             {
-                HostStateChanged?.Invoke(this, "Engine could not be started.");
-                return false;
+                // Keep the command protocol and callback ordering in the desktop process.
+                localWorker = Task.Run(() => EngineDaemon.RunAsync(pipeName));
+                exit = localWorker;
             }
-
-            using var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+            else
+            {
+                engineProcess = new Process { StartInfo = CreateStartInfo(pipeName) };
+                if (!MirrorDeck.Platform.Windows.ChildJob.Start(engineProcess)) throw new IOException("Engine could not be started.");
+                exit = engineProcess.WaitForExitAsync(connectTimeout.Token);
+            }
             var connected = pipe.WaitForConnectionAsync(connectTimeout.Token);
-            if (await Task.WhenAny(connected, engineProcess.WaitForExitAsync(connectTimeout.Token)) != connected)
-            {
-                HostStateChanged?.Invoke(this, $"Engine exited during startup (code {engineProcess.ExitCode}).");
-                await TearDownProcessLockedAsync();
-                return false;
-            }
+            if (await Task.WhenAny(connected, exit) != connected) throw new IOException("Engine stopped during startup.");
             await connected;
 
             readerCts = new CancellationTokenSource();
-            readerTask = Task.Run(() => ReadLoopAsync(pipe, engineProcess, readerCts.Token));
+            readerTask = Task.Run(() => ReadLoopAsync(pipe, readerCts.Token));
 
             await SendLockedAsync(new EngineCommand(EngineProtocol.Version, "Init",
                 DeviceName: deviceName, DataDir: dataDir));
@@ -239,7 +244,7 @@ internal sealed class EngineHost : IAsyncDisposable
         return EngineProtocol.WriteAsync(pipe, command, writeLock, CancellationToken.None);
     }
 
-    private async Task ReadLoopAsync(NamedPipeServerStream activePipe, Process activeProcess, CancellationToken token)
+    private async Task ReadLoopAsync(NamedPipeServerStream activePipe, CancellationToken token)
     {
         try
         {
@@ -317,6 +322,11 @@ internal sealed class EngineHost : IAsyncDisposable
         readerCts?.Dispose();
         readerCts = null;
 
+        if (localWorker != null)
+        {
+            await localWorker.WaitAsync(TimeSpan.FromSeconds(4));
+            localWorker = null;
+        }
         if (engineProcess is not null)
         {
             try

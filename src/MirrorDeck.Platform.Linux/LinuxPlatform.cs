@@ -19,8 +19,6 @@ public sealed class LinuxPlatform : IPlatform, IAutoStart
     public bool Available => false;
     public bool CanCapture => false;
     public bool PrivateNetwork => false;
-    public Task<bool> SmartViewAsync() => Task.FromResult(false);
-    public Task OpenAsync(ReceiverAction action) => throw new PlatformNotSupportedException();
     public IDeviceStore Devices() => new LinuxDevices(DataPath);
 
     private static string Entry => Path.Combine(Xdg("XDG_CONFIG_HOME", ".config"), "autostart", "mirrordeck.desktop");

@@ -1,0 +1,221 @@
+using System.Windows;
+using System.Windows.Threading;
+using MirrorDeck.Core;
+using MirrorDeck.Miracast;
+
+namespace MirrorDeck.App;
+
+// WPF owns the existing player, PIN dialogs and capture controls. Avalonia owns
+// application lifetime. The dispatchers exchange commands and immutable state.
+public sealed class DesktopReceiver
+{
+    private readonly TaskCompletionSource<MainWindow> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public event Action<string, string?>? Changed;
+
+    public DesktopReceiver(AppSettings settings, string path, bool loopback = false)
+    {
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var app = new App { Embedded = true, ShutdownMode = ShutdownMode.OnExplicitShutdown };
+                app.InitializeComponent();
+                ThemeManager.ApplyToApp(settings.Theme);
+                var window = new MainWindow(new SettingsStore(path), settings, true, true);
+                window.InitializeDesktop((state, detail) => Changed?.Invoke(state, detail), loopback);
+                ready.SetResult(window);
+                app.Run();
+            }
+            catch (Exception ex) { ready.TrySetException(ex); }
+            finally { finished.TrySetResult(); }
+        }) { IsBackground = true, Name = "Receiver UI" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+    }
+
+    public async Task Execute(ReceiverAction action, bool enable, CancellationToken token)
+    {
+        var window = await ready.Task.WaitAsync(token);
+        await window.Dispatcher.InvokeAsync(() => window.ExecuteAsync(action, enable, token),
+            DispatcherPriority.Normal, token).Task.Unwrap();
+    }
+
+    public async Task Shutdown()
+    {
+        if (finished.Task.IsCompleted) return;
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(window.FinishDesktop).Task.Unwrap();
+        await finished.Task;
+    }
+
+    public static bool SmartSupported()
+    {
+        var result = MiracastController.InspectCapability();
+        return result.IsSupported && !result.HasExternalConflict;
+    }
+}
+
+public partial class MainWindow
+{
+    private readonly bool embedded;
+    private bool loopback;
+    private Action<string, string?>? publish;
+    private TaskCompletionSource<bool>? response;
+    private bool? discovering;
+    private bool listening;
+    private void Publish(string state, string? detail = null) => publish?.Invoke(state, detail);
+
+    internal void InitializeDesktop(Action<string, string?> changed, bool test)
+    {
+        publish = changed;
+        loopback = test;
+        PopulateUiFromSettings();
+        loadingUi = false;
+        networkWatch.Tick += CheckNetwork;
+        if (!test) networkWatch.Start();
+    }
+
+    private void EmbeddedEvent(EngineEvent ev)
+    {
+        if (!embedded) return;
+        switch (ev.Type)
+        {
+            case "AirPlayStatus":
+                listening = ev.Active;
+                if (!ev.Active) discovering = null;
+                if (!ev.Success) Publish("Error", "ListenFailed");
+                else if (!ev.Active) Publish("Off");
+                else if (loopback || discovering == true) Publish("Ready", settings.DisplayName);
+                else if (discovering == false) Publish("Error", "DiscoveryFailed");
+                if (!ev.Success || !listening || loopback || discovering.HasValue)
+                    response?.TrySetResult(ev.Success && (!listening || loopback || discovering == true));
+                break;
+            case "DiscoveryStatus":
+                discovering = ev.Active;
+                if (listening && settings.AirPlayEnabled)
+                {
+                    Publish(ev.Active ? "Ready" : "Error", ev.Active ? settings.DisplayName : "DiscoveryFailed");
+                    response?.TrySetResult(ev.Active);
+                }
+                break;
+            case "SessionStarted" when settings.AirPlayEnabled:
+                Publish("Connected", ev.DeviceName);
+                break;
+            case "SessionEnded" when listening:
+                Publish("Ready", settings.DisplayName);
+                break;
+            case "EngineCrashed":
+                Publish("Error", "AirPlayError");
+                break;
+        }
+    }
+
+    internal async Task ExecuteAsync(ReceiverAction action, bool enable, CancellationToken token)
+    {
+        if (closing) return;
+        ThemeManager.ApplyToApp(settings.Theme);
+        if (!engineHost.IsConnected)
+        {
+            if (!await engineHost.StartAsync(settings.DisplayName, trustStore.GetAirPlayPublicKeys(), settings.ToAudioSettingsDto()))
+                throw new InvalidOperationException("Receiver startup failed.");
+            await engineHost.RequestAudioDevicesAsync();
+        }
+        token.ThrowIfCancellationRequested();
+        if (action != ReceiverAction.AirPlay)
+        {
+            if (action == ReceiverAction.ShowPlayer)
+            {
+                if (activePlayer != null)
+                {
+                    activePlayer.Show();
+                    if (activePlayer.WindowState == WindowState.Minimized) activePlayer.WindowState = WindowState.Normal;
+                    activePlayer.Activate();
+                }
+                return;
+            }
+            loadingUi = true;
+            PopulateUiFromSettings();
+            loadingUi = false;
+            RestoreFromTray();
+            if (action == ReceiverAction.Hdmi) OpenCapture();
+            if (action == ReceiverAction.Android) OpenAndroidPanel();
+            await RefreshDiagnosticsAsync();
+            if (action == ReceiverAction.SmartView && mirroringAvailable)
+            {
+                MiracastCardToggle.IsChecked = true;
+                OnMiracastToggleChanged(this, new RoutedEventArgs());
+            }
+            return;
+        }
+
+        response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            if (enable)
+            {
+                if (activeMode == ReceiverMode.Miracast || receiversPaused)
+                {
+                    Publish("Error", "ReceiverBusy");
+                    return;
+                }
+                var config = settings.ToAirPlayStartDto(loopback, loopback);
+                if (!loopback)
+                {
+                    var lan = await Task.Run(() => NetworkDiagnostics.Inspect(false, false), token);
+                    token.ThrowIfCancellationRequested();
+                    if (!lan.HasActiveLan || lan.IsPublicNetworkProfile || !NetworkDiagnostics.CanReceive())
+                    {
+                        Publish("Error", "PrivateRequired");
+                        return;
+                    }
+                    config = config with { BindIpv4 = lan.Adapters.FirstOrDefault(a =>
+                        !a.IsVirtual && a.IPv4 == settings.PreferredLanIpv4)?.IPv4 ?? lan.PrimaryLanIpv4 };
+                }
+                await engineHost.SetDeviceNameAsync(settings.DisplayName);
+                await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
+                await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
+                token.ThrowIfCancellationRequested();
+                discovering = null;
+                settings.AirPlayEnabled = true;
+                await engineHost.StartAirPlayAsync(config);
+            }
+            else
+            {
+                settings.AirPlayEnabled = false;
+                activePinDialog?.Close();
+                if (activeMode == ReceiverMode.AirPlay) await DisconnectActiveSessionAsync();
+                await engineHost.StopAirPlayAsync();
+            }
+            var ok = await response.Task.WaitAsync(token);
+            settings.AirPlayEnabled = ok && enable;
+            if (!ok && listening) await engineHost.StopAirPlayAsync();
+        }
+        catch
+        {
+            settings.AirPlayEnabled = false;
+            await engineHost.StopAirPlayAsync();
+            throw;
+        }
+        finally
+        {
+            response = null;
+            AirPlayCardToggle.IsChecked = AppleEnableToggle.IsChecked = settings.AirPlayEnabled;
+            settingsStore.Save(settings);
+        }
+    }
+
+    internal async Task FinishDesktop()
+    {
+        closing = true;
+        networkWatch.Stop();
+        activePinDialog?.Close();
+        wiredCaptureWindow?.Close();
+        android?.Close();
+        CloseLivePlayer();
+        miracast.Dispose();
+        await engineHost.DisposeAsync();
+        Closing -= OnWindowClosing;
+        Application.Current.Shutdown();
+    }
+}

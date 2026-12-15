@@ -9,9 +9,12 @@ public partial class App : Application
     // The installer checks this handle before replacing or uninstalling running files.
     private readonly Mutex installationLock = new(false, @"Local\MirrorDeck.KryptTechnologies.Running");
 
+    internal bool Embedded { get; init; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (Embedded) return;
 
         if (e.Args is ["--smart-view-probe"])
         {

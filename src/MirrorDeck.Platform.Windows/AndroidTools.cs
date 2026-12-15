@@ -76,7 +76,7 @@ public sealed class AndroidTools(string dataDirectory)
     {
         var command = Command("adb.exe", args);
         command.RedirectStandardInput = secret != null;
-        using var process = Process.Start(command) ?? throw new IOException("ADB did not start.");
+        using var process = MirrorDeck.Platform.Windows.ChildJob.Start(command) ?? throw new IOException("ADB did not start.");
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
         limit.CancelAfter(TimeSpan.FromSeconds(15));
         try
@@ -155,7 +155,7 @@ public sealed class AndroidTools(string dataDirectory)
         var start = Command("scrcpy.exe", MirrorArguments(device, control));
         if (pin) start.ArgumentList.Add("--always-on-top");
         if (recording != null) start.ArgumentList.Add("--record=" + recording);
-        var process = Process.Start(start) ?? throw new IOException("scrcpy could not start.");
+        var process = MirrorDeck.Platform.Windows.ChildJob.Start(start) ?? throw new IOException("scrcpy could not start.");
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         return process;
