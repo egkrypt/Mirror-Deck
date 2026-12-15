@@ -317,7 +317,8 @@ internal sealed partial class PlayerWindow : Window
         overlay.SetTopmostState(Topmost);
     }
 
-    private void ToggleRecording()
+    internal bool IsWindowVisible => IsVisible && WindowState != WindowState.Minimized;
+    internal void ToggleRecording()
     {
         if (recording) { RecordRequested?.Invoke(this, ""); return; }
         try

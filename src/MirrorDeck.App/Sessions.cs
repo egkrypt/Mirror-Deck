@@ -42,6 +42,7 @@ public sealed partial class Shell
                 new SessionOptions(request.Control, !request.Audio, Streaming: request.Streaming), request.Recording != null);
             if (cast == null) { Notify("Busy"); return; }
             model.Log.Info("cast", "start", ("kind", vr ? "headset" : "android"), ("mode", request.Control ? "control" : "view"));
+            RefreshTray();
             poll.Stop();
             session = cast;
             try
@@ -55,6 +56,7 @@ public sealed partial class Shell
                 cast.Window?.Finish();
                 session = null;
                 running = null;
+                RefreshTray();
                 if (!shutdown) poll.Start();
             }
         }
@@ -161,6 +163,7 @@ public sealed partial class Shell
                 if (sample.Reduced) tip.Text = T("Adapted");
                 if (!sample.Started || saved) return;
                 cast.Connected();
+                RefreshTray();
                 saved = true;
                 status.Text = T("ConnectedName", device.Model) + " · " + T(request.Control ? "Controlling" : "MirrorOnly");
                 try

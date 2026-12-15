@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 18:07 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 2b7908c feat(logging): add rotating privacy-filtered app logs and settings folder action
+Last updated: 2026-12-15 18:14 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 5d65baa feat(hotkeys): add central rebindable shortcut registry and settings UI
 
 ## Resume here
-- Current task: T1 — tray icon and taskbar jump list — NOT STARTED
-- Exact next step: Implement TrayMenuModel.cs in Core, CloseToTray settings in SettingsStore.cs, TaskbarJumpList.cs and DesktopReceiver session/tray bridges in Receiver, and TrayController.cs + CloseToTray handling in MirrorDeck.App, then add TrayTests.cs and verify smoke/loopback tests.
+- Current task: F1 — Fix connection — PARTIAL
+- Exact next step: Implement ConnectionDiagnostics.cs in Core (all 7 checks + redacted report), extend NetworkDiagnostics.cs (DNS client check, read-only HNetCfg.FwPolicy2 firewall check, FindBusyPorts, reversible TryRemovePrivateFirewallRules, confirmation-gated TrySetPrivateNetworkProfile), upgrade ConnectionHelp.cs into a full FixConnection page, and add ConnectionDiagnosticsTests.cs.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -58,7 +58,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | A3 | Theme tokens | DONE (not tested on real device) | ThemeTokens.cs, Design.cs, WindowChrome.cs, AndroidViewer.cs, ThemeManager.cs, App.xaml, PlayerOverlayWindow.xaml, ThemeTests.cs. OS High Contrast & live receiver theme switch pending manual check. |
 | A4 | Private logs | DONE (not tested on real device) | AppLog.cs, MainWindow.xaml.cs, ShellModel.cs, Shell.cs, Receiving.cs, Sessions.cs, Preferences.cs, LogTests.cs. Manual "Open logs folder" & live receiver log review pending. |
 | A5 | Shortcut registry | DONE (not tested on real device) | HotkeyManager.cs, SettingsStore.cs, PlayerWindow.cs, PlayerOverlayWindow.xaml/.cs, AndroidWindow.xaml.cs, AndroidViewer.cs, Preferences.cs, HotkeyTests.cs, WindowTests. Manual Settings capture & phone control-mode typing pending. |
-| T1 | Tray and jump list | NOT STARTED | |
+| T1 | Tray and jump list | DONE (not tested on real device) | TrayMenuModel.cs, TrayController.cs, TaskbarJumpList.cs, DesktopReceiver.cs, Shell.cs, Preferences.cs, TrayTests.cs. Manual tray click, jump list & close-to-tray notice checks pending. |
 | F1 | Fix connection | PARTIAL | ConnectionHelp.cs provides troubleshooting and retry. Detailed individual checks and redacted export pending. |
 | V1 | Viewer toolbar | NOT STARTED | |
 | V2 | Screenshots | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 18:14 — Gemini
+- Did: Implemented T1 unified system tray (`TrayMenuModel.cs`, `TrayController.cs` via Avalonia `TrayIcon` + `NativeMenu`), Windows Taskbar Jump List (`TaskbarJumpList.cs` forwarding `--toggle-airplay`, `--fix-connection`, `--recordings`, `--settings` via B1 IPC), `DesktopReceiver` tray/session action bridges, and `CloseToTray` setting + one-time close notice drawer in `Shell.cs` and `Preferences.cs` (`Strings.json`). Added `tests/MirrorDeck.Core.Tests/TrayTests.cs`.
+- Verified how: Release solution built with 0 warnings/errors. `Core.Tests` (including `TrayTests`), `App.Tests`, `MirrorDeck.Tests`, `WindowTests`, staged preview checks (`--smoke`, `--smoke --linux-layout`, `--smoke --test-viewer`, `--airplay-loopback-test`), and `linux-x64` cross-publish all passed.
+- Not done / left: Interactive Windows tray left/right-click, jump list task launches, first-close-to-tray prompt, and Linux tray DE behavior remain in `TEST_CHECKLIST.md`. Next task is F1.
 ### 2026-12-15 18:07 — Gemini
 - Did: Implemented A5 central shortcut registry (`src/MirrorDeck.Core/HotkeyManager.cs`) with conflict detection, reserved OS chord guards, control-mode unmodified-key pass-through, and persistence in `AppSettings.Hotkeys`. Wired `PlayerWindow.cs`, `PlayerOverlayWindow.xaml/.cs` (dynamic tooltip updates + `ToggleMute`/`ToggleRecording` bindings), `MainWindow.xaml.cs`, `DesktopReceiver.cs`, `AndroidWindow.xaml.cs`, `AndroidViewer.cs`, `Sessions.cs`, and added the rebindable "Keyboard shortcuts" card in `Preferences.cs` (`Strings.json`). Added `tests/MirrorDeck.Core.Tests/HotkeyTests.cs` and rebound-shortcut coverage in `tests/MirrorDeck.WindowTests/Program.cs`.
 - Verified how: Release solution built with 0 warnings/errors. `Core.Tests` (including `HotkeyTests`), `App.Tests`, `MirrorDeck.Tests`, `WindowTests` (rebound `TogglePin` verification on a real `PlayerWindow`), and `linux-x64` cross-publish passed.

@@ -17,6 +17,8 @@ public sealed partial class Shell : Window
     private TextBlock message = new();
     private readonly CancellationTokenSource lifetime = new();
     private readonly ScrollViewer scroller = new();
+    private TrayController? tray;
+    private bool quitting;
     private AppSettings Settings => model.Settings;
     private IPlatform Platform => model.Platform;
 
@@ -69,14 +71,51 @@ public sealed partial class Shell : Window
                 await Smoke();
                 return;
             }
+            tray = new TrayController(this, Icon!);
+#if WINDOWS
+            if (Platform.Available) _ = MirrorDeck.App.TaskbarJumpList.Register(Environment.ProcessPath);
+#endif
             if (Platform.Available && Settings.AirPlayEnabled) await Receive(ReceiverAction.AirPlay);
-            if (minimized) WindowState = WindowState.Minimized;
+            if (minimized)
+            {
+                if (Settings.CloseToTray) Hide();
+                else WindowState = WindowState.Minimized;
+            }
             if (!model.Testing) model.Log.Info("app", "started", ("os", Environment.OSVersion.Platform), ("arch", System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture));
             await Probe();
             await KnownDevices();
         };
         Closing += async (_, e) =>
         {
+            if (!quitting && !smoke && !loopbackTest && Settings.CloseToTray)
+            {
+                e.Cancel = true;
+                if (!Settings.CloseToTrayNoticed)
+                {
+                    ShowFromTray();
+                    Details(T("CloseToTrayTitle"), Stack(
+                        Label(T("CloseToTrayBody")),
+                        Row(
+                            ActionButton(T("KeepInTray"), () =>
+                            {
+                                Settings.CloseToTrayNoticed = true;
+                                TrySave();
+                                CloseDetails();
+                                Hide();
+                            }, true),
+                            ActionButton(T("QuitApp"), () =>
+                            {
+                                Settings.CloseToTray = false;
+                                Settings.CloseToTrayNoticed = true;
+                                TrySave();
+                                CloseDetails();
+                                QuitApp();
+                            }))));
+                    return;
+                }
+                Hide();
+                return;
+            }
             if (shutdown && (session != null || discovery?.Temporary == true)) { e.Cancel = true; return; }
             if (!shutdown && (session != null || busy || discovery?.Temporary == true))
             {
@@ -110,6 +149,8 @@ public sealed partial class Shell : Window
             }
             poll.Stop();
             lifetime.Cancel();
+            tray?.Dispose();
+            tray = null;
             if (smoke) return;
             var last = Settings.ShellPlacement;
             if (WindowState == WindowState.Normal) Settings.ShellPlacement = new(Position.X, Position.Y, Width, Height, false);
@@ -338,5 +379,178 @@ public sealed partial class Shell : Window
     {
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
         catch { Notify("Failed"); }
+    }
+
+    internal bool HasEmbeddedAndroidViewer => session?.Window != null;
+
+    internal void QuitApp()
+    {
+        quitting = true;
+        Close();
+    }
+
+    internal void ShowFromTray()
+    {
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    internal void ToggleFromTray()
+    {
+        if (IsVisible && WindowState != WindowState.Minimized) Hide();
+        else ShowFromTray();
+    }
+
+    internal TraySnapshot BuildTraySnapshot()
+    {
+        var active = sessions.Current is { } current ? new[] { current } : Array.Empty<SessionInfo>();
+        return new TraySnapshot(
+            UpdateService.Current,
+            Platform.Available,
+            appleState,
+            Settings.AirPlayAllowAudioOnly,
+            true,
+            Settings.Theme,
+            T("LayoutDefault"),
+            active);
+    }
+
+    internal void RefreshTray() => tray?.Refresh();
+
+    internal void TrayToggleAirPlay() => _ = Receive(ReceiverAction.AirPlay);
+
+    internal async void TrayToggleAudioOnlyAirPlay()
+    {
+        Settings.AirPlayAllowAudioOnly = !Settings.AirPlayAllowAudioOnly;
+        TrySave();
+#if WINDOWS
+        if (receiver != null)
+        {
+            try { await receiver.UpdateAudioOnly(Settings.AirPlayAllowAudioOnly); }
+            catch { Notify("Failed"); }
+        }
+#endif
+        RefreshTray();
+    }
+
+    internal void TrayOpenAndroid() { ShowFromTray(); Go("Android"); }
+    internal void TrayOpenFixConnection() { ShowFromTray(); FixConnection(false); }
+    internal void TrayOpenSettings() { ShowFromTray(); Go("Settings"); }
+    internal void TrayCheckUpdates() { ShowFromTray(); Go("Settings"); }
+
+    internal void TrayOpenAbout()
+    {
+        ShowFromTray();
+        Details(T("About"), Stack(
+            Label($"{T("App")} {UpdateService.Current}", Heading, true),
+            Label(T("License")),
+            Label(T("AboutFeaturesSummary"), Body, false, Sub),
+            ActionButton(T("AboutLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/blob/main/THIRD-PARTY-NOTICES.md"))));
+    }
+
+    internal void TraySetTheme(ThemePreference pref)
+    {
+        Settings.Theme = pref;
+        TrySave();
+        Refresh();
+#if WINDOWS
+        if (receiver != null) _ = receiver.ApplyTheme(pref);
+#endif
+        RefreshTray();
+    }
+
+    internal void TrayOpenRecordingsFolder()
+    {
+        string dir = OperatingSystem.IsWindows() && Environment.GetFolderPath(Environment.SpecialFolder.MyVideos) is { Length: > 0 } videos
+            ? Path.Combine(videos, "MirrorDeck")
+            : Path.Combine(Platform.DataPath, "Captures");
+        try { Directory.CreateDirectory(dir); Link(dir); }
+        catch { Notify("Failed"); }
+    }
+
+    internal void TrayOpenScreenshotsFolder()
+    {
+        string pics = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+        string dir = !string.IsNullOrEmpty(pics)
+            ? Path.Combine(pics, "MirrorDeck")
+            : Path.Combine(Platform.DataPath, "Captures");
+        try { Directory.CreateDirectory(dir); Link(dir); }
+        catch { Notify("Failed"); }
+    }
+
+    internal async void TrayToggleSessionWindow(SessionInfo info)
+    {
+        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
+        {
+#if WINDOWS
+            if (receiver != null) await receiver.TogglePlayerVisibility();
+#endif
+        }
+        else if (session?.Window is { } viewer)
+        {
+            if (viewer.IsVisible) viewer.Hide();
+            else viewer.Restore();
+        }
+        else ShowFromTray();
+    }
+
+    internal async void TrayToggleSessionFullscreen(SessionInfo info)
+    {
+        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
+        {
+#if WINDOWS
+            if (receiver != null) await receiver.TogglePlayerFullscreen();
+#endif
+        }
+        else if (session?.Window is { } viewer)
+        {
+            viewer.Restore();
+            viewer.ToggleFull();
+        }
+    }
+
+    internal async void TrayScreenshotSession(SessionInfo info)
+    {
+        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
+        {
+#if WINDOWS
+            if (receiver != null) await receiver.TriggerPlayerScreenshot();
+#endif
+        }
+        else if (session != null && tools != null)
+        {
+            try
+            {
+                var file = MediaFile(".png");
+                await runner.Screenshot(tools.Adb, info.DeviceId, file, session.Token);
+            }
+            catch { Notify("Failed"); }
+        }
+    }
+
+    internal async void TrayToggleSessionRecording(SessionInfo info)
+    {
+        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
+        {
+#if WINDOWS
+            if (receiver != null) await receiver.TogglePlayerRecording();
+#endif
+        }
+    }
+
+    internal async void TrayDisconnectSession(SessionInfo info)
+    {
+        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
+        {
+#if WINDOWS
+            if (receiver != null) await receiver.DisconnectActive();
+#endif
+        }
+        else if (session != null)
+        {
+            await StopSession();
+        }
+        RefreshTray();
     }
 }

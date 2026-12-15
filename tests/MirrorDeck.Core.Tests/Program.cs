@@ -27,6 +27,7 @@ SettingsTests.Run();
 ThemeTests.Run();
 LogTests.Run();
 HotkeyTests.Run();
+TrayTests.Run();
 SessionTests.Run();
 await CastTests.Run();
 

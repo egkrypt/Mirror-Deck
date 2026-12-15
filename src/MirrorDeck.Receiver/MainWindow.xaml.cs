@@ -494,6 +494,7 @@ public partial class MainWindow : Window
                 case "Recording":
                     live?.RecordingChanged(ev.Active);
                     activePlayer?.RecordingChanged(ev.Success, ev.Active);
+                    NotifySessionsChanged();
                     break;
 
                 case "ScreenshotSaved":
@@ -696,6 +697,7 @@ public partial class MainWindow : Window
         await engineHost.UpdateVideoSettingsAsync(player.VideoSettings(settings));
         if (!cast.IsCurrent) return;
         cast.Connected();
+        NotifySessionsChanged();
         if (mode == ReceiverMode.AirPlay) Publish("Connected", deviceName);
         trayIcon?.UpdateState(true, receiversPaused, $"Mirroring {deviceName}");
     }
@@ -710,6 +712,7 @@ public partial class MainWindow : Window
         var mode = activeMode;
         live?.Dispose();
         live = null;
+        NotifySessionsChanged();
         activeId = null;
         activeMode = null;
         ActiveSessionPanel.Visibility = Visibility.Collapsed;

@@ -67,3 +67,9 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `HotkeyTests` verified parsing (`Ctrl++`, `Ctrl+-`, `Ctrl+0`, `NumPad0`, `OemPlus`), reserved-chord rejection (`Alt+F4`, `Ctrl+Alt+Delete`), conflict detection, single/all reset, `SettingsStore` round-trip, fullscreen `Esc`, and control-mode suppression of unmodified printable keys. `MirrorDeck.WindowTests` verified live `UpdateHotkeys` rebinding on `PlayerWindow`.
 - [ ] In Settings → **Keyboard shortcuts**, rebind a viewer shortcut, verify conflict warning when choosing an existing chord, test the new shortcut in `PlayerWindow` and `AndroidViewer`, and confirm typing letters in a controlled Android session still reaches the phone.
+
+## T1
+
+- [x] `TrayTests` verified tooltip/header formatting, privacy filtering (no raw device names or IPs in tooltip), 120-char limit, Linux unavailable labels, and `CloseToTray` persistence. Preview `--smoke`, `--smoke --linux-layout`, `--smoke --test-viewer`, and `--airplay-loopback-test` passed.
+- [ ] Left-click tray icon to show/hide main window; right-click tray menu and verify single tray icon only, disabled labels when idle, device submenu actions when connected, Theme switch, and Quit Mirror Deck.
+- [ ] Close main window with ✕ and verify one-time tray notice; test **Closing main window** preference switch. Right-click taskbar icon and verify all 4 Jump List tasks forward to the running instance.

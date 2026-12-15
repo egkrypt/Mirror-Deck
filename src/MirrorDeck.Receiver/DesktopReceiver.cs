@@ -12,6 +12,7 @@ public sealed class DesktopReceiver
     private readonly TaskCompletionSource<MainWindow> ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public event Action<string, string?>? Changed;
+    public event Action? SessionsChanged;
 
     public DesktopReceiver(AppSettings settings, string path, bool loopback = false, TrustStore? sharedTrust = null, SessionManager? sessions = null)
     {
@@ -23,7 +24,7 @@ public sealed class DesktopReceiver
                 app.InitializeComponent();
                 ThemeManager.ApplyToApp(settings.Theme);
                 var window = new MainWindow(new SettingsStore(path), settings, true, true, sharedTrust, sessions);
-                window.InitializeDesktop((state, detail) => Changed?.Invoke(state, detail), loopback);
+                window.InitializeDesktop((state, detail) => Changed?.Invoke(state, detail), () => SessionsChanged?.Invoke(), loopback);
                 ready.SetResult(window);
                 app.Run();
             }
@@ -59,6 +60,42 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyHotkeysPreference(hotkeys));
     }
 
+    public async Task UpdateAudioOnly(bool allowAudioOnly)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.UpdateAudioOnlyPreferenceAsync(allowAudioOnly)).Task.Unwrap();
+    }
+
+    public async Task TogglePlayerVisibility()
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerVisibility);
+    }
+
+    public async Task TogglePlayerFullscreen()
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerFullscreen);
+    }
+
+    public async Task TriggerPlayerScreenshot()
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(window.TriggerLivePlayerScreenshot);
+    }
+
+    public async Task TogglePlayerRecording()
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerRecording);
+    }
+
+    public async Task DisconnectActive()
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(window.DisconnectActiveSessionFromTrayAsync).Task.Unwrap();
+    }
+
     public async Task Shutdown()
     {
         if (finished.Task.IsCompleted) return;
@@ -79,14 +116,17 @@ public partial class MainWindow
     private readonly bool embedded;
     private bool loopback;
     private Action<string, string?>? publish;
+    private Action? sessionsChanged;
     private TaskCompletionSource<bool>? response;
     private bool? discovering;
     private bool listening;
     private void Publish(string state, string? detail = null) => publish?.Invoke(state, detail);
+    private void NotifySessionsChanged() => sessionsChanged?.Invoke();
 
-    internal void InitializeDesktop(Action<string, string?> changed, bool test)
+    internal void InitializeDesktop(Action<string, string?> changed, Action onSessionsChanged, bool test)
     {
         publish = changed;
+        sessionsChanged = onSessionsChanged;
         loopback = test;
         PopulateUiFromSettings();
         loadingUi = false;
@@ -235,6 +275,34 @@ public partial class MainWindow
         settings.Hotkeys = new Dictionary<string, string>(hotkeys, StringComparer.Ordinal);
         activePlayer?.UpdateHotkeys(new HotkeyRegistry(settings.Hotkeys));
     }
+
+    internal async Task UpdateAudioOnlyPreferenceAsync(bool allowAudioOnly)
+    {
+        if (settings.AirPlayAllowAudioOnly == allowAudioOnly) return;
+        settings.AirPlayAllowAudioOnly = allowAudioOnly;
+        AllowAudioOnlyToggle.IsChecked = allowAudioOnly;
+        settingsStore.Save(settings);
+        if (settings.AirPlayEnabled && startReceivers && !receiversPaused)
+            await StartAppleAsync();
+    }
+
+    internal void ToggleLivePlayerVisibility()
+    {
+        if (activePlayer == null) return;
+        if (activePlayer.IsWindowVisible) activePlayer.HideDevice();
+        else activePlayer.RestoreDevice();
+    }
+
+    internal void ToggleLivePlayerFullscreen()
+    {
+        if (activePlayer == null) return;
+        if (!activePlayer.IsWindowVisible) activePlayer.RestoreDevice();
+        activePlayer.ToggleFullscreen();
+    }
+
+    internal void TriggerLivePlayerScreenshot() => activePlayer?.TriggerScreenshot();
+    internal void ToggleLivePlayerRecording() => activePlayer?.ToggleRecording();
+    internal Task DisconnectActiveSessionFromTrayAsync() => DisconnectActiveSessionAsync();
 
     internal async Task FinishDesktop()
     {

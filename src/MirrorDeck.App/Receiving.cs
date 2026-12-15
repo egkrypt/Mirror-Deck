@@ -31,6 +31,7 @@ public sealed partial class Shell
             "Connected" => T("ConnectedName", detail ?? T("AirPlay")),
             _ => detail
         };
+        RefreshTray();
         if (page == "Devices" && drawer == null) Refresh();
     }
 
@@ -57,6 +58,7 @@ public sealed partial class Shell
                 receiver = new(Settings, loopbackTest ? Path.Combine(Path.GetTempPath(), "md-test-" + Guid.NewGuid()) : Platform.ConfigPath,
                     loopbackTest && !testDiscovery, loopbackTest ? null : Platform.Devices() as TrustStore, sessions);
                 receiver.Changed += (state, detail) => Dispatcher.UIThread.Post(() => ReceiverState(state, detail));
+                receiver.SessionsChanged += () => Dispatcher.UIThread.Post(RefreshTray);
             }
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(9));
@@ -95,7 +97,7 @@ public sealed partial class Shell
         if (command == "--toggle-airplay") _ = Receive(ReceiverAction.AirPlay);
         else if (command == "--settings") Go("Settings");
         else if (command == "--fix-connection") FixConnection(false);
-        else if (command == "--recordings") Link(Directory.CreateDirectory(Path.Combine(Platform.DataPath, "Captures")).FullName);
+        else if (command == "--recordings") TrayOpenRecordingsFolder();
     }
 
     private async Task TestReceiver()

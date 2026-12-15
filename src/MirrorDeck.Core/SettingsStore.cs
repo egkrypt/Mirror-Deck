@@ -27,6 +27,8 @@ public sealed partial class AppSettings
     public int VideoBufferMs { get; set; } = 50;
     public bool FullscreenHover { get; set; } = true;
     public bool BetaUpdates { get; set; }
+    public bool CloseToTray { get; set; } = true;
+    public bool CloseToTrayNoticed { get; set; }
     public int SettingsVersion { get; set; }
     public Dictionary<string, string> Hotkeys { get; set; } = new();
 

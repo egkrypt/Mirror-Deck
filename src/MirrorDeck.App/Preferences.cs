@@ -81,13 +81,21 @@ public sealed partial class Shell
         var theme = Choice("Display", [T("System"), T("Dark"), T("Light")], (int)Settings.Theme);
         var hover = Toggle("FullscreenHover", Settings.FullscreenHover);
         hover.IsCheckedChanged += (_, _) => { Settings.FullscreenHover = hover.IsChecked == true; TrySave(); };
+        var closeBehavior = Choice("CloseBehavior", [T("CloseBehaviorTray"), T("CloseBehaviorQuit")], Settings.CloseToTray ? 0 : 1);
+        closeBehavior.SelectionChanged += (_, _) =>
+        {
+            Settings.CloseToTray = closeBehavior.SelectedIndex == 0;
+            Settings.CloseToTrayNoticed = true;
+            TrySave();
+        };
         var controls = Stack(Card(Stack(Label(T("Name"), Heading, true), Label(T("SettingsHint"), Body, false, Sub),
-            name, Label(T("Display")), theme, hover, ActionButton(T("Save"), () =>
+            name, Label(T("Display")), theme, Label(T("CloseBehavior")), closeBehavior, hover, ActionButton(T("Save"), () =>
             {
                 if (string.IsNullOrWhiteSpace(name.Text) || name.Text.Any(char.IsControl)) { name.Focus(); return; }
                 Settings.DisplayName = name.Text.Trim();
                 Settings.Theme = (ThemePreference)theme.SelectedIndex;
                 Refresh();
+                RefreshTray();
 #if WINDOWS
                 if (receiver != null) _ = receiver.ApplyTheme(Settings.Theme);
 #endif
