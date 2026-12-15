@@ -96,16 +96,100 @@ public sealed partial class Shell
         var endpoint = Field("Endpoint", "", 22);
         var code = Field("Code", "", 6);
         code.PasswordChar = '●';
-        Details(T("Pair"), Stack(Label(T("PairHelp")), endpoint, code, ActionButton(T("Pair"), () =>
+
+        var (serviceName, password) = AdbPairing.GenerateSession();
+        string qrPayload = AdbPairing.BuildQrPayload(serviceName, password);
+        bool[,] matrix = QrCodeGenerator.Encode(qrPayload);
+
+        const int cellPx = 5;
+        const int quiet = 4;
+        int dim = (QrCodeGenerator.MatrixSize + quiet * 2) * cellPx;
+        var qrCanvas = new Canvas { Width = dim, Height = dim };
+        for (int r = 0; r < QrCodeGenerator.MatrixSize; r++)
         {
-            CloseDetails();
-            _ = Operation(async () =>
+            for (int c = 0; c < QrCodeGenerator.MatrixSize; c++)
             {
-                await discovery!.Pair(endpoint.Text ?? "", code.Text ?? "", lifetime.Token);
-                code.Text = "";
-                await Scan(true);
-            });
-        }, true)));
+                if (!matrix[r, c]) continue;
+                var rect = new Avalonia.Controls.Shapes.Rectangle
+                {
+                    Width = cellPx,
+                    Height = cellPx,
+                    Fill = Brushes.Black
+                };
+                Canvas.SetLeft(rect, (c + quiet) * cellPx);
+                Canvas.SetTop(rect, (r + quiet) * cellPx);
+                qrCanvas.Children.Add(rect);
+            }
+        }
+        var qrCard = new Border
+        {
+            Background = Brushes.White,
+            CornerRadius = new(8),
+            Padding = new(6),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Child = qrCanvas
+        };
+        var qrStatus = Label(T("PairQrWaiting"), Caption, false, Sub);
+
+        var body = Stack(
+            Label(T("PairHelp")),
+            endpoint,
+            code,
+            ActionButton(T("Pair"), () =>
+            {
+                CloseDetails();
+                _ = Operation(async () =>
+                {
+                    await discovery!.Pair(endpoint.Text ?? "", code.Text ?? "", lifetime.Token);
+                    code.Text = "";
+                    await Scan(true);
+                });
+            }, true),
+            new Border { Height = 1, Background = Edge, Margin = new(0, 6) },
+            Label(T("PairQrTitle"), Body, true),
+            Label(T("PairQrHelp"), Caption, false, Sub),
+            qrCard,
+            qrStatus);
+
+        Details(T("Pair"), body);
+
+        if (discovery != null)
+        {
+            pairPollCts = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            var ct = pairPollCts.Token;
+            _ = PollQrPairingAsync(serviceName, password, qrStatus, ct);
+        }
+    }
+
+    private async Task PollQrPairingAsync(string serviceName, string password, TextBlock statusLabel, CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                string raw = await discovery!.ListMdnsServices(ct);
+                if (ct.IsCancellationRequested) return;
+                if (AdbPairing.ParseMdnsPairingEndpoint(raw, serviceName) is { } foundEndpoint)
+                {
+                    Dispatcher.UIThread.Post(() => statusLabel.Text = T("PairQrFound", foundEndpoint));
+                    await discovery.PairQr(foundEndpoint, password, ct);
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        CloseDetails();
+                        Notify("Saved");
+                        _ = Scan(true);
+                    });
+                    return;
+                }
+                await Task.Delay(1500, ct);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch
+        {
+            if (!ct.IsCancellationRequested)
+                Dispatcher.UIThread.Post(() => statusLabel.Text = T("PairQrFailed"));
+        }
     }
 
     private Control Casting(bool headset)

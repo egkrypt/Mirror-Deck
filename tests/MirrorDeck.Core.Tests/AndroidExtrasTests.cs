@@ -10,7 +10,61 @@ internal static class AndroidExtrasTests
     public static void Run()
     {
         TestHistoryAndAutoReconnect();
-        Console.WriteLine("AndroidExtrasTests (N1 history & auto-reconnect) passed.");
+        TestQrCodeAndWirelessPairing().GetAwaiter().GetResult();
+        Console.WriteLine("AndroidExtrasTests (N1 history/reconnect & N2 QR pairing) passed.");
+    }
+
+    private static async Task TestQrCodeAndWirelessPairing()
+    {
+        // Format info sanity check (ISO/IEC 18004 standard check: ECC-M mask 0 == 0x5412)
+        Check(QrCodeGenerator.ComputeFormatBits(0) == 0x5412, "QR format bits mask 0 mismatch");
+
+        var (svc, pw) = AdbPairing.GenerateSession();
+        Check(svc.StartsWith("studio-", StringComparison.Ordinal) && pw.Length == 12, "Pairing session format invalid");
+
+        string payload = AdbPairing.BuildQrPayload(svc, pw);
+        Check(payload == $"WIFI:T:ADB;S:{svc};P:{pw};;", "QR ADB payload format mismatch");
+
+        var matrix = QrCodeGenerator.Encode(payload);
+        Check(matrix.GetLength(0) == 33 && matrix.GetLength(1) == 33, "QR matrix dimensions expected 33x33");
+        // Verify 7x7 finder corners & dark module (25, 8)
+        Check(matrix[0, 0] && matrix[6, 6] && !matrix[1, 1] && matrix[3, 3], "Top-left finder pattern broken");
+        Check(matrix[0, 26] && matrix[0, 32] && !matrix[1, 27] && matrix[3, 29], "Top-right finder pattern broken");
+        Check(matrix[26, 0] && matrix[32, 0] && !matrix[27, 1] && matrix[29, 3], "Bottom-left finder pattern broken");
+        Check(matrix[25, 8], "Fixed QR dark module at (25,8) missing");
+
+        string mdns = $"adb-123\t_adb-tls-connect._tcp\t192.168.1.44:37000\n" +
+                      $"{svc}\t_adb-tls-pairing._tcp\t192.168.1.44:41234\n" +
+                      $"studio-other\t_adb-tls-pairing._tcp\t8.8.8.8:41234";
+        Check(AdbPairing.ParseMdnsPairingEndpoint(mdns, svc) == "192.168.1.44:41234", "Failed to extract private mDNS pairing endpoint");
+        Check(AdbPairing.ParseMdnsPairingEndpoint(mdns, "studio-other") == null, "Public IP mDNS pairing endpoint must be rejected");
+
+        var runner = new FakePairingRunner();
+        var discovery = new Discovery(new Tools("adb", "scrcpy"), runner, () => true);
+        string raw = await discovery.ListMdnsServices(default);
+        Check(raw.Contains("_adb-tls-pairing._tcp"), "ListMdnsServices returned unexpected output");
+        await discovery.PairQr("192.168.1.44:41234", pw, default);
+        Check(runner.LastInput == pw, "PairQr did not pass password over stdin");
+
+        bool rejectedPublic = false;
+        try { await discovery.PairQr("8.8.8.8:41234", pw, default); }
+        catch (CastException ex) when (ex.Reason == CastError.Unsafe) { rejectedPublic = true; }
+        Check(rejectedPublic, "PairQr allowed public IP endpoint");
+    }
+
+    private sealed class FakePairingRunner : IProcessRunner
+    {
+        public string? LastInput { get; private set; }
+        public Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
+            string? input = null, Action<string>? line = null, string? adb = null)
+        {
+            LastInput = input;
+            if (args.Contains("mdns"))
+                return Task.FromResult(new Output(0, "studio-abc\t_adb-tls-pairing._tcp\t192.168.1.44:41234"));
+            if (args.Contains("pair"))
+                return Task.FromResult(new Output(0, "Successfully paired to 192.168.1.44:41234"));
+            return Task.FromResult(new Output(0, ""));
+        }
     }
 
     private static void TestHistoryAndAutoReconnect()

@@ -413,5 +413,10 @@
   "CycleQualityBtn": "Quality",
   "PerSessionRestartHint": "Per-session quality, mute, rotation, and recording apply to this device only (Android briefly reconnects to apply new flags).",
   "AutoReconnectAndroid": "Auto-reconnect known Android devices when detected",
-  "OpenAndroidPage": "Open Android"
+  "OpenAndroidPage": "Open Android",
+  "PairQrTitle": "Pair with QR code (Android 11+)",
+  "PairQrHelp": "On your phone open Developer options → Wireless debugging → Pair device with QR code. Requires private Wi-Fi with mDNS enabled.",
+  "PairQrWaiting": "Waiting for Android device to scan QR code via adb mdns services...",
+  "PairQrFound": "Device detected at {0} — pairing...",
+  "PairQrFailed": "QR pairing failed. Try pairing with IP & 6-digit code above, or check private Wi-Fi / client isolation."
 }

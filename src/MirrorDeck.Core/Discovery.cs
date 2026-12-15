@@ -84,6 +84,24 @@ public sealed class Discovery(Tools tools, IProcessRunner runner, Func<bool> pri
             throw new CastException(CastError.Failed);
     }
 
+    public async Task<string> ListMdnsServices(CancellationToken token)
+    {
+        var result = await runner.Run(tools.Adb, ["mdns", "services"], token);
+        return result.Exit == 0 ? result.Text : string.Empty;
+    }
+
+    public async Task PairQr(string endpoint, string password, CancellationToken token)
+    {
+        var parts = endpoint.Split(':');
+        if (parts.Length != 2 || !PrivateAddress(parts[0]) || !ushort.TryParse(parts[1], out var port) ||
+            port == 0 || port.ToString() != parts[1] ||
+            string.IsNullOrWhiteSpace(password) || password.Length > 64 || password.Any(char.IsControl) || !privateNetwork())
+            throw new CastException(CastError.Unsafe);
+        var result = await runner.Run(tools.Adb, ["pair", endpoint], token, password);
+        if (result.Exit != 0 || !result.Text.Contains("Successfully paired", StringComparison.OrdinalIgnoreCase))
+            throw new CastException(CastError.Failed);
+    }
+
     public async Task Restart(CancellationToken token)
     {
         if (temporary != null) await Restore();

@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 19:45 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: dcbf0d0 feat(multi-device): add per-session quality, audio, rotation and recording controls
+Last updated: 2026-12-15 19:55 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 06af576 feat(android): add enhanced connection history and opt-in auto-reconnect
 
 ## Resume here
-- Current task: N2 — Android 11+ wireless pairing (pairing code + QR pairing) — NOT STARTED
-- Exact next step: Add `src/MirrorDeck.Core/QrCodeGenerator.cs` (ISO/IEC 18004 Version 4-M byte-mode encoder), `AdbPairing` in `AndroidExtras.cs`, `ListMdnsServices`/`PairQr` in `Discovery.cs`, upgrade `Pair()` drawer in `Casting.cs` + `Strings.json`, extend `AndroidExtrasTests.cs`, and verify.
+- Current task: N3 — Drag & drop files (→ `/sdcard/Download`) and APKs (install) with progress/result — NOT STARTED
+- Exact next step: Add `RunWithTimeout` in `Processes.cs`, `AndroidFileTransfer` in `AndroidExtras.cs`, `PushFileAsync` / `InstallApkAsync` in `Discovery.cs`, drag-and-drop + file-picker send UI in `Sessions.cs` & `AndroidViewer.cs` + `Strings.json`, extend `AndroidExtrasTests.cs`, and verify.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -84,7 +84,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | M2 | Grid | DONE (not tested on real device) | GridLayoutMath.cs, AndroidViewer.cs, SessionGridWindow.cs, Shell.cs, Devices.cs, Sessions.cs, CustomizePage.cs, TrayController.cs, Strings.json, MultiDeviceTests.cs. Multi-device session grid window with `auto`/`1x2`/`2x2`/`focusStrip` presets, **Tile separate windows**, Focus selector, per-tile controls, and live theme updates; multi-device visual check pending. |
 | M3 | Per-session options | DONE (not tested on real device) | SessionManager.cs, Casting.cs (Core + App), DesktopReceiver.cs, Sessions.cs, SessionGridWindow.cs, Shell.cs, TrayController.cs, Strings.json, MultiDeviceTests.cs. Per-session quality preset override (`CastRequest.FromPreset`), initial & live 90° rotation (`--display-orientation`), mute/unmute, and independent per-device MP4 recording across active session cards, grid tiles, and tray submenus; physical multi-device test pending. |
 | N1 | History and reconnect | DONE (not tested on real device) | SettingsStore.cs, SessionHistory.cs, AndroidExtras.cs, Devices.cs, Casting.cs, Sessions.cs, Preferences.cs, Strings.json, AndroidExtrasTests.cs. Connection history shows sanitized device model + quick Open Android action; opt-in `AutoReconnectKnownAndroid` re-arms only after disconnect/unplug via `AutoReconnectTracker`; real USB/Wi-Fi plug-in test pending. |
-| N2 | Wireless pairing and QR | NOT STARTED | |
+| N2 | Wireless pairing and QR | DONE (not tested on real device) | QrCodeGenerator.cs, AndroidExtras.cs, Discovery.cs, Casting.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Generates ISO/IEC 18004 Version 4-M `WIFI:T:ADB;S:...;P:...;;` QR code alongside 6-digit code pairing, polls `adb mdns services` on private Wi-Fi, and pairs via stdin `adb pair`; physical Android 11+ camera scan check pending. |
 | N3 | Files and APKs | NOT STARTED | |
 | N4 | Clipboard | NOT STARTED | |
 | N5 | Screen and power | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 19:55 — Gemini
+- Did: Implemented N2 Android 11+ wireless pairing with both pairing-code and QR code support (`QrCodeGenerator.cs` Version 4-M encoder, `AdbPairing`, `Discovery.ListMdnsServices`/`PairQr`, upgraded `Pair()` drawer + mDNS polling loop in `Casting.cs`/`Shell.cs`/`Strings.json`, and `AndroidExtrasTests.cs` coverage).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including QR format-bit, finder/alignment matrix checks, mDNS parser, and fake `adb pair`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Scanning the rendered QR code from Developer options → Wireless debugging on a physical Android 11+ phone remains in `TEST_CHECKLIST.md`. Next task is N3.
 ### 2026-12-15 19:45 — Gemini
 - Did: Implemented N1 connection history enhancements and opt-in Android auto-reconnect (`AppSettings.AutoReconnectKnownAndroid`, `SessionEntry.DeviceName` sanitization, `AutoReconnectTracker` in `AndroidExtras.cs`, History & Auto-reconnect controls in `Devices.cs`/`Casting.cs`/`Sessions.cs`/`Preferences.cs`/`Strings.json`, and `AndroidExtrasTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `AndroidExtrasTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.

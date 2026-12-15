@@ -44,3 +44,58 @@ public sealed class AutoReconnectTracker
 
     public void Reset() => triggered.Clear();
 }
+
+/// <summary>
+/// Helpers for Android 11+ wireless debugging QR pairing (`WIFI:T:ADB;S:...;P:...;;`).
+/// </summary>
+public static class AdbPairing
+{
+    private const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+
+    public static (string ServiceName, string Password) GenerateSession()
+    {
+        Span<byte> idBytes = stackalloc byte[4];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(idBytes);
+        string serviceName = "studio-" + Convert.ToHexString(idBytes).ToLowerInvariant();
+
+        Span<byte> pwBytes = stackalloc byte[12];
+        System.Security.Cryptography.RandomNumberGenerator.Fill(pwBytes);
+        Span<char> pwChars = stackalloc char[12];
+        for (int i = 0; i < pwChars.Length; i++)
+            pwChars[i] = Alphabet[pwBytes[i] % Alphabet.Length];
+
+        return (serviceName, new string(pwChars));
+    }
+
+    public static string BuildQrPayload(string serviceName, string password)
+    {
+        if (string.IsNullOrWhiteSpace(serviceName) || serviceName.Any(char.IsControl) || serviceName.Contains(';'))
+            throw new ArgumentException("Invalid pairing service name.", nameof(serviceName));
+        if (string.IsNullOrWhiteSpace(password) || password.Any(char.IsControl) || password.Contains(';'))
+            throw new ArgumentException("Invalid pairing password.", nameof(password));
+        return $"WIFI:T:ADB;S:{serviceName};P:{password};;";
+    }
+
+    public static string? ParseMdnsPairingEndpoint(string? mdnsOutput, string serviceName)
+    {
+        if (string.IsNullOrWhiteSpace(mdnsOutput) || string.IsNullOrWhiteSpace(serviceName))
+            return null;
+
+        foreach (string rawLine in mdnsOutput.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!rawLine.Contains("_adb-tls-pairing._tcp", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!rawLine.Contains(serviceName, StringComparison.Ordinal))
+                continue;
+
+            var match = System.Text.RegularExpressions.Regex.Match(rawLine, @"\b([0-9]{1,3}(?:\.[0-9]{1,3}){3}):([0-9]{1,5})\b");
+            if (!match.Success) continue;
+
+            string ip = match.Groups[1].Value;
+            if (!Discovery.PrivateAddress(ip)) continue;
+            if (!ushort.TryParse(match.Groups[2].Value, out ushort port) || port == 0) continue;
+            return $"{ip}:{port}";
+        }
+        return null;
+    }
+}

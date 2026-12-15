@@ -199,3 +199,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `AndroidExtrasTests` verified `AutoReconnectKnownAndroid` default-false persistence, sanitized `SessionEntry.DeviceName` recording, non-blocked/authorized filtering in `AutoReconnectTracker`, loop prevention while plugged in, and clean re-arming after disconnect. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
 - [ ] Trust an Android phone, enable **Auto-reconnect known Android devices**, unplug and re-plug USB (or toggle Wireless Debugging), and confirm casting starts once automatically and does not immediately re-trigger after manual **Disconnect**.
+
+## N2
+
+- [x] `AndroidExtrasTests` verified ISO/IEC 18004 format bits (`0x5412`), 33×33 QR matrix structure, `WIFI:T:ADB;S:...;P:...;;` payload generation, private-IPv4 mDNS `_adb-tls-pairing._tcp` parsing, and `Discovery.PairQr` stdin flow. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
+- [ ] Open Android → **Pair** on a private Wi-Fi network, scan the displayed QR code from Android 11+ **Developer options → Wireless debugging → Pair device with QR code**, and verify automatic pairing and device appearance (also test manual 6-digit code fallback).

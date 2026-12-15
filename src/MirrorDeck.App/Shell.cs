@@ -435,6 +435,7 @@ public sealed partial class Shell : Window
 
     private Border? drawer;
     private Control? returnFocus;
+    private CancellationTokenSource? pairPollCts;
     private void Details(string title, Control body)
     {
         if (drawer == null) returnFocus = FocusManager?.GetFocusedElement() as Control;
@@ -456,6 +457,9 @@ public sealed partial class Shell : Window
 
     private void CloseDetails()
     {
+        pairPollCts?.Cancel();
+        pairPollCts?.Dispose();
+        pairPollCts = null;
         if (drawer == null) return;
         root.Children.Remove(drawer);
         drawer = null;
