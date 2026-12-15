@@ -310,6 +310,17 @@ public sealed partial class Shell : Window
         if (page == "Devices") _ = KnownDevices();
     }
 
+    private ThemeTokens? ResolveCustomThemeTokens()
+    {
+        if (string.Equals(Settings.ActiveThemeId, "default", StringComparison.OrdinalIgnoreCase))
+            return null;
+        return customize.ResolveActiveTheme(Settings.ActiveThemeId).ToThemeTokens();
+    }
+
+    private ThemeTokens ResolveEffectiveThemeTokens() =>
+        ResolveCustomThemeTokens() ?? ThemeCatalog.Resolve(
+            Application.Current?.ActualThemeVariant == ThemeVariant.Light ? ThemePreference.Light : ThemePreference.Dark, true);
+
     private void Refresh()
     {
         if (lifetime.IsCancellationRequested) return;
@@ -317,6 +328,8 @@ public sealed partial class Shell : Window
         {
             ThemePreference.Dark => ThemeVariant.Dark, ThemePreference.Light => ThemeVariant.Light, _ => ThemeVariant.Default
         };
+        var activeLayoutDoc = customize.ResolveActiveLayout(Settings.ActiveLayoutId);
+        Design.SetActive(ResolveCustomThemeTokens(), activeLayoutDoc);
         poll.Stop();
         ++generation;
         root.Children.Clear();
@@ -324,25 +337,25 @@ public sealed partial class Shell : Window
         Background = Bg;
         root.RowDefinitions = new(Platform.CustomTitleBar ? $"{(int)TitleBarHeight},*" : "0,*");
         if (Platform.CustomTitleBar) root.Children.Add(TitleBar());
-        var side = new DockPanel { Background = Surface, LastChildFill = true, Margin = new(0, 0, BorderWidth, 0) };
-        perf = PerformanceFlyout();
-        DockPanel.SetDock(perf, Dock.Bottom);
-        side.Children.Add(perf);
-        var nav = Stack();
-        nav.Margin = new(12, 20);
-        foreach (var key in new[] { "Devices", "VR", "Customize", "History", "Settings" })
+        var navKeys = new[] { "Devices", "VR", "Customize", "History", "Settings" };
+
+        if (ActiveTheme.BackgroundImage is { } bgPath && ThemeDocument.ValidateBackgroundImageFile(bgPath))
         {
-            var entry = ActionButton(T(key), () => Go(key));
-            entry.Content = Row(Icon(key), Label(T(key), Body, key == page));
-            if (key == "VR") ((StackPanel)entry.Content!).Children.Add(Label(T("Beta"), Caption, true, Purple));
-            entry.Background = key == page ? Design.Selected : Brushes.Transparent;
-            entry.BorderThickness = new(0);
-            entry.HorizontalAlignment = HorizontalAlignment.Stretch;
-            entry.HorizontalContentAlignment = HorizontalAlignment.Left;
-            entry.MinHeight = 44;
-            nav.Children.Add(entry);
+            try
+            {
+                var bgImg = new Image
+                {
+                    Source = new Bitmap(bgPath),
+                    Stretch = Stretch.UniformToFill,
+                    Opacity = 0.22,
+                    IsHitTestVisible = false
+                };
+                Grid.SetRow(bgImg, 1);
+                root.Children.Add(bgImg);
+            }
+            catch { }
         }
-        side.Children.Add(nav);
+
         message = Label("", Body, false, Purple);
         message.IsVisible = false;
         var content = Stack(Label(T(page), TitleSize, true), message, page switch
@@ -359,9 +372,61 @@ public sealed partial class Shell : Window
         content.Spacing = CardPadding;
         scroller.Content = content;
         scroller.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
-        var old = scroller.Parent as Grid;
+        var old = scroller.Parent as Panel;
         old?.Children.Remove(scroller);
-        var layout = Split(side, scroller, "208,*");
+
+        perf = PerformanceFlyout();
+        Grid layout;
+        string sidebarPos = activeLayoutDoc.Sidebar.Position.ToLowerInvariant();
+        if (sidebarPos == "hidden")
+        {
+            var topNav = Row();
+            topNav.Margin = new(12, 8);
+            foreach (var key in navKeys)
+            {
+                var entry = ActionButton(T(key), () => Go(key));
+                entry.Content = Row(Icon(key), Label(T(key), Caption, key == page));
+                entry.Background = key == page ? Design.Selected : Brushes.Transparent;
+                entry.BorderThickness = new(0);
+                topNav.Children.Add(entry);
+            }
+            var bar = new Border { Background = Surface, BorderBrush = Edge, BorderThickness = new(0, 0, 0, BorderWidth), Child = topNav };
+            var dock = new DockPanel { LastChildFill = true };
+            DockPanel.SetDock(bar, Dock.Top);
+            dock.Children.Add(bar);
+            dock.Children.Add(scroller);
+            layout = new Grid();
+            layout.Children.Add(dock);
+        }
+        else
+        {
+            bool rightSidebar = sidebarPos == "right";
+            var side = new DockPanel
+            {
+                Background = Surface,
+                LastChildFill = true,
+                Margin = rightSidebar ? new(BorderWidth, 0, 0, 0) : new(0, 0, BorderWidth, 0)
+            };
+            DockPanel.SetDock(perf, Dock.Bottom);
+            side.Children.Add(perf);
+            var nav = Stack();
+            nav.Margin = new(12, 20);
+            foreach (var key in navKeys)
+            {
+                var entry = ActionButton(T(key), () => Go(key));
+                entry.Content = Row(Icon(key), Label(T(key), Body, key == page));
+                if (key == "VR") ((StackPanel)entry.Content!).Children.Add(Label(T("Beta"), Caption, true, Purple));
+                entry.Background = key == page ? Design.Selected : Brushes.Transparent;
+                entry.BorderThickness = new(0);
+                entry.HorizontalAlignment = HorizontalAlignment.Stretch;
+                entry.HorizontalContentAlignment = HorizontalAlignment.Left;
+                entry.MinHeight = 44;
+                nav.Children.Add(entry);
+            }
+            side.Children.Add(nav);
+            int w = activeLayoutDoc.Sidebar.Width;
+            layout = rightSidebar ? Split(scroller, side, $"*,{w}") : Split(side, scroller, $"{w},*");
+        }
         Grid.SetRow(layout, 1);
         root.Children.Add(layout);
     }
@@ -432,6 +497,9 @@ public sealed partial class Shell : Window
     internal TraySnapshot BuildTraySnapshot()
     {
         var active = sessions.Current is { } current ? new[] { current } : Array.Empty<SessionInfo>();
+        var themes = customize.LoadAllThemes().Select(t => (t.Id, t.Name)).ToList();
+        var layouts = customize.LoadAllLayouts().Select(l => (l.Id, l.Name)).ToList();
+        var activeLayoutDoc = customize.ResolveActiveLayout(Settings.ActiveLayoutId);
         return new TraySnapshot(
             UpdateService.Current,
             Platform.Available,
@@ -439,8 +507,12 @@ public sealed partial class Shell : Window
             Settings.AirPlayAudioOnlyEnabled,
             true,
             Settings.Theme,
-            T("LayoutDefault"),
-            active);
+            activeLayoutDoc.Name,
+            active,
+            themes,
+            Settings.ActiveThemeId,
+            layouts,
+            activeLayoutDoc.Id);
     }
 
     private void UpdatePowerAwake() => awakeGuard.SetActiveSessions(sessions.Current != null ? 1 : 0);
@@ -461,6 +533,7 @@ public sealed partial class Shell : Window
             loopbackTest && !testDiscovery, loopbackTest ? null : Platform.Devices() as TrustStore, sessions);
         receiver.Changed += (state, detail) => Avalonia.Threading.Dispatcher.UIThread.Post(() => ReceiverState(state, detail));
         receiver.SessionsChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(RefreshTray);
+        _ = receiver.ApplyCustomization(Settings.Theme, ResolveEffectiveThemeTokens(), Settings.ToolbarPosition, Design.IsCompactHeader);
 #endif
     }
 
@@ -502,13 +575,26 @@ public sealed partial class Shell : Window
 
     internal void TraySetTheme(ThemePreference pref)
     {
+        Settings.ActiveThemeId = "default";
         Settings.Theme = pref;
         TrySave();
-        Refresh();
-#if WINDOWS
-        if (receiver != null) _ = receiver.ApplyTheme(pref);
-#endif
-        RefreshTray();
+        ApplyCustomizationLive();
+    }
+
+    internal void TraySetCustomTheme(string themeId)
+    {
+        Settings.ActiveThemeId = themeId;
+        TrySave();
+        ApplyCustomizationLive();
+    }
+
+    internal void TraySetCustomLayout(string layoutId)
+    {
+        var layout = customize.ResolveActiveLayout(layoutId);
+        Settings.ActiveLayoutId = layout.Id;
+        Settings.ToolbarPosition = layout.ToToolbarPosition();
+        TrySave();
+        ApplyCustomizationLive();
     }
 
     internal void TrayOpenRecordingsFolder()

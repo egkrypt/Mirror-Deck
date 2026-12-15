@@ -267,6 +267,15 @@ internal sealed partial class PlayerWindow : Window
     }
 
     public void ApplyToolbarPosition(ToolbarPosition position) => overlay.ApplyToolbarPosition(position);
+    public void ApplyAppearance(ToolbarPosition toolbarPos, bool compactHeader)
+    {
+        Background = TryFindResource("VideoBgBrush") as Brush ?? Brushes.Black;
+        overlay.ApplyAppearance(toolbarPos, ThemeManager.ActiveTokens.ShowHeaderBadge);
+        AlignVideo();
+        ThemeManager.ApplyWindowBackdrop(this, ThemeManager.CurrentPreference, ThemeManager.CurrentCustomTokens);
+    }
+
+    public void ToggleMute() => overlay.ToggleMute();
     public void SetCleanFeedState(bool active) => overlay.SetCleanFeedState(active);
 
     public void RestoreView(DeviceView view)

@@ -89,7 +89,15 @@ public partial class PlayerOverlayWindow : Window
         recordTimer.Tick += (_, _) => UpdateRecordingElapsed();
         singleClick.Tick += (_, _) => { singleClick.Stop(); ToggleHeader(); };
         Closed += (_, _) => { hover.Stop(); hideTimer.Stop(); toastTimer.Stop(); recordTimer.Stop(); singleClick.Stop(); };
+        TransportBadge.Visibility = ThemeManager.ActiveTokens.ShowHeaderBadge ? Visibility.Visible : Visibility.Collapsed;
         ShowToolbarTemporarily();
+    }
+
+    public void ApplyAppearance(ToolbarPosition position, bool showBadge)
+    {
+        ApplyToolbarPosition(position);
+        TransportBadge.Visibility = showBadge ? Visibility.Visible : Visibility.Collapsed;
+        HeaderChanged?.Invoke();
     }
 
     internal void InitializeHeader(PlayerPreferences saved, Action save)

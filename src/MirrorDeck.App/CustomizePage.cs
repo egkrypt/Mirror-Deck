@@ -13,8 +13,15 @@ public sealed partial class Shell
 
     internal void ApplyCustomizationLive()
     {
+        var layout = customize.ResolveActiveLayout(Settings.ActiveLayoutId);
+        var tokens = ResolveEffectiveThemeTokens();
         Refresh();
+        session?.Window?.RefreshTheme();
         RefreshTray();
+#if WINDOWS
+        if (receiver != null)
+            _ = receiver.ApplyCustomization(Settings.Theme, tokens, Settings.ToolbarPosition, string.Equals(layout.DeviceHeaderStyle, "compact", StringComparison.OrdinalIgnoreCase));
+#endif
     }
 
     private Control CustomizePanel()

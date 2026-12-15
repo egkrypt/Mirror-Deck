@@ -14,8 +14,11 @@ internal static partial class ThemeManager
 
     private const int DwmwaCaptionColor = 35;
     private const int DwmwaTextColor = 36;
+    private const int DwmwaSystemBackdropType = 38;
 
     public static ThemeTokens ActiveTokens { get; private set; } = ThemeCatalog.DefaultLight;
+    public static ThemeTokens? CurrentCustomTokens { get; private set; }
+    public static bool CompactHeader { get; private set; }
     public static ThemePreference CurrentPreference { get; private set; } = ThemePreference.Dark;
 
     public static bool IsReducedMotion => !SystemParameters.ClientAreaAnimation;
@@ -41,20 +44,24 @@ internal static partial class ThemeManager
         return brush;
     }
 
-    public static void ApplyToApp(ThemePreference pref)
+    public static void ApplyToApp(ThemePreference pref) => ApplyCustomToApp(pref, null, false);
+
+    public static void ApplyCustomToApp(ThemePreference pref, ThemeTokens? customTokens, bool compactHeader = false)
     {
         CurrentPreference = pref;
+        CurrentCustomTokens = customTokens;
+        CompactHeader = compactHeader;
         var res = Application.Current.Resources;
-        var tokens = ThemeCatalog.Resolve(pref, IsWindowsDarkTheme());
+        var tokens = customTokens ?? ThemeCatalog.Resolve(pref, IsWindowsDarkTheme());
         ActiveTokens = tokens;
 
         res["Radius"] = new CornerRadius(tokens.Shape.ReceiverRadius);
         res["BadgeRadius"] = new CornerRadius(tokens.Shape.BadgeRadius);
         res["PageInset"] = new Thickness(tokens.Spacing.PagePadding);
         res["CardInset"] = new Thickness(tokens.Spacing.CardPadding);
-        res["HeaderHeight"] = tokens.Header.Height;
+        res["HeaderHeight"] = compactHeader ? Math.Min(28.0, tokens.Header.Height) : tokens.Header.Height;
         res["HeaderButtonWidth"] = tokens.Header.ButtonWidth;
-        res["HeaderButtonHeight"] = tokens.Header.ButtonHeight;
+        res["HeaderButtonHeight"] = compactHeader ? Math.Min(26.0, tokens.Header.ButtonHeight) : tokens.Header.ButtonHeight;
         res["AppFont"] = new FontFamily(tokens.Typography.ReceiverFontFamily);
 
         if (SystemParameters.HighContrast)
@@ -116,12 +123,14 @@ internal static partial class ThemeManager
         res["TrayHover"] = FreezeBrush(c.OverlayHover);
     }
 
-    public static void ApplyWindowBackdrop(Window window, ThemePreference pref)
+    public static void ApplyWindowBackdrop(Window window, ThemePreference pref, ThemeTokens? customTokens = null)
     {
         nint hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == 0) return;
 
-        int dark = IsDarkEffective(pref) ? 1 : 0;
+        var effectiveCustom = customTokens ?? CurrentCustomTokens;
+        var tokens = effectiveCustom ?? ThemeCatalog.Resolve(pref, IsWindowsDarkTheme());
+        int dark = SystemParameters.HighContrast ? 1 : (effectiveCustom != null ? (tokens.IsDark ? 1 : 0) : (IsDarkEffective(pref) ? 1 : 0));
         _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref dark, sizeof(int));
 
         // Rounded corners on Windows 11 (DWMWCP_ROUND = 2)
@@ -134,7 +143,6 @@ internal static partial class ThemeManager
                     return -1; // DWMWA_COLOR_DEFAULT
                 return r | (g << 8) | (b << 16);
             }
-            var tokens = ThemeCatalog.Resolve(pref, IsWindowsDarkTheme());
             int background = CaptionColor(tokens.Colors.HeaderBackground);
             int foreground = CaptionColor(tokens.Colors.HeaderText);
             _ = DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref background, sizeof(int));
@@ -143,6 +151,16 @@ internal static partial class ThemeManager
             _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref round, sizeof(int));
         }
 
+        if (Environment.OSVersion.Version.Build >= 22621)
+        {
+            int backdropType = SystemParameters.HighContrast ? 1 : tokens.Backdrop.ToLowerInvariant() switch
+            {
+                "mica" => 2,
+                "acrylic" => 3,
+                _ => 1
+            };
+            _ = DwmSetWindowAttribute(hwnd, DwmwaSystemBackdropType, ref backdropType, sizeof(int));
+        }
     }
 
     private static bool IsWindowsDarkTheme()

@@ -10,7 +10,11 @@ public sealed record TraySnapshot(
     bool AndroidWirelessAvailable,
     ThemePreference Theme,
     string LayoutName,
-    IReadOnlyList<SessionInfo> ActiveSessions);
+    IReadOnlyList<SessionInfo> ActiveSessions,
+    IReadOnlyList<(string Id, string Name)>? AvailableThemes = null,
+    string ActiveThemeId = "default",
+    IReadOnlyList<(string Id, string Name)>? AvailableLayouts = null,
+    string ActiveLayoutId = "default");
 
 public static class TrayMenuModel
 {

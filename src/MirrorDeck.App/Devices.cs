@@ -28,45 +28,123 @@ public sealed partial class Shell
 
     private Control DevicesPanel()
     {
+        var layout = Design.ActiveLayout;
+        string listStyle = layout.DeviceListStyle.ToLowerInvariant();
         var content = Stack();
         content.Spacing = SectionGap;
-        if (Platform.Available)
+
+        Control BuildReceiversSection()
         {
-            content.Children.Add(Label(T("Wireless"), Heading, true));
+            var sec = Stack();
+            sec.Spacing = SectionGap;
+            if (!Platform.Available) return sec;
+            sec.Children.Add(Label(T("Wireless"), Heading, true));
             var apple = DeviceCard("AirPlay", appleState, Settings.AirPlayEnabled ? "StopReceiving" : "Receive", () => _ = Receive(ReceiverAction.AirPlay));
             if (smart == true)
-                content.Children.Add(Split(apple, DeviceCard("Smart", "Off", "Receive", () => _ = Receive(ReceiverAction.SmartView)), "*,*"));
-            else content.Children.Add(apple);
+                sec.Children.Add(Split(apple, DeviceCard("Smart", "Off", "Receive", () => _ = Receive(ReceiverAction.SmartView)), "*,*"));
+            else sec.Children.Add(apple);
             var audioOnlyToggle = Toggle("AudioOnlyAirPlayToggle", Settings.AirPlayAudioOnlyEnabled);
             audioOnlyToggle.IsCheckedChanged += (_, _) => _ = SetAudioOnlyAirPlayAsync(audioOnlyToggle.IsChecked == true);
-            content.Children.Add(Card(Split(Label(T("AudioOnlyAirPlayHint"), Caption, false, Sub), audioOnlyToggle)));
-            if (appleDetail != null) content.Children.Add(Label(appleDetail));
-            if (appleState == "Error") content.Children.Add(ActionButton(T("Fix"), () => FixConnection(false)));
-            if (appleState == "Connected") content.Children.Add(ActionButton(T("ShowPlayer"), () => _ = Receive(ReceiverAction.ShowPlayer)));
+            sec.Children.Add(Card(Split(Label(T("AudioOnlyAirPlayHint"), Caption, false, Sub), audioOnlyToggle)));
+            if (appleDetail != null) sec.Children.Add(Label(appleDetail));
+            if (appleState == "Error") sec.Children.Add(ActionButton(T("Fix"), () => FixConnection(false)));
+            if (appleState == "Connected") sec.Children.Add(ActionButton(T("ShowPlayer"), () => _ = Receive(ReceiverAction.ShowPlayer)));
+            return sec;
         }
-        var android = DeviceCard("Android", phoneReady ? "Ready" : "Off", "Open", () => Go("Android"));
-        var vr = DeviceCard("VR", headsetReady ? "Ready" : "Off", "Open", () => Go("VR"));
-        content.Children.Add(Label(T("Connect"), Heading, true));
-        content.Children.Add(Split(android, vr, "*,*"));
-        if (Platform.CanCapture) content.Children.Add(DeviceCard("HDMI", "Off", "Open", () => _ = Receive(ReceiverAction.Hdmi)));
-        if (!Platform.Available || smart != true)
+
+        Control BuildDevicesSection()
         {
-            var why = ActionButton(T("Why"), () => Details(T("UnavailableTitle"), Stack(
-                Label(T(Platform.Available ? "SmartDetails" : Platform.CustomTitleBar ? "Missing" : "LinuxIntro")),
-                ActionButton(T("Retry"), () => { CloseDetails(); smart = null; Refresh(); _ = Probe(); }))));
-            content.Children.Add(Split(Split(Label(T("UnavailableTitle"), Body, true), Row(
-                Label(Platform.Available ? T("Smart") : T("Wireless") + " · " + T("HDMI"), Caption, false, Sub),
-                StatusChip(smart == null ? "Checking" : "Unavailable"))), why));
+            var sec = Stack();
+            sec.Spacing = SectionGap;
+            sec.Children.Add(Label(T("Connect"), Heading, true));
+            var android = DeviceCard("Android", phoneReady ? "Ready" : "Off", "Open", () => Go("Android"));
+            var vr = DeviceCard("VR", headsetReady ? "Ready" : "Off", "Open", () => Go("VR"));
+            if (listStyle == "list")
+            {
+                sec.Children.Add(android);
+                sec.Children.Add(vr);
+                if (Platform.CanCapture) sec.Children.Add(DeviceCard("HDMI", "Off", "Open", () => _ = Receive(ReceiverAction.Hdmi)));
+            }
+            else if (listStyle == "grid")
+            {
+                var grid = new WrapPanel { ItemWidth = 360, ItemHeight = 175 };
+                android.Margin = new(0, 0, SectionGap, SectionGap);
+                vr.Margin = new(0, 0, SectionGap, SectionGap);
+                grid.Children.Add(android);
+                grid.Children.Add(vr);
+                if (Platform.CanCapture)
+                {
+                    var hdmi = DeviceCard("HDMI", "Off", "Open", () => _ = Receive(ReceiverAction.Hdmi));
+                    hdmi.Margin = new(0, 0, SectionGap, SectionGap);
+                    grid.Children.Add(hdmi);
+                }
+                sec.Children.Add(grid);
+            }
+            else
+            {
+                sec.Children.Add(Split(android, vr, "*,*"));
+                if (Platform.CanCapture) sec.Children.Add(DeviceCard("HDMI", "Off", "Open", () => _ = Receive(ReceiverAction.Hdmi)));
+            }
+            if (!Platform.Available || smart != true)
+            {
+                var why = ActionButton(T("Why"), () => Details(T("UnavailableTitle"), Stack(
+                    Label(T(Platform.Available ? "SmartDetails" : Platform.CustomTitleBar ? "Missing" : "LinuxIntro")),
+                    ActionButton(T("Retry"), () => { CloseDetails(); smart = null; Refresh(); _ = Probe(); }))));
+                sec.Children.Add(Split(Split(Label(T("UnavailableTitle"), Body, true), Row(
+                    Label(Platform.Available ? T("Smart") : T("Wireless") + " · " + T("HDMI"), Caption, false, Sub),
+                    StatusChip(smart == null ? "Checking" : "Unavailable"))), why));
+            }
+            return sec;
         }
 
+        Control BuildQuickActionsSection() =>
+            Split(Label(T("Remembered"), Heading, true), Row(
+                ActionButton(T("Fix"), () => FixConnection(false)), ActionButton(T("Guide"), ConnectionGuide)));
 
-        var saved = model.Saved;
-        content.Children.Add(Split(Label(T("Remembered"), Heading, true), Row(
-            ActionButton(T("Fix"), () => FixConnection(false)), ActionButton(T("Guide"), ConnectionGuide))));
-        if (saved.Count == 0)
-            content.Children.Add(Card(Stack(Label(T("Start"), Heading, true), Label(T("StartHint"), Body, false, Sub))));
-        foreach (var device in DeviceList.Sorted(saved, online))
-            content.Children.Add(RememberedDeviceRow(device));
+        Control BuildRecentDevicesSection()
+        {
+            var sec = Stack();
+            sec.Spacing = SectionGap;
+            if (!layout.Sections.Any(s => s.Id == "quickActions" && s.Visible))
+                sec.Children.Add(Label(T("Remembered"), Heading, true));
+            var saved = model.Saved;
+            if (saved.Count == 0)
+            {
+                sec.Children.Add(Card(Stack(Label(T("Start"), Heading, true), Label(T("StartHint"), Body, false, Sub))));
+                return sec;
+            }
+            if (listStyle == "grid")
+            {
+                var wrap = new WrapPanel();
+                foreach (var device in DeviceList.Sorted(saved, online))
+                {
+                    var row = RememberedDeviceRow(device);
+                    row.Width = 360;
+                    row.Margin = new(0, 0, SectionGap, SectionGap);
+                    wrap.Children.Add(row);
+                }
+                sec.Children.Add(wrap);
+            }
+            else
+            {
+                foreach (var device in DeviceList.Sorted(saved, online))
+                    sec.Children.Add(RememberedDeviceRow(device));
+            }
+            return sec;
+        }
+
+        foreach (var sec in layout.Sections)
+        {
+            if (!sec.Visible) continue;
+            content.Children.Add(sec.Id switch
+            {
+                "receivers" => BuildReceiversSection(),
+                "devices" => BuildDevicesSection(),
+                "quickActions" => BuildQuickActionsSection(),
+                "recentDevices" => BuildRecentDevicesSection(),
+                _ => Stack()
+            });
+        }
         return content;
     }
 

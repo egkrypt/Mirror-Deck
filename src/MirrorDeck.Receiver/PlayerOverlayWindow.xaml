@@ -83,7 +83,7 @@
                             <Path Stroke="{DynamicResource AccentBrush}" StrokeThickness="1.5" Margin="0,0,8,0" Data="M1 1 H11 V16 H1 Z M5 13 H7"/>
                             <TextBlock x:Name="RecordingBadge" Foreground="{DynamicResource ErrorBrush}" Text="●" Margin="0,0,4,0" Visibility="Collapsed" AutomationProperties.Name="Recording"/>
                             <TextBlock x:Name="RecordingElapsed" Foreground="{DynamicResource ErrorBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,0,6,0" Visibility="Collapsed" VerticalAlignment="Center"/>
-                            <Border DockPanel.Dock="Right" Background="{DynamicResource SelectedBrush}" CornerRadius="{DynamicResource BadgeRadius}" Padding="6,2" Margin="8,0">
+                            <Border x:Name="TransportBadge" DockPanel.Dock="Right" Background="{DynamicResource SelectedBrush}" CornerRadius="{DynamicResource BadgeRadius}" Padding="6,2" Margin="8,0">
                                 <TextBlock x:Name="Transport" Foreground="{DynamicResource HeaderTextBrush}" FontSize="11"/>
                             </Border>
                             <TextBlock x:Name="DeviceTitle" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource HeaderTextBrush}" FontWeight="SemiBold"/>

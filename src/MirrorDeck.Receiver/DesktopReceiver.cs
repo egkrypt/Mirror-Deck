@@ -54,6 +54,12 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyThemePreference(theme));
     }
 
+    public async Task ApplyCustomization(ThemePreference pref, ThemeTokens tokens, ToolbarPosition toolbarPos, bool compactHeader)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyCustomizationPreference(pref, tokens, toolbarPos, compactHeader));
+    }
+
     public async Task ApplyHotkeys(Dictionary<string, string> hotkeys)
     {
         var window = await ready.Task;
@@ -250,7 +256,7 @@ public partial class MainWindow
     internal async Task ExecuteAsync(ReceiverAction action, bool enable, CancellationToken token)
     {
         if (closing) return;
-        ThemeManager.ApplyToApp(settings.Theme);
+        ThemeManager.ApplyCustomToApp(settings.Theme, ThemeManager.CurrentCustomTokens, ThemeManager.CompactHeader);
         if (!engineHost.IsConnected)
         {
             if (!await engineHost.StartAsync(settings.DisplayName, trustStore.GetAirPlayPublicKeys(), settings.ToAudioSettingsDto()))
@@ -329,6 +335,15 @@ public partial class MainWindow
         ThemeManager.ApplyToApp(pref);
         ThemeManager.ApplyWindowBackdrop(this, pref);
         if (activePlayer != null) ThemeManager.ApplyWindowBackdrop(activePlayer, pref);
+    }
+
+    internal void ApplyCustomizationPreference(ThemePreference pref, ThemeTokens tokens, ToolbarPosition toolbarPos, bool compactHeader)
+    {
+        settings.Theme = pref;
+        settings.ToolbarPosition = toolbarPos;
+        ThemeManager.ApplyCustomToApp(pref, tokens, compactHeader);
+        ThemeManager.ApplyWindowBackdrop(this, pref, tokens);
+        activePlayer?.ApplyAppearance(toolbarPos, compactHeader);
     }
 
     internal void ApplyHotkeysPreference(Dictionary<string, string> hotkeys)

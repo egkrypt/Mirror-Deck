@@ -55,7 +55,11 @@ public sealed partial class Shell
     {
         private readonly Action disconnect;
         private readonly Action<WindowPlacement> persist;
-        private readonly Control header;
+        private readonly Border header;
+        private readonly Border dragBorder;
+        private readonly TextBlock titleText;
+        private readonly TextBlock transportBadge;
+        private readonly StackPanel commandsPanel;
         private readonly HotkeyRegistry hotkeys;
         private readonly bool controlling;
         private ViewerSurface? surface;
@@ -86,10 +90,11 @@ public sealed partial class Shell
                 Width = Math.Clamp(saved.Width, MinWidth, 4096);
                 Height = Math.Clamp(saved.Height, MinHeight, 4096);
             }
-            var text = Label(request.Control ? Title : request.Target.Model, Caption, true, HeaderText);
-            text.TextTrimming = TextTrimming.CharacterEllipsis;
-            text.TextWrapping = TextWrapping.NoWrap;
-            var badge = Label(T(request.Target.Wireless ? "Wifi" : "USB"), Caption, true, Purple);
+            titleText = Label(request.Control ? Title : request.Target.Model, Caption, true, HeaderText);
+            titleText.TextTrimming = TextTrimming.CharacterEllipsis;
+            titleText.TextWrapping = TextWrapping.NoWrap;
+            transportBadge = Label(T(request.Target.Wireless ? "Wifi" : "USB"), Caption, true, Purple);
+            transportBadge.IsVisible = ActiveTheme.ShowHeaderBadge;
             var recTimerLabel = Label("", Caption, true, DangerBrush);
             recTimerLabel.IsVisible = request.Recording != null;
             DispatcherTimer? recTimer = null;
@@ -106,23 +111,23 @@ public sealed partial class Shell
                 recTimer.Tick += (_, _) => UpdateRec();
                 recTimer.Start();
             }
-            var name = Split(Design.Icon("Android"), Split(text, Row(recTimerLabel, badge)), "Auto,*");
-            var drag = new Border { Padding = new(10, 0), Child = name, Background = HeaderBg };
-            drag.PointerPressed += (_, e) =>
+            var name = Split(Design.Icon("Android"), Split(titleText, Row(recTimerLabel, transportBadge)), "Auto,*");
+            dragBorder = new Border { Padding = new(10, 0), Child = name, Background = HeaderBg };
+            dragBorder.PointerPressed += (_, e) =>
             {
                 if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
                 e.Handled = true;
                 if (e.ClickCount == 2) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
                 else BeginMoveDrag(e);
             };
-            var commands = Row(
+            commandsPanel = Row(
                 CaptionButton("M0 5H10V6H0Z", "Minimize", () => WindowState = WindowState.Minimized),
                 CaptionButton("M0 4L4 0H6L10 4V6L6 10H4L0 6Z M1 5L5 9L9 5L5 1Z M0 1L1 0L10 9L9 10Z", "HideViewer", Hide),
                 CaptionButton(Square, "Fullscreen", ToggleFull),
                 CaptionButton("M0 1L1 0L5 4L9 0L10 1L6 5L10 9L9 10L5 6L1 10L0 9L4 5Z", "Close", Close));
-            foreach (var item in commands.Children) { item.Height = HeaderHeight; item.Width = DesktopHeaderButtonWidth; }
-            commands.Spacing = 0;
-            header = new Border { Child = Split(drag, commands), Background = HeaderBg, BorderBrush = Edge, BorderThickness = new(0, 0, 0, BorderWidth), Height = HeaderHeight, VerticalAlignment = VerticalAlignment.Top };
+            foreach (var item in commandsPanel.Children) { item.Height = HeaderHeight; item.Width = DesktopHeaderButtonWidth; }
+            commandsPanel.Spacing = 0;
+            header = new Border { Child = Split(dragBorder, commandsPanel), Background = HeaderBg, BorderBrush = Edge, BorderThickness = new(0, 0, 0, BorderWidth), Height = HeaderHeight, VerticalAlignment = VerticalAlignment.Top };
             Content = header;
             SizeChanged += (_, _) => ArrangeSurface();
             PositionChanged += (_, _) => Remember();
@@ -199,6 +204,25 @@ public sealed partial class Shell
         }
 
         internal void ToggleFull() => WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
+
+        internal void RefreshTheme()
+        {
+            Background = VideoBg;
+            header.Background = HeaderBg;
+            header.BorderBrush = Edge;
+            header.BorderThickness = new(0, 0, 0, BorderWidth);
+            header.Height = HeaderHeight;
+            dragBorder.Background = HeaderBg;
+            titleText.Foreground = HeaderText;
+            transportBadge.IsVisible = ActiveTheme.ShowHeaderBadge;
+            transportBadge.Foreground = Purple;
+            foreach (var item in commandsPanel.Children)
+            {
+                item.Height = HeaderHeight;
+                item.Width = DesktopHeaderButtonWidth;
+            }
+            ArrangeSurface();
+        }
 
         internal void Finish()
         {

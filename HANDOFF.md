@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:35 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: a831abf feat(customize): add visual Theme and Layout editor with live preview and undo
+Last updated: 2026-12-15 19:15 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: bb6c925 feat(customize): add theme/layout import, export, hot-reload and schema fallback
 
 ## Resume here
-- Current task: C6 — live application of themes & layouts everywhere without restart — NOT STARTED
-- Exact next step: Wire Design.SetActive(tokens, layout), Shell.Refresh (sidebar left/right/hidden, optional valid BackgroundImage), DevicesPanel (section order, visibility, list/cards/grid), AndroidViewer, TrayController theme+layout submenus, ThemeManager.ApplyToApp custom tokens + Win11 Mica/Acrylic, PlayerOverlayWindow/PlayerWindow compact header + toolbar sync, and DesktopReceiver.ApplyCustomization; run full ./scripts/run-all-tests.ps1 and linux-x64 publish.
+- Current task: M1 — Concurrent devices via A1 (`SessionManager`) & multi-AirPlay research — NOT STARTED
+- Exact next step: Upgrade `src/MirrorDeck.Core/SessionManager.cs` to track `IReadOnlyList<SessionInfo> Active` (multiple Android/VR serials + single AirPlay/Miracast receiver), pass per-session `onStarted` callback through `Processes.cs`/`Casting.cs`, update `Sessions.cs`/`Shell.cs`/`Receiving.cs`/`TrayController.cs` to run multiple Android/VR casts concurrently without blocking, write `docs/dev/research/multi-airplay.md`, extend `SessionTests.cs`, and verify.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -79,7 +79,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | C3 | Presets | DONE (not tested on real device) | CustomizePresets.cs, CustomizeTests.cs. Defines 5 built-in themes (Default, Light, OLED Black, High Contrast WCAG AAA, Midnight Blue), 5 built-in layouts (Default, Compact, Streamer, Presenter, Multi-device Grid), Duplicate(), and ComputeContrastWarnings(). |
 | C4 | Editor | DONE (not tested on real device) | SettingsStore.cs, CustomizeStore.cs, CustomizePage.cs, Design.cs, Shell.cs, Strings.json, CustomizeTests.cs. Customize page with Themes/Layouts tabs, live miniature Main + Device previews, swatch/hex color pickers, contrast warnings, and Undo/Reset/Save/Rename/Delete; interactive GUI walk pending. |
 | C5 | Import and reload | DONE (not tested on real device) | CustomizeStore.cs, CustomizePage.cs, Shell.cs, Strings.json, CustomizeTests.cs. Supports JSON Import/Export, Open folder, debounced FileSystemWatcher hot-reload, remote-URL/size guards, and Default fallback + diagnostics banner; GUI picker & external edit watch check pending. |
-| C6 | Live application | NOT STARTED | |
+| C6 | Live application | DONE (not tested on real device) | TrayMenuModel.cs, Design.cs, Shell.cs, Devices.cs, TrayController.cs, CustomizePage.cs, AndroidViewer.cs, ThemeManager.cs, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, DesktopReceiver.cs. Live switches themes/layouts across Avalonia main shell, tray menus, Android viewer, and WPF receiver + Win11 backdrop/compact header without restart; interactive multi-window visual check pending. |
 | M1 | Concurrent devices | NOT STARTED | |
 | M2 | Grid | NOT STARTED | |
 | M3 | Per-session options | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 19:15 — Gemini
+- Did: Finished C6 live application of custom themes and layouts without restart across core snapshot (`TrayMenuModel.cs`), Avalonia shell (`Design.cs`, `Shell.cs`, `Devices.cs`, `TrayController.cs`, `CustomizePage.cs`, `AndroidViewer.cs`), and WPF receiver (`ThemeManager.ApplyCustomToApp`, `ApplyWindowBackdrop` Win11 Mica/Acrylic support, `PlayerOverlayWindow`, `PlayerWindow.ApplyAppearance`, `DesktopReceiver.ApplyCustomization`), keeping the 1-arg `ThemeManager.ApplyToApp` reflection contract intact for `WindowTests`.
+- Verified how: Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests`, `App.Tests`, `WindowTests`, and `linux-x64` cross-publish all passed (0 warnings, 0 errors). Phase P7 (`C1–C6`) is now complete.
+- Not done / left: Visual inspection across all open desktop/tray/player windows under custom themes, Mica/Acrylic backdrops, compact headers, and top-nav (`hidden`) sidebar mode remains in `TEST_CHECKLIST.md`. Next task is M1.
 ### 2026-12-15 20:35 — Gemini
 - Did: Implemented C5 file sharing, hot-reload, and schema fallback (`CustomizeStore.ImportThemeFile`/`ExportThemeFile`/`ImportLayoutFile`/`ExportLayoutFile`, `ResolveActiveTheme`/`Layout` with fallback flag, debounced `FileSystemWatcher` via `StartWatching`, Avalonia `StorageProvider` Import/Export buttons + Open folder + broken-file diagnostics banner in `CustomizePage.cs` / `Shell.cs` / `Strings.json`, plus `TestCustomizeImportExportHotReloadAndFallback` in `CustomizeTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `CustomizeTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.

@@ -174,3 +174,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `CustomizeTests` verified broken JSON falls back to Default while recording filename + exact field errors, rejects >256 KiB and remote-URL imports, exports/re-imports built-in presets with unique IDs, and triggers `FileSystemWatcher` hot-reload.
 - [ ] Click **Export** and **Import JSON** on the **Customize** page, click **Open folder** to drop an invalid `.json` file into `themes\`, and confirm the validation banner names the broken file and field cleanly.
+
+## C6
+
+- [x] Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests`, `App.Tests`, `WindowTests`, and `linux-x64` cross-publish passed after wiring live custom themes, layouts, compact device headers, and Windows 11 Mica/Acrylic backdrops without restart.
+- [ ] Switch themes & layouts from both **Customize** and the system tray **Appearance** submenus while **Fix connection**, an active AirPlay stream, and an embedded Android viewer are open; verify sidebar left/right/hidden, device section ordering, Mica/Acrylic backdrop, compact header, and header badge toggle apply immediately without restarting.

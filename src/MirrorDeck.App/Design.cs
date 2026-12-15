@@ -12,8 +12,21 @@ namespace MirrorDeck.Desktop;
 
 internal static class Design
 {
+    private static ThemeTokens? customTheme;
+    private static LayoutDocument activeLayout = CustomizePresets.BuiltInLayouts[0];
+
+    public static LayoutDocument ActiveLayout => activeLayout;
+
+    public static void SetActive(ThemeTokens? tokens, LayoutDocument layout)
+    {
+        customTheme = tokens;
+        activeLayout = layout;
+    }
+
     public static ThemeTokens ActiveTheme =>
-        ThemeCatalog.Resolve(Application.Current?.ActualThemeVariant == ThemeVariant.Light ? ThemePreference.Light : ThemePreference.Dark, true);
+        customTheme ?? ThemeCatalog.Resolve(Application.Current?.ActualThemeVariant == ThemeVariant.Light ? ThemePreference.Light : ThemePreference.Dark, true);
+
+    public static bool IsCompactHeader => string.Equals(activeLayout.DeviceHeaderStyle, "compact", StringComparison.OrdinalIgnoreCase);
 
     public static double Unit => ActiveTheme.Spacing.Unit;
     public static double PagePadding => ActiveTheme.Spacing.PagePadding;
@@ -27,7 +40,7 @@ internal static class Design
     public static double Caption => ActiveTheme.Typography.CaptionSize;
     public static double Heading => ActiveTheme.Typography.HeadingSize;
     public static double TitleSize => ActiveTheme.Typography.TitleSize;
-    public static double HeaderHeight => ActiveTheme.Header.Height;
+    public static double HeaderHeight => IsCompactHeader ? Math.Min(28, ActiveTheme.Header.Height) : ActiveTheme.Header.Height;
     public static double DesktopHeaderButtonWidth => ActiveTheme.Header.DesktopButtonWidth;
     public static double TitleBarHeight => ActiveTheme.Header.TitleBarHeight;
     public static double TitleBarButtonWidth => ActiveTheme.Header.TitleBarButtonWidth;

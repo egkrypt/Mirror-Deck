@@ -110,19 +110,51 @@ internal sealed class TrayController : IDisposable
             var item = new NativeMenuItem(T(pref.ToString()))
             {
                 ToggleType = MenuItemToggleType.Radio,
-                IsChecked = snapshot.Theme == pref
+                IsChecked = string.Equals(snapshot.ActiveThemeId, "default", StringComparison.OrdinalIgnoreCase) && snapshot.Theme == pref
             };
             item.Click += (_, _) => shell.TraySetTheme(pref);
             themeMenu.Items.Add(item);
         }
+        if (snapshot.AvailableThemes is { Count: > 0 } themes)
+        {
+            themeMenu.Items.Add(new NativeMenuItemSeparator());
+            foreach (var (tid, tname) in themes)
+            {
+                string capturedId = tid;
+                var customItem = new NativeMenuItem(tname)
+                {
+                    ToggleType = MenuItemToggleType.Radio,
+                    IsChecked = string.Equals(snapshot.ActiveThemeId, capturedId, StringComparison.OrdinalIgnoreCase)
+                };
+                customItem.Click += (_, _) => shell.TraySetCustomTheme(capturedId);
+                themeMenu.Items.Add(customItem);
+            }
+        }
         menu.Items.Add(new NativeMenuItem(T("Display")) { Menu = themeMenu });
 
         var layoutMenu = new NativeMenu();
-        layoutMenu.Items.Add(new NativeMenuItem(snapshot.LayoutName)
+        if (snapshot.AvailableLayouts is { Count: > 0 } layouts)
         {
-            ToggleType = MenuItemToggleType.Radio,
-            IsChecked = true
-        });
+            foreach (var (lid, lname) in layouts)
+            {
+                string capturedLid = lid;
+                var lItem = new NativeMenuItem(lname)
+                {
+                    ToggleType = MenuItemToggleType.Radio,
+                    IsChecked = string.Equals(snapshot.ActiveLayoutId, capturedLid, StringComparison.OrdinalIgnoreCase)
+                };
+                lItem.Click += (_, _) => shell.TraySetCustomLayout(capturedLid);
+                layoutMenu.Items.Add(lItem);
+            }
+        }
+        else
+        {
+            layoutMenu.Items.Add(new NativeMenuItem(snapshot.LayoutName)
+            {
+                ToggleType = MenuItemToggleType.Radio,
+                IsChecked = true
+            });
+        }
         menu.Items.Add(new NativeMenuItem(T("Layout")) { Menu = layoutMenu });
         menu.Items.Add(new NativeMenuItemSeparator());
 
