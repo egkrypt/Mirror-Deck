@@ -7,6 +7,7 @@ static class ReceiverOptionsTests
         TestPowerAwakeGuard();
         TestAudioOnlyAirPlay();
         TestDisplayProfile();
+        TestDisplayNameNormalization();
         Console.WriteLine("ReceiverOptions (R1+) tests passed.");
     }
 
@@ -105,6 +106,14 @@ static class ReceiverOptionsTests
             Check(!store.Load().AutoAdvertisedDisplay);
         }
         finally { dir.Delete(true); }
+    }
+
+    private static void TestDisplayNameNormalization()
+    {
+        Check(AppSettings.NormalizeDisplayName("  Studio PC  ", "Fallback") == "Studio PC");
+        Check(AppSettings.NormalizeDisplayName("Desk\r\nName\t1", "Fallback") == "DeskName1");
+        Check(AppSettings.NormalizeDisplayName("   ", "LivingRoom") == "LivingRoom");
+        Check(AppSettings.NormalizeDisplayName(new string('A', 80), "Fallback").Length == 63);
     }
 
     private static void Check(bool condition)

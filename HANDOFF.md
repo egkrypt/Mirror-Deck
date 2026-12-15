@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 19:16 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: cf4daeb feat(airplay): support independent audio-only AirPlay receiver toggle
+Last updated: 2026-12-15 19:22 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: eb1fb75 feat(airplay): advertise active monitor resolution and refresh rate by default
 
 ## Resume here
-- Current task: R4 — receiver name (what the iPhone sees) — NOT STARTED
-- Exact next step: Add SettingsStore/AppSettings.NormalizeDisplayName (1-63 chars, control-char stripped), wire DesktopReceiver.ApplyDisplayName -> MainWindow.ApplyDisplayNamePreferenceAsync (updating UI boxes, SetDeviceNameAsync, and live AirPlay/Miracast advertisement), label clearly in Preferences.cs / Strings.json, and add NormalizeDisplayName unit tests.
+- Current task: R5 — access control (PIN/password, remembered devices, allow/block list) — NOT STARTED
+- Exact next step: Add MD_PIN_PASSWORD + password[64] to mirrordeck.h / airplay_receiver.h/.cpp / NativeMethods.cs / EngineProtocol.cs; add Blocked, AllowListOnly, AccessPolicy.cs, DPAPI AirPlay password storage in TrustStore.cs, Block button in ApprovalDialog, auto-deny in MainWindow.xaml.cs, Access control UI in Preferences.cs & Devices.cs, plus native & unit tests.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -68,7 +68,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | R1 | Keep awake | DONE (not tested on real device) | PowerAwake.cs, PowerAwakeWindows.cs, SettingsStore.cs, Shell.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Uses SetThreadExecutionState while sessions are active; real sleep/display timeout soak test pending. |
 | R2 | Audio-only AirPlay | DONE (not tested on real device) | mirrordeck.h, airplay_receiver.h/.cpp, NativeMethods.cs, EngineProtocol.cs, SettingsStore.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Receiving.cs, Shell.cs, Devices.cs, native_tests.cpp, ReceiverOptionsTests.cs. Independent AirPlayAudioOnlyEnabled speaker mode without advertising mirroring; real iPhone audio-only check pending. |
 | R3 | Advertised size and refresh | DONE (not tested on real device) | DisplayProfile.cs, MonitorEnumerator.cs, SettingsStore.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Advertises active monitor resolution/refresh rate (clamped to 4K/60) by default; real multi-monitor AirPlay capture check pending. |
-| R4 | Receiver name | NOT STARTED | |
+| R4 | Receiver name | DONE (not tested on real device) | SettingsStore.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Normalizes 1–63 char display name and restarts AirPlay/Miracast discovery live when saved; real iPhone discovery rename check pending. |
 | R5 | Access control | NOT STARTED | |
 | R6 | Audio routing | NOT STARTED | |
 | R7 | Startup | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 19:22 — Gemini
+- Did: Implemented R4 live receiver display name sync (`SettingsStore.NormalizeDisplayName` 1–63 char control-char sanitization, `DesktopReceiver.ApplyDisplayName` -> `MainWindow.ApplyDisplayNamePreferenceAsync` updating UI boxes, `engineHost.SetDeviceNameAsync`, and restarting active AirPlay/Miracast discovery, clear `"Receiver name (shown on iPhone / AirPlay)"` label in `Preferences.cs` / `Strings.json`, plus `TestDisplayNameNormalization` in `ReceiverOptionsTests.cs`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Changing Receiver name in Settings while AirPlay is active and confirming the updated name appears immediately in iPhone Control Center remains in `TEST_CHECKLIST.md`. Next task is R5.
 ### 2026-12-15 19:16 — Gemini
 - Did: Implemented R3 advertised AirPlay resolution & refresh rate (`DisplayProfile.cs`, `MonitorEnumerator.cs` using Win32 `EnumDisplayMonitors`/`GetMonitorInfoW`/`EnumDisplaySettingsW`, `SettingsStore.AutoAdvertisedDisplay`, live injection in `MainWindow.xaml.cs` and `DesktopReceiver.cs`, and Settings toggle in `Preferences.cs` / `Strings.json`). Added `TestDisplayProfile()` to `ReceiverOptionsTests.cs`.
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `WindowTests`, and `linux-x64` cross-publish all passed.

@@ -981,17 +981,7 @@ public partial class MainWindow : Window
 
     private async void OnDisplayNameCommitted(object sender, RoutedEventArgs e)
     {
-        string name = HeaderDisplayNameBox.Text.Trim();
-        if (string.IsNullOrEmpty(name)) name = Environment.MachineName;
-        HeaderDisplayNameBox.Text = name;
-        SettingsDisplayNameBox.Text = name;
-        if (settings.DisplayName == name) return;
-        settings.DisplayName = name;
-        settingsStore.Save(settings);
-        UpdateGuides();
-        await engineHost.SetDeviceNameAsync(name);
-        if (settings.AirPlayEnabled && startReceivers && !receiversPaused)
-            await StartAppleAsync();
+        await ApplyDisplayNamePreferenceAsync(HeaderDisplayNameBox.Text);
     }
 
     private void OnSettingsDisplayNameCommitted(object sender, RoutedEventArgs e)

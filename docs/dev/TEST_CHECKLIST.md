@@ -119,3 +119,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `ReceiverOptionsTests` verified `DisplayProfile.ResolveAdvertisedDisplay` across 4K@144Hz -> 3840x2160@60, 1440p@60Hz, 1080p@30Hz, manual override, null fallback, and `AutoAdvertisedDisplay` persistence.
 - [ ] On a multi-monitor Windows setup, start AirPlay with **Match AirPlay advertised resolution & refresh rate** enabled vs disabled and confirm the iPhone mirrors at the active monitor's native aspect/resolution cleanly.
+
+## R4
+
+- [x] `ReceiverOptionsTests` verified `AppSettings.NormalizeDisplayName` whitespace trimming, control-character stripping, 63-char truncation, and fallback.
+- [ ] While AirPlay is Ready, change **Receiver name (shown on iPhone / AirPlay)** in Settings and click **Save**; confirm an iPhone sees the updated receiver name without restarting Mirror Deck.

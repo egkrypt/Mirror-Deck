@@ -126,6 +126,12 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyAdvertisedDisplayPreferenceAsync(autoMatch)).Task.Unwrap();
     }
 
+    public async Task ApplyDisplayName(string displayName)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyDisplayNamePreferenceAsync(displayName)).Task.Unwrap();
+    }
+
     public async Task DisconnectActive()
     {
         var window = await ready.Task;
@@ -409,6 +415,31 @@ public partial class MainWindow
         CustomQualityRow.Visibility = settings.Preset == QualityPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
         ShowMix();
         loadingUi = false;
+    }
+
+    internal async Task ApplyDisplayNamePreferenceAsync(string displayName)
+    {
+        string name = AppSettings.NormalizeDisplayName(displayName);
+        HeaderDisplayNameBox.Text = name;
+        SettingsDisplayNameBox.Text = name;
+        if (settings.DisplayName == name) return;
+        settings.DisplayName = name;
+        settingsStore.Save(settings);
+        UpdateGuides();
+        await engineHost.SetDeviceNameAsync(name);
+        if (closing || receiversPaused) return;
+        if (settings.IsAirPlayReceiverActive)
+        {
+            if (embedded && engineHost.IsConnected)
+                await StartEmbeddedAirPlayAsync(CancellationToken.None);
+            else if (startReceivers)
+                await StartAppleAsync();
+        }
+        if (settings.MiracastEnabled && startReceivers && mirroringAvailable && activeMode != ReceiverMode.Miracast)
+        {
+            miracast.Stop();
+            await miracast.StartAsync(settings.DisplayName, settings.ToVideoSettingsDto(), settings.RequireApproval, settings.AskEveryTime, trustStore);
+        }
     }
 
     internal async Task ApplyAdvertisedDisplayPreferenceAsync(bool autoMatch)

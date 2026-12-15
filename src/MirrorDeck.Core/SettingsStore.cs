@@ -31,6 +31,22 @@ public sealed partial class AppSettings
     public bool CloseToTray { get; set; } = true;
     public bool CloseToTrayNoticed { get; set; }
     public ToolbarPosition ToolbarPosition { get; set; } = ToolbarPosition.Bottom;
+
+    public static string NormalizeDisplayName(string? name, string? fallback = null)
+    {
+        static string Clean(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+            var filtered = new string(value.Trim().Where(c => !char.IsControl(c)).ToArray());
+            return filtered.Length <= 63 ? filtered : filtered[..63].Trim();
+        }
+        var cleaned = Clean(name);
+        if (!string.IsNullOrEmpty(cleaned)) return cleaned;
+        var fb = Clean(fallback);
+        if (!string.IsNullOrEmpty(fb)) return fb;
+        var machine = Clean(Environment.MachineName);
+        return string.IsNullOrEmpty(machine) ? "Mirror Deck" : machine;
+    }
     public int CleanFeedWidth { get; set; } = 1280;
     public int CleanFeedHeight { get; set; } = 720;
     public CleanFeedChroma CleanFeedChroma { get; set; } = CleanFeedChroma.Black;
@@ -168,8 +184,7 @@ public sealed class SettingsStore : ISettingsStore
                 var loaded = root.Deserialize<AppSettings>(JsonOptions);
                 if (loaded is not null)
                 {
-                    if (string.IsNullOrWhiteSpace(loaded.DisplayName))
-                        loaded.DisplayName = Environment.MachineName;
+                    loaded.DisplayName = AppSettings.NormalizeDisplayName(loaded.DisplayName);
                     // Old troubleshooting overrides persisted indefinitely, even after upgrades.
                     if (loaded.SettingsVersion == 0) loaded.ForceSoftwareDecode = false;
                     if (loaded.SettingsVersion < CurrentVersion) loaded.SettingsVersion = CurrentVersion;

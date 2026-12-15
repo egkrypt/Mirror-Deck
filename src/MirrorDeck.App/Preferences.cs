@@ -123,12 +123,17 @@ public sealed partial class Shell
             name, Label(T("Display")), theme, Label(T("ToolbarPosition")), toolbarPos, Label(T("CloseBehavior")), closeBehavior, hover, keepAwake, matchDisplay, ActionButton(T("Save"), () =>
             {
                 if (string.IsNullOrWhiteSpace(name.Text) || name.Text.Any(char.IsControl)) { name.Focus(); return; }
-                Settings.DisplayName = name.Text.Trim();
+                Settings.DisplayName = AppSettings.NormalizeDisplayName(name.Text);
+                name.Text = Settings.DisplayName;
                 Settings.Theme = (ThemePreference)theme.SelectedIndex;
                 Refresh();
                 RefreshTray();
 #if WINDOWS
-                if (receiver != null) _ = receiver.ApplyTheme(Settings.Theme);
+                if (receiver != null)
+                {
+                    _ = receiver.ApplyTheme(Settings.Theme);
+                    _ = receiver.ApplyDisplayName(Settings.DisplayName);
+                }
 #endif
                 if (TrySave()) Notify("Saved");
             }, true))),

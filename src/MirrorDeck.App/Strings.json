@@ -55,7 +55,7 @@
   "Quality": "Quality (presentation)",
   "Custom": "Custom",
   "Ultra": "Ultra",
-  "Name": "Receiver name",
+  "Name": "Receiver name (shown on iPhone / AirPlay)",
   "Network": "Network",
   "Private": "Private network eligible",
   "Public": "AirPlay requires a private network. Check your network profile.",
