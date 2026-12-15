@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Screenshots and recordings use filenames that work on both Linux and Windows. Device names are shortened without splitting an emoji surrogate pair.
+
 - AirPlay starts and stops in the Windows desktop without replacing the main window. A second launch forwards the requested action. The receiver reports listening and discovery states.
 - Windows tracks app-owned helper processes in a kill-on-close job.
 
@@ -55,6 +57,8 @@
 - The Windows title bar uses the square logo and theme colors. Restore and maximize have distinct icons. Caption controls stay usable over the details drawer. Windows 11 receiver windows also request matching caption colors.
 
 ### Fixed
+
+- Screenshots and recordings use filenames that work on both Linux and Windows. Device names are shortened without splitting an emoji surrogate pair.
 
 - Device selection waits for the chosen device after disconnect. Changing targets clears Android control. Presets preserve cast options. Vision Pro has a separate AirPlay guide.
 

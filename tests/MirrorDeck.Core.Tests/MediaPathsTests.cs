@@ -15,13 +15,23 @@ internal static class MediaPathsTests
         Check(MediaPaths.SanitizeFileComponent("///...") == "Device", "Empty/dot fallback");
         Check(MediaPaths.SanitizeFileComponent(new string('A', 80)).Length <= 48, "Length capped");
 
+        Check(MediaPaths.SanitizeFileComponent("Left<>:\"/\\|?*Right") == "Left_Right", "Portable separators");
+        var prefix = new string('x', 47);
+        Check(MediaPaths.SanitizeFileComponent(prefix + "📱") == prefix, "Avoid splitting Unicode surrogate pairs");
+
         // 2. Custom vs default directories
         var root = Directory.CreateTempSubdirectory("md-media-");
         try
         {
             string fallback = root.FullName;
             string defaultShot = MediaPaths.ResolveScreenshotsDirectory(null, fallback);
-            Check(defaultShot.EndsWith("Mirror Deck", StringComparison.Ordinal), "Default screenshots dir ends with Mirror Deck");
+            string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify);
+            string expected = pictures.Length == 0 ? Path.Combine(fallback, "Screenshots") : Path.Combine(pictures, "Mirror Deck");
+            Check(defaultShot == expected, "Pictures or application fallback");
+            string videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos, Environment.SpecialFolderOption.DoNotVerify);
+            Check(MediaPaths.ResolveRecordingsDirectory(null, fallback) ==
+                (videos.Length == 0 ? Path.Combine(fallback, "Recordings") : Path.Combine(videos, "Mirror Deck")),
+                "Videos or application fallback");
 
             string customShots = Path.Combine(root.FullName, "MyShots");
             string customRecs = Path.Combine(root.FullName, "MyRecs");

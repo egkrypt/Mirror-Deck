@@ -258,3 +258,5 @@ Record the exact revision, platform, source model, connection type and observed 
 - [ ] Check CI results on Windows and Linux and verify the release tag archive, licenses, SHA256SUMS.txt, artifact attestations and actual signing status. Keep previews separate from release assets.
 - [ ] On a clean Windows x64 test system install the tagged setup, launch, test upgrade over 1.0, verify existing preferences and approval state, then uninstall. Verify user recordings remain intact.
 - [ ] Test the three Linux formats on Ubuntu and Fedora including X11 and Wayland. Check missing tools, USB permission handling and desktop integration.
+- [x] Fresh shallow clone of f77dbff built with the local SDK and NuGet cache. Core, App and Windows managed tests passed. Inno compiled the local preview as a QA-only installer. It was not installed.
+- [x] Reproduce the first hosted Ubuntu failure from job 152829211472. Media filenames now use portable invalid-character rules, invariant timestamps and a test for Unicode truncation. Recheck hosted results after the push.

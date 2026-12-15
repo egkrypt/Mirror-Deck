@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 22:14 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 3b8c721 docs(wiki): validate and complete the 1.2 user and developer guides (before this entry)
+Last updated: 2026-12-15 22:16 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: f77dbff build(release): prepare 1.2.0-beta.1 packages, version checks and release notes (before this entry)
 
 ## Resume here
-- Current task: D3 — release verification — PARTIAL
-- Exact next step: Check the branch workflow after push and build a fresh clone. Review the theme image path validation in ThemeDocument.cs before distributing builds. Keep main and existing assets unchanged.
+- Current task: D3 — hosted build fixes — PARTIAL
+- Exact next step: Recheck the GitHub Actions matrix on the latest push. Review theme image validation and customization IDs in parallel with CI.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -157,6 +157,10 @@ gh run list --workflow ci.yml --event workflow_dispatch --limit 5
 The workflow creates a draft prerelease only after the tagged builds, smoke tests, six-file inventory, SHA-256 checks and attestations succeed. Inspect the exact run with `gh run watch <run-id> --exit-status`. Test the actual installer in a clean Windows environment and review the draft assets, signing and Linux behavior with the owner. Never publish failed builds. The owner can publish the reviewed prerelease from GitHub. Do not move tags or replace assets.
 
 ## Session log (newest first)
+### 2026-12-15 22:16 — Codex
+- Did: [Ubuntu Core tests](https://github.com/egkrypt/Mirror-Deck/actions/runs/49624706497/job/152829211472) failed at MediaPathsTests line 14. The system invalid-character list differs on Linux. MediaPaths now applies portable naming rules, preserves Unicode at the length limit, uses invariant timestamps and resolves platform folders even before creation.
+- Verified how: Windows build, Core and App tests passed after the fix. Separately a fresh GitHub clone at f77dbff passed solution build, Core, App, Windows managed tests, metadata and Wiki checks using the local SDK and NuGet cache. See artifacts/1.2/clean-f77dbff.log.
+- Not done / left: Wait for hosted Linux and Windows results. The initial Ubuntu run stopped before packaging.
 ### 2026-12-15 22:14 — Codex
 - Did: Set 1.2.0-beta.1 and 1.2.0.0 in the desktop, updater, receiver, Windows and Linux packaging and draft workflow. Kept the legacy desktop mutex name for single-instance compatibility. Updated tests for stable vs beta ordering, added metadata checks and enabled CI on dev/1.2-beta. Updated README with real UI screenshots, FEATURES, CHANGELOG, Wiki and 1.1/1.2 release notes. Added release commands above.
 - Verified how: Release solution, full Windows suite, Core, App, receiver and window tests, two 240/240 4K replays, native fuzz, standalone recovery, desktop and Android fixture smoke and 10 loopback toggles passed. The new smoke declines update checks and opens Features via What's New with temporary data. No app, adb or scrcpy process remained at inspection. Linux x64 cross-publish, actionlint, shell syntax, metadata and transitive NuGet checks passed. The signed Inno compiler produced a local QA-only installer with the expected version and publisher. It was not installed or distributed. See artifacts/1.2/d3-verified.log, d3-build.log, d3-linux.log, d3-audit.log and d3-windows-ui.
