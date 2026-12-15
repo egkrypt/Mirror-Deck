@@ -91,6 +91,16 @@ public sealed partial class Shell
             awakeGuard.SetEnabled(Settings.KeepAwakeDuringSessions);
             TrySave();
         };
+        var matchDisplay = Toggle("AutoAdvertisedDisplay", Settings.AutoAdvertisedDisplay);
+        matchDisplay.IsVisible = Platform.Available;
+        matchDisplay.IsCheckedChanged += (_, _) =>
+        {
+            Settings.AutoAdvertisedDisplay = matchDisplay.IsChecked == true;
+            TrySave();
+#if WINDOWS
+            if (receiver != null) _ = receiver.ApplyAdvertisedDisplay(Settings.AutoAdvertisedDisplay);
+#endif
+        };
         var closeBehavior = Choice("CloseBehavior", [T("CloseBehaviorTray"), T("CloseBehaviorQuit")], Settings.CloseToTray ? 0 : 1);
         closeBehavior.SelectionChanged += (_, _) =>
         {
@@ -110,7 +120,7 @@ public sealed partial class Shell
 #endif
         };
         var controls = Stack(Card(Stack(Label(T("Name"), Heading, true), Label(T("SettingsHint"), Body, false, Sub),
-            name, Label(T("Display")), theme, Label(T("ToolbarPosition")), toolbarPos, Label(T("CloseBehavior")), closeBehavior, hover, keepAwake, ActionButton(T("Save"), () =>
+            name, Label(T("Display")), theme, Label(T("ToolbarPosition")), toolbarPos, Label(T("CloseBehavior")), closeBehavior, hover, keepAwake, matchDisplay, ActionButton(T("Save"), () =>
             {
                 if (string.IsNullOrWhiteSpace(name.Text) || name.Text.Any(char.IsControl)) { name.Focus(); return; }
                 Settings.DisplayName = name.Text.Trim();

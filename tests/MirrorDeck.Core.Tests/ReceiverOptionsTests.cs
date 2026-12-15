@@ -6,6 +6,7 @@ static class ReceiverOptionsTests
     {
         TestPowerAwakeGuard();
         TestAudioOnlyAirPlay();
+        TestDisplayProfile();
         Console.WriteLine("ReceiverOptions (R1+) tests passed.");
     }
 
@@ -74,6 +75,36 @@ static class ReceiverOptionsTests
         s.AirPlayAudioOnlyEnabled = true;
         var bothDto = s.ToAirPlayStartDto();
         Check(bothDto.AllowMirroring && bothDto.AllowAudioOnly);
+    }
+
+    private static void TestDisplayProfile()
+    {
+        var mon144 = new MonitorDescriptor(@"\\.\DISPLAY1", "Display 1", 0, 0, 3840, 2160, 0, 0, 3840, 2110, 144, true);
+        Check(DisplayProfile.ResolveAdvertisedDisplay(true, mon144, 1920, 1080, 30) == (3840, 2160, 60));
+
+        var mon1440 = new MonitorDescriptor(@"\\.\DISPLAY2", "Display 2", -2560, 0, 2560, 1440, -2560, 0, 2560, 1400, 60, false);
+        Check(DisplayProfile.ResolveAdvertisedDisplay(true, mon1440, 1280, 720, 30) == (2560, 1440, 60));
+
+        var mon30 = new MonitorDescriptor(@"\\.\DISPLAY3", "Display 3", 0, 0, 1920, 1080, 0, 0, 1920, 1040, 30, false);
+        Check(DisplayProfile.ResolveAdvertisedDisplay(true, mon30, 1280, 720, 60) == (1920, 1080, 30));
+
+        // Manual override when auto-match is false ignores monitor size/refresh
+        Check(DisplayProfile.ResolveAdvertisedDisplay(false, mon144, 1920, 1080, 30) == (1920, 1080, 30));
+        // Null monitor falls back safely to configured size/refresh
+        Check(DisplayProfile.ResolveAdvertisedDisplay(true, null, 1920, 1080, 60) == (1920, 1080, 60));
+
+        // SettingsStore default and round-trip
+        var dir = Directory.CreateTempSubdirectory("md-r3-");
+        try
+        {
+            var store = new SettingsStore(dir.FullName);
+            var s = store.Load();
+            Check(s.AutoAdvertisedDisplay);
+            s.AutoAdvertisedDisplay = false;
+            store.Save(s);
+            Check(!store.Load().AutoAdvertisedDisplay);
+        }
+        finally { dir.Delete(true); }
     }
 
     private static void Check(bool condition)

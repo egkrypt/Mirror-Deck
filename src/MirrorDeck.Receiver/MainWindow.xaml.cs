@@ -251,7 +251,22 @@ public partial class MainWindow : Window
             return;
         }
         var bind = lan.Adapters.FirstOrDefault(a => !a.IsVirtual && a.IPv4 == settings.PreferredLanIpv4)?.IPv4 ?? lan.PrimaryLanIpv4;
-        await engineHost.StartAirPlayAsync(settings.ToAirPlayStartDto() with { BindIpv4 = bind });
+        await engineHost.StartAirPlayAsync(ApplyAdvertisedDisplay(settings.ToAirPlayStartDto()) with { BindIpv4 = bind });
+    }
+
+    private AirPlayStartDto ApplyAdvertisedDisplay(AirPlayStartDto config)
+    {
+        if (config.LoopbackOnly || !settings.AutoAdvertisedDisplay) return config;
+        MonitorDescriptor? mon = null;
+        if (activePlayer != null)
+        {
+            var hwnd = new System.Windows.Interop.WindowInteropHelper(activePlayer).Handle;
+            if (hwnd != 0) mon = MirrorDeck.Platform.Windows.MonitorEnumerator.GetMonitorForWindow(hwnd);
+        }
+        mon ??= MirrorDeck.Platform.Windows.MonitorEnumerator.FindOrPrimary(null);
+        var (w, h, fps) = DisplayProfile.ResolveAdvertisedDisplay(
+            settings.AutoAdvertisedDisplay, mon, config.Video.MaxWidth, config.Video.MaxHeight, config.Video.MaxFps);
+        return config with { Video = config.Video with { MaxWidth = w, MaxHeight = h, MaxFps = fps } };
     }
 
     private async Task StartLiveReceiversAsync()

@@ -120,6 +120,12 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyQualityPresetPreferenceAsync(updated)).Task.Unwrap();
     }
 
+    public async Task ApplyAdvertisedDisplay(bool autoMatch)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyAdvertisedDisplayPreferenceAsync(autoMatch)).Task.Unwrap();
+    }
+
     public async Task DisconnectActive()
     {
         var window = await ready.Task;
@@ -306,7 +312,7 @@ public partial class MainWindow
             Publish("Error", "ReceiverBusy");
             return false;
         }
-        var config = settings.ToAirPlayStartDto(loopback, loopback);
+        var config = ApplyAdvertisedDisplay(settings.ToAirPlayStartDto(loopback, loopback));
         if (!loopback)
         {
             var lan = await Task.Run(() => NetworkDiagnostics.Inspect(false, false), token);
@@ -403,6 +409,18 @@ public partial class MainWindow
         CustomQualityRow.Visibility = settings.Preset == QualityPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
         ShowMix();
         loadingUi = false;
+    }
+
+    internal async Task ApplyAdvertisedDisplayPreferenceAsync(bool autoMatch)
+    {
+        if (settings.AutoAdvertisedDisplay == autoMatch) return;
+        settings.AutoAdvertisedDisplay = autoMatch;
+        settingsStore.Save(settings);
+        if (closing || receiversPaused || !settings.IsAirPlayReceiverActive) return;
+        if (embedded && engineHost.IsConnected)
+            await StartEmbeddedAirPlayAsync(CancellationToken.None);
+        else if (startReceivers)
+            await StartAppleAsync();
     }
 
     internal async Task ApplyQualityPresetPreferenceAsync(AppSettings updated)

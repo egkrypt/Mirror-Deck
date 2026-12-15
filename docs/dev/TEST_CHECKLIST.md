@@ -114,3 +114,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `MirrorDeck.NativeTests.exe` verified `md_airplay_start` with `allow_mirroring = 0` & `allow_audio_only = 1` binds and stops cleanly; `ReceiverOptionsTests` verified `ToAirPlayStartDto` mirroring vs audio-only flag combinations.
 - [ ] Enable **Audio-only AirPlay speaker** on the Devices page (or tray menu) with Screen Mirroring turned off; verify an iPhone lists the PC under AirPlay audio speakers without Screen Mirroring and streams music cleanly. Also confirm toggling Mirroring on/off leaves the audio-only speaker active.
+
+## R3
+
+- [x] `ReceiverOptionsTests` verified `DisplayProfile.ResolveAdvertisedDisplay` across 4K@144Hz -> 3840x2160@60, 1440p@60Hz, 1080p@30Hz, manual override, null fallback, and `AutoAdvertisedDisplay` persistence.
+- [ ] On a multi-monitor Windows setup, start AirPlay with **Match AirPlay advertised resolution & refresh rate** enabled vs disabled and confirm the iPhone mirrors at the active monitor's native aspect/resolution cleanly.

@@ -55,6 +55,7 @@ public sealed partial class AppSettings
     public AirPlayPinMode AirPlayPinMode { get; set; } = AirPlayPinMode.FirstTime;
     public bool AirPlayAllowAudioOnly { get; set; } = true;
     public bool AirPlayAudioOnlyEnabled { get; set; }
+    public bool AutoAdvertisedDisplay { get; set; } = true;
     public ushort AirPlayRaopPort { get; set; } = 7000;
     public ushort AirPlayMirrorPort { get; set; } = 7100;
     public string PreferredLanIpv4 { get; set; } = string.Empty;

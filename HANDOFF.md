@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 19:08 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 6f4aada feat(power): keep PC awake during active sessions with toggle
+Last updated: 2026-12-15 19:16 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: cf4daeb feat(airplay): support independent audio-only AirPlay receiver toggle
 
 ## Resume here
-- Current task: R3 — advertised receiver resolution and refresh rate — NOT STARTED
-- Exact next step: Create DisplayProfile.cs in Core (MonitorDescriptor + ResolveAdvertisedDisplay), MonitorEnumerator.cs in Platform.Windows (EnumDisplayMonitors + EnumDisplaySettingsW refresh rate), AutoAdvertisedDisplay in SettingsStore.cs, wire active monitor detection into MainWindow.xaml.cs / DesktopReceiver.cs / Preferences.cs, and add tests to ReceiverOptionsTests.cs.
+- Current task: R4 — receiver name (what the iPhone sees) — NOT STARTED
+- Exact next step: Add SettingsStore/AppSettings.NormalizeDisplayName (1-63 chars, control-char stripped), wire DesktopReceiver.ApplyDisplayName -> MainWindow.ApplyDisplayNamePreferenceAsync (updating UI boxes, SetDeviceNameAsync, and live AirPlay/Miracast advertisement), label clearly in Preferences.cs / Strings.json, and add NormalizeDisplayName unit tests.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -67,7 +67,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | V5 | Quality presets | DONE (not tested on real device) | SettingsStore.cs, MainWindow.xaml/.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ViewerToolsTests.cs. Maps Performance (Low latency), Balanced, Quality (Presentation), and Ultra to bitrate, buffer, size, FPS, H.265, LowLatency, Scaling, and AirPlayAudioBufferMs with live receiver sync. Real-stream perceptual & scrcpy latency check pending. |
 | R1 | Keep awake | DONE (not tested on real device) | PowerAwake.cs, PowerAwakeWindows.cs, SettingsStore.cs, Shell.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Uses SetThreadExecutionState while sessions are active; real sleep/display timeout soak test pending. |
 | R2 | Audio-only AirPlay | DONE (not tested on real device) | mirrordeck.h, airplay_receiver.h/.cpp, NativeMethods.cs, EngineProtocol.cs, SettingsStore.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Receiving.cs, Shell.cs, Devices.cs, native_tests.cpp, ReceiverOptionsTests.cs. Independent AirPlayAudioOnlyEnabled speaker mode without advertising mirroring; real iPhone audio-only check pending. |
-| R3 | Advertised size and refresh | NOT STARTED | |
+| R3 | Advertised size and refresh | DONE (not tested on real device) | DisplayProfile.cs, MonitorEnumerator.cs, SettingsStore.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Advertises active monitor resolution/refresh rate (clamped to 4K/60) by default; real multi-monitor AirPlay capture check pending. |
 | R4 | Receiver name | NOT STARTED | |
 | R5 | Access control | NOT STARTED | |
 | R6 | Audio routing | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 19:16 — Gemini
+- Did: Implemented R3 advertised AirPlay resolution & refresh rate (`DisplayProfile.cs`, `MonitorEnumerator.cs` using Win32 `EnumDisplayMonitors`/`GetMonitorInfoW`/`EnumDisplaySettingsW`, `SettingsStore.AutoAdvertisedDisplay`, live injection in `MainWindow.xaml.cs` and `DesktopReceiver.cs`, and Settings toggle in `Preferences.cs` / `Strings.json`). Added `TestDisplayProfile()` to `ReceiverOptionsTests.cs`.
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `WindowTests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Connecting an iPhone across primary/secondary monitors of different resolutions/refresh rates (and toggling the setting off for manual override) remains in `TEST_CHECKLIST.md`. Next task is R4.
 ### 2026-12-15 19:08 — Gemini
 - Did: Implemented R2 independent Audio-only AirPlay receiver toggle across `mirrordeck.h`, `airplay_receiver.h/.cpp` (gates UxPlay Screen Mirroring feature bit 7 & packet ingestion on `allow_mirroring` while keeping audio-only RAOP active), `NativeMethods.cs`, `EngineProtocol.cs`, `SettingsStore.cs` (`AirPlayAudioOnlyEnabled`, `IsAirPlayReceiverActive`), `MainWindow.xaml.cs`, `DesktopReceiver.cs`, `Receiving.cs`, `Shell.cs` (`SetAudioOnlyAirPlayAsync`, `TrayToggleAudioOnlyAirPlay`), and `Devices.cs` (`Strings.json`). Added tests in `native_tests.cpp` and `ReceiverOptionsTests.cs`.
 - Verified how: Native build + `MirrorDeck.NativeTests.exe` (including loopback `allow_mirroring = 0` start/stop), Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `WindowTests`, and `linux-x64` cross-publish all passed.
