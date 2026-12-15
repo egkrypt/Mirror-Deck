@@ -2,11 +2,21 @@
 
 Record the exact revision, platform, source model, connection type and observed result. Keep keys, IP addresses, account names, raw traces and screen content private. The [1.1 matrix](../TEST-REPORT-1.1.md) remains relevant for regressions.
 
+## First session with the owner
+
+Use the staged Windows preview from `artifacts/1.2/preview/MirrorDeck.App.exe` on the development PC. Leave the other files beside it. Quit any previous version from its tray first so the single-instance check opens the right build. Confirm version **1.2.0-beta.1**. Use a private network and ordinary, non-protected test content.
+
+1. Toggle receiving ten times, leave it on, then open the app a second time. Check that the same window comes forward. On Windows, `Get-Process MirrorDeck* -ErrorAction SilentlyContinue` distinguishes the desktop from its separate media worker.
+2. Mirror an iPad for at least two minutes. Try output selection, volume and mute. Note any gaps or audio drift, then disconnect and try an iPhone. Check that no frame or audio from the previous device remains. On failure, note whether discovery, approval or playback failed.
+3. Try Samsung over USB with a data cable. Approve debugging on the phone. Verify view-only, then explicitly enable control for a second connection. Repeat with Android wireless pairing. Check whether each device window moves, resizes, hides and restores.
+4. If available, run a second source alongside Android. Test individual tray controls, then disconnect one. Confirm the other continues. Stop all sessions, quit from the tray, wait 30 seconds and check for leftover app-owned processes.
+5. Record each result below with the tested revision. Share redacted messages and timings only. Keep any unavailable device or adapter unchecked.
+
 ## Development build checkpoint
 
 - [x] Fresh shallow GitHub clone of dev/1.2-beta at f7fd006. The release configuration of MirrorDeck.sln built with no warnings or errors. Core and App tests passed in the clone using the prepared local SDK and NuGet cache. See artifacts/1.2/clean-build.log in the development checkout.
 - [x] The complete Windows suite ran in the prepared development checkout with native tools and media fixtures. The clean clone check covered managed projects only.
-- [x] Linux x64 cross-publish succeeded. Real Linux runtime tests are pending.
+- [x] Linux x64 cross-publish and hosted X11 smoke succeeded. Physical Linux and Wayland tests are pending.
 - [ ] Repeat the fresh-clone build with native prerequisites on a clean Windows machine before packaging. D3 now reports 1.2.0-beta.1.
 
 ## B1
@@ -25,7 +35,8 @@ Record the exact revision, platform, source model, connection type and observed 
 - [ ] Time startup with receiving enabled on private Ethernet and private Wi-Fi. Verify the advertised name appears on iPhone and iPad. Complete PIN and approval and play audio and video. Reject a second sender and check the old player.
 - [ ] Verify public/mixed network, missing mDNS, guest network, port collision and VPN error states and recovery. Check no listener remains after stop.
 - [ ] Test Samsung USB authorization, rejection and reconnect. Pair on Android 11+ via code, verify discovery and retry with wireless debugging disabled, and unplug during connection.
-- [ ] Test missing tools and a process that hangs. All availability checks should have a time bound and a useful next step.
+- [x] Windows 5206e32. Load the staged MirrorDeck.Core.dll in PowerShell 7.7. Point ProcessRunner at a nonexistent executable and at the App.Tests executable with `--job-child` (a 20-second wait). The missing file returned Windows error 2. RunWithTimeout at 600 ms returned cancellation after 628 ms. Run with the same 8-second cancellation budget used in Casting.cs returned in 8,008 ms. Neither child survived. This exercises the runner in isolation.
+- [ ] Repeat missing and hanging tool cases through the Android and VR screens. Confirm the stale selection clears, Start is disabled, the message offers a next step and a subsequent retry with working tools succeeds.
 
 ## B3
 
@@ -153,17 +164,17 @@ Record the exact revision, platform, source model, connection type and observed 
 ## C1
 
 - [x] `CustomizeTests` verified `ThemeDocument` serialization/validation, `ToThemeTokens()`, field-specific error reporting, range enforcement, and rejection of remote URLs or `..` traversal in `backgroundImage`.
-- [ ] Validate sample `.json` theme files externally against [docs/schemas/theme.schema.json](docs/schemas/theme.schema.json) once the C4–C6 theme editor ships.
+- [ ] Export a custom theme from the editor and validate the JSON against the [theme schema](../schemas/theme.schema.json).
 
 ## C2
 
 - [x] `CustomizeTests` verified `LayoutDocument` round-trip serialization, `ToToolbarPosition()`, sidebar bounds, duplicate section detection, and grid validation.
-- [ ] Validate exported layout `.json` files externally against [docs/schemas/layout.schema.json](docs/schemas/layout.schema.json) once the C4–C6 layout editor ships.
+- [ ] Export a custom layout from the editor and validate the JSON against the [layout schema](../schemas/layout.schema.json).
 
 ## C3
 
 - [x] `CustomizeTests` verified all 5 built-in themes and 5 built-in layouts pass schema validation, achieve >= 4.5:1 primary/surface contrast (>= 7.0:1 for High Contrast), emit zero contrast warnings cleanly, and clone without mutating built-in definitions.
-- [ ] Visually inspect **OLED Black**, **High Contrast**, **Midnight Blue**, **Compact**, **Streamer**, **Presenter**, and **Multi-device Grid** presets once C4–C6 UI wiring ships.
+- [ ] Visually inspect **OLED Black**, **High Contrast**, **Midnight Blue**, **Compact**, **Streamer**, **Presenter**, and **Multi-device Grid** presets in the Customize page.
 
 ## C4
 
@@ -258,7 +269,10 @@ Record the exact revision, platform, source model, connection type and observed 
 - [x] Build the Release solution, run scripts/test-version.ps1, scripts/test-wiki.ps1, actionlint, PowerShell parsing and Linux packaging syntax checks. Confirm the Windows App, Engine and Receiver report 1.2.0.0, product 1.2.0-beta.1, Krypt Technologies.
 - [x] Run scripts/run-all-tests.ps1 with scrcpy 5.1 available. Smoke includes declining update checks with temporary settings, checking the welcome version and opening Features. Windows Devices and Customize images are in docs/images.
 - [x] Cross-publish self-contained linux-x64 and run a transitive NuGet vulnerability check. No listed vulnerable packages at the checkpoint.
-- [ ] Check CI results on Windows and Linux and verify the release tag archive, licenses, SHA256SUMS.txt, artifact attestations and actual signing status. Keep previews separate from release assets.
+- [x] At 5206e32 the clean shallow clone built without warnings or errors and passed Core, App and Windows managed tests with local SDK and package cache. Full Windows suite passed in the prepared checkout. Hardware decode presented 240 of 240 frames per 4K codec. The QA setup compiled locally and was never installed. A branch scan covering 64 commits since bd58690 found no leaks with Gitleaks.
+- [x] Compare the historical dependency archive with the SHA-256 pin, check the UxPlay commit, FFmpeg checksum, libplist and OpenSSL recipe versions and desktop dependency versions. The build pulls only the third-party source directory from that archive.
+- [x] [Hosted run on 5206e32](https://github.com/egkrypt/Mirror-Deck/actions/runs/49627248316) passed Windows and Ubuntu builds, tests, packaging, X11 and Windows smoke checks. Review found the runner selected a different libwinpthread revision from the archived recipe. Do not ship the old workflow artifacts. The new pinned DLL and license match the local MSYS2 copies byte for byte.
+- [ ] Verify the release tag archive, matching native sources and recipes, licenses, SHA256SUMS.txt, artifact attestations and actual signing status. Keep previews separate from release assets.
 - [ ] On a clean Windows x64 test system install the tagged setup, launch, test upgrade over 1.0, verify existing preferences and approval state, then uninstall. Verify user recordings remain intact.
 - [ ] Test the three Linux formats on Ubuntu and Fedora including X11 and Wayland. Check missing tools, USB permission handling and desktop integration.
 - [x] Fresh shallow clone of f77dbff built with the local SDK and NuGet cache. Core, App and Windows managed tests passed. Inno compiled the local preview as a QA-only installer. It was not installed.

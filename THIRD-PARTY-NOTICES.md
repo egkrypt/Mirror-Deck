@@ -1,6 +1,6 @@
-# Mirror Deck 1.1 third-party notices
+# Mirror Deck third-party notices
 
-Mirror Deck remains licensed under [GNU GPL version 3](LICENSE). Keep the [native license inventory](THIRD_PARTY_NOTICES.md) alongside this file. Its versioned source references describe the previous Windows release. The new source package must include matching source for the unchanged native dependencies in addition to the tagged Mirror Deck tree.
+Mirror Deck remains licensed under [GNU GPL version 3](LICENSE). Keep the [native license inventory](THIRD_PARTY_NOTICES.md) alongside this file. For a published build, choose the matching `MirrorDeck-<version>-source.zip` on the [Releases page](https://github.com/egkrypt/Mirror-Deck/releases). The Windows inventory describes the receiver components. Linux builds use the desktop components and external tools described below.
 
 ## Desktop
 

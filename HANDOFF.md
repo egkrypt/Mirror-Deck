@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 22:26 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 427da75 fix(customize): restrict image paths and validate profile files before writes and deletion (before this entry)
+Last updated: 2026-12-15 22:36 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 5206e32 fix(tray): route viewer commands to the selected cast and support HDMI (before this entry)
 
 ## Resume here
-- Current task: D3 — validate final preview and packages — PARTIAL
-- Exact next step: Check the tray fix on both hosted runners. Run from a clean clone and record the final preview path, remaining hardware tests and Wiki setup.
+- Current task: D3 — recheck native package pins — PARTIAL
+- Exact next step: Check Windows and Ubuntu jobs for this push, including the winpthreads package extraction and both uploads. Log the result. Run the owner checklist starting at B1–B3. Do not publish earlier builds.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -47,7 +47,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | ID | Task | Status | Notes / key files |
 |----|------|--------|-------------------|
 | B1 | AirPlay lifecycle and IPC | DONE (not tested on real device) | Receiving.cs, DesktopReceiver.cs, ChildJob.cs, InstanceChannel.cs. Verify physical LAN and adb as listed. |
-| B2 | Connection reliability | PARTIAL | LAN registration verified, phones pending. ConnectionHelp.cs and dnssd_publisher.cpp. |
+| B2 | Connection reliability | PARTIAL | LAN registration and Windows tool timeout/exit verified. Remaining phone and in-app recovery tests in docs/dev/TEST_CHECKLIST.md. See Casting.cs, Processes.cs, ConnectionHelp.cs and dnssd_publisher.cpp. |
 | B3 | Device window | PARTIAL | Windows player header verified. Opt-in Android wrapper tested with a fixture. See remaining input and monitor checks. |
 | A1 | Session manager | PARTIAL | Shared lifetime, cancellation, window and state wired. Native event attribution, future recorder, clean feed and toolbar integration remain. |
 | A2 | Settings migration | DONE (not tested on real device) | Version 2 preserves global fields and saves hashed per-device views. See SettingsStore.cs, DeviceSettings.cs and SettingsTests.cs. |
@@ -95,7 +95,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | Z4 | Audio return research | DONE (verified) | Research only in docs/dev/research/pc-audio-to-phone.md. No return channel. |
 | D1 | Features | DONE (not tested on real device) | README, FEATURES, actual Windows UI screenshots and first-run decline, welcome and Features smoke. Hardware results pending. |
 | D2 | Wiki | PARTIAL | 38 Wiki source files validated. GitHub Wiki unavailable. See Needs the user. |
-| D3 | Release | PARTIAL | Version, CI, changelog, preview and notes prepared. Windows and Linux packaging passed at 427da75. Pending final CI, owner tests, tag, hashes, installation and publication. |
+| D3 | Release | PARTIAL | Version, CI, changelog, preview and release notes prepared. Awaiting pinned package verification, owner acceptance, tag, matching sources, final hashes, installation and publication. |
 
 ## Decisions (what, why, source)
 - The new brief supersedes the previous development branch and authorizes development pushes. Started at origin/main bd58690 then fast-forwarded the new branch to local 0adc0e5 to keep 1.1. Preserve main, old tags and release assets. Existing approval and hardware evidence still matter for release quality.
@@ -157,6 +157,18 @@ gh run list --workflow ci.yml --event workflow_dispatch --limit 5
 The workflow creates a draft prerelease only after the tagged builds, smoke tests, six-file inventory, SHA-256 checks and attestations succeed. Inspect the exact run with `gh run watch <run-id> --exit-status`. Test the actual installer in a clean Windows environment and review the draft assets, signing and Linux behavior with the owner. Never publish failed builds. The owner can publish the reviewed prerelease from GitHub. Do not move tags or replace assets.
 
 ## Session log (newest first)
+### 2026-12-15 22:36 — Codex
+- Did: Followed up on the source recipe check. [Hosted run 49627248316](https://github.com/egkrypt/Mirror-Deck/actions/runs/49627248316) passed both package jobs, but the MSYS2 log showed libwinpthread r598 instead of the r777-2 recipe. CI now fetches the pinned r777-2 package separately, verifies SHA-256, stages its DLL before the native tests, packages its matching license and checks libplist 2.7.0-4. Updated docs/BUILD.md, the changelog and the owner checklist, including the two schema links.
+- Verified how: Official download SHA-256 matched the cached MSYS2 package. Extracted DLL matched the locally tested preview, and COPYING matched the local installed license. actionlint, PowerShell parsing, version, Wiki and relative documentation checks passed. The 5206e32 shallow clone had zero warnings/errors and passed managed tests. Full prepared Windows suite passed including both 4K codecs (240/240 each), 22,000 malformed inputs, crash recovery, WPF, mock Android and the ten-cycle AirPlay loopback. No app, adb or scrcpy helpers remained. Inno compiled a local QA installer only. Gitleaks found no leaks in the 64 commits through 5206e32.
+- Not done / left: Hosted verification after pinning, package source review on the real tag, clean setup/upgrade and actual device tests. Never distribute these intermediate builds.
+### 2026-12-15 22:31 — Codex
+- Did: Updated both third-party notices to point users at the source ZIP matching their release. The 1.0 archive supplies only third_party_sources/ for 1.2. Preserved both historical copies, the license and all release assets.
+- Verified how: Compared the archived ZIP hash with scripts/build-release.ps1. The matching copy starts E9B8DD43 and contains 12 source/recipe entries. Confirmed the UxPlay ZIP comment matches dcbeb072d537521037d9a3f99e9ce00cf0a93b71, FFmpeg 7.1.6 tarball SHA-256 matches the project pin, libplist 2.7.0 and OpenSSL 3.6.5 recipe versions match the workflow. Checked desktop package versions against MirrorDeck.App.deps.json.
+- Not done / left: Inspect the tag-generated source bundle against the final binaries, including MSYS2 recipe revisions. Share no developer preview or local installer as a release.
+### 2026-12-15 22:29 — Codex
+- Did: B2 follow-up on 5206e32. Exercised the staged ProcessRunner directly with a missing executable and the 20-second App.Tests --job-child fixture. No real adb device or network operation was required.
+- Verified how: Windows missing-file code 2, 600 ms internal deadline cancelled at 628 ms, 8-second external cancellation at 8,008 ms. No fixture child remained after either cancellation. Added the procedure to the checklist.
+- Not done / left: Validate the visible recovery UI and actual USB/Wi-Fi and AirPlay sessions on physical devices.
 ### 2026-12-15 22:26 — Codex
 - Did: T1/M2 follow-up. The tray and grid resolve a receiver session ID on the WPF dispatcher before acting. HDMI can be controlled independently, stale commands are ignored, Disconnect all includes wired sessions and unavailable controls are disabled. Check for updates now makes a single explicit check. Updated the Wiki, hardware steps and privacy text for history, filenames and update traffic.
 - Verified how: Release solution, Core and App tests passed. Windows WindowTests used a real WPF player and a simulated HDMI session to check hide, restore, rejection of stale commands and targeted disconnect. Wiki and version validation passed. [CI for 427da75](https://github.com/egkrypt/Mirror-Deck/actions/runs/49625849042) built and uploaded both packages before the tray change.

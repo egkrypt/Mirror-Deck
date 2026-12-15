@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- Windows packages use the libwinpthread runtime and license matching the source bundle. CI checks the libplist package revision as well.
 - The Windows tray and session grid now target the selected cast, including HDMI capture. Old commands are ignored after reconnection. Unsupported player controls are disabled.
 - **Check for updates** in the tray now runs a one-time check without changing the startup preference.
 - Customization files reject invalid and reserved filenames. Background images reject Windows network paths. Failed saves now report permission and space errors.

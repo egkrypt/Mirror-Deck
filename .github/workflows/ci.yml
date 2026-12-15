@@ -93,7 +93,12 @@ jobs:
         run: |
           set -euo pipefail
           pkg-config --modversion libplist-2.0 | grep -Fx 2.7.0
-          mkdir -p .deps/openssl
+          pacman -Q mingw-w64-ucrt-x86_64-libplist | grep -Fx 'mingw-w64-ucrt-x86_64-libplist 2.7.0-4'
+          mkdir -p .deps/openssl .deps/winpthreads
+          # Match the runtime and license to the PKGBUILD in third_party_sources.
+          curl --retry 3 --proto '=https' --proto-redir '=https' -fsSL https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-libwinpthread-14.0.0.r777.g38da246f8-2-any.pkg.tar.zst -o .deps/winpthreads.pkg.tar.zst
+          echo "521ff237e112e56378d0a29457e88dabdccc1d8d1718d26cd813ab22e25ea875  .deps/winpthreads.pkg.tar.zst" | sha256sum -c -
+          bsdtar -xf .deps/winpthreads.pkg.tar.zst -C .deps/winpthreads ucrt64
           echo "UCRT_ROOT=$(cygpath -m /ucrt64)" >> "$GITHUB_ENV"
           curl --retry 3 -fsSL https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-openssl-3.6.5-1-any.pkg.tar.zst -o .deps/openssl.pkg.tar.zst
           echo "773e021ebad83f14b5c103db467411e8ff064663e1c7e7f730e2be72f4117064  .deps/openssl.pkg.tar.zst" | sha256sum -c -
@@ -115,6 +120,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           .\scripts\build-native.ps1 -CMake "$env:UCRT_ROOT/bin/cmake.exe" -MinGW $env:UCRT_ROOT -OpenSSLRoot .deps/openssl/ucrt64 -SkipStage
+          Copy-Item -LiteralPath .deps/winpthreads/ucrt64/bin/libwinpthread-1.dll -Destination artifacts/native-x64 -Force -ErrorAction Stop
           & .\artifacts\native-x64\MirrorDeck.NativeTests.exe
           if ($LASTEXITCODE) { throw 'Native tests failed' }
           & .\artifacts\native-x64\MirrorDeck.FuzzSmoke.exe
