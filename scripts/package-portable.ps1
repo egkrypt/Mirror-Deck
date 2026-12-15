@@ -1,3 +1,4 @@
+# Historical Windows receiver helper. For 1.1 desktop previews use stage-preview.ps1.
 param(
     [string] $Configuration = 'Release',
     [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?$')]

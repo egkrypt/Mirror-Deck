@@ -1,19 +1,20 @@
 #ifndef Version
-  #define Version "1.0.0-beta.1"
+  #define Version "1.1.0-beta.1"
 #endif
 [Setup]
 AppId={{8AAD1415-A229-4140-82F6-CE1B367512C0}
 AppName=Mirror Deck
-AppVersion={#Version}
+AppVersion=1.1.0.0
+AppVerName=Mirror Deck {#Version}
 AppPublisher=Krypt Technologies
 AppPublisherURL=https://github.com/egkrypt
 AppSupportURL=https://github.com/egkrypt/Mirror-Deck/issues
 AppUpdatesURL=https://github.com/egkrypt/Mirror-Deck/releases
 VersionInfoCompany=Krypt Technologies
 VersionInfoDescription=Mirror Deck setup
-VersionInfoVersion=1.0.0.1
+VersionInfoVersion=1.1.0.0
 VersionInfoProductName=Mirror Deck
-VersionInfoProductVersion=1.0.0.1
+VersionInfoProductVersion=1.1.0.0
 VersionInfoProductTextVersion={#Version}
 VersionInfoCopyright=Copyright (C) 2026 Krypt Technologies and contributors
 DefaultDirName={localappdata}\Programs\Mirror Deck
@@ -23,7 +24,7 @@ PrivilegesRequired=lowest
 MinVersion=10.0.19041
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
-OutputBaseFilename=MirrorDeck-Setup-{#Version}
+OutputBaseFilename=MirrorDeck-{#Version}-Setup
 OutputDir={#Output}
 UninstallDisplayIcon={app}\MirrorDeck.App.exe
 Compression=lzma2/normal

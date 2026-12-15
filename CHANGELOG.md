@@ -3,17 +3,16 @@
 ## 1.1.0-beta.1 (in development)
 
 - New Avalonia shell with a dedicated Windows receiver for existing AirPlay, Smart View, capture, Android and advanced settings. Existing settings and paired devices remain in place.
-
 - Added grouped device cards, a shared details drawer, theme and receiver preferences, a quick performance menu, history and remembered-device actions.
-
 - Updated the Windows title bar, added the VR Deck setup guide, 11 headset profiles, local capture controls, custom tool paths and Android pairing. Hardware validation is pending.
-
 - Added a Linux x64 preview for Android and VR Deck with native decorations, separate configuration and data, optional user autostart and a consent-based Quest USB rule. Windows-only methods show an explanation.
+- The Windows title bar uses the square logo and theme colors. Restore and maximize have distinct icons. Caption controls stay usable over the details drawer. Windows 11 receiver windows also request matching caption colors.
+- Device selection waits for the chosen device after disconnect. Changing targets clears Android control. Presets preserve cast options. Vision Pro has a separate AirPlay guide.
+- Added manual checks for stable and opt-in beta updates and verified Windows installer downloads. Added self-contained packaging for Windows and Linux x64, draft-only CI and versioned notices. Release verification is pending.
 
 ## 1.0.0-beta.1 · December 13, 2026
 
 First public Windows x64 testing build from Krypt Technologies.
-
 - AirPlay, compatible Smart View receivers, Android through scrcpy and HDMI capture.
 - Approval prompts, remembered devices, local history, private-network checks and Windows-protected pairing data.
 - Resizable mirroring window with Fit, Fill, Stretch, zoom, rotation, screenshots, pinning and local recording.

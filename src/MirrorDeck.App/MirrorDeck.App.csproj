@@ -16,4 +16,10 @@
     <EmbeddedResource Include="Strings.json" />
     <AvaloniaResource Include="../MirrorDeck.Receiver/Resources/Logo.png" Link="Assets/Logo.png" />
   </ItemGroup>
+  <!-- Some native NuGet packages ship debug symbols as runtime assets. -->
+  <Target Name="ExcludeNativeDebugSymbols" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 </Project>

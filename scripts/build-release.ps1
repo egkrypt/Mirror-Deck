@@ -1,71 +1,87 @@
-# PowerShell 7. Run after the x64 native build. See docs/BUILD.md.
+# Run in the trusted release workflow after the Windows native build.
 [CmdletBinding()]
-param([string]$Compiler, [switch]$SkipSource)
+param([switch]$Source)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
-$version = '1.0.0-beta.1'
-$work = Join-Path $root ('artifacts/release-' + [guid]::NewGuid().ToString('N'))
-$stage = (New-Item -Type Directory -Path "$work/app" -Force).FullName
-$out = (New-Item -Type Directory -Path "$work/files").FullName
-$licenses = (New-Item -Type Directory -Path "$stage/licenses").FullName
-if (!$Compiler) { $Compiler = "$root/.deps/InnoTool/tools/ISCC.exe" }
-if (!(Test-Path $Compiler) -or (Get-AuthenticodeSignature $Compiler).Status -ne 'Valid') { throw 'Use a signed Inno Setup compiler.' }
-$dotnet = if (Test-Path .dotnet/dotnet.exe) { "$root/.dotnet/dotnet.exe" } else { 'dotnet.exe' }
+$version = '1.1.0-beta.1'
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Use stage-preview.ps1 for local builds.' }
+$out = (New-Item -ItemType Directory -Path artifacts/packages -Force).FullName
+$stage = (New-Item -ItemType Directory -Path artifacts/windows-stage).FullName
+$licenses = (New-Item -ItemType Directory -Path "$stage/licenses").FullName
 
-foreach ($project in 'App','Engine') {
-    $dest = "$work/publish-$project"
-    & $dotnet publish "src/MirrorDeck.$project/MirrorDeck.$project.csproj" -r win-x64 -c Release --self-contained false -p:AppHostRelativeDotNet=runtime -p:AppHostDotNetSearch=AppRelative -o $dest
-    if ($LASTEXITCODE) { throw "Failed to publish $project" }
-    Get-ChildItem $dest -File | Where-Object { $_.Name -match '^(MirrorDeck\.(App|Core|Engine|Interop|Miracast)|Microsoft\.Windows\.SDK\.NET|WinRT\.Runtime|System\.Security\.Cryptography\.ProtectedData)\.(dll|exe|deps\.json|runtimeconfig\.json)$' } |
-        Copy-Item -Destination $stage -Force
+function Get-VerifiedFile([string]$Url,[string]$Destination,[string]$Hash) {
+    & curl.exe --retry 3 --proto '=https' --proto-redir '=https' -fsSL $Url -o $Destination
+    if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $Destination).Hash -ne $Hash) { throw "Invalid download $Destination" }
+}
+
+foreach ($name in 'Receiver','Engine','App') {
+    dotnet publish "src/MirrorDeck.$name" -c Release -r win-x64 --self-contained true -o $stage
+    if ($LASTEXITCODE) { throw "Publish failed $name" }
+    $runtime = Get-Content "$stage/MirrorDeck.$name.runtimeconfig.json" -Raw | ConvertFrom-Json
+    if ('10.0.16' -notin $runtime.runtimeOptions.includedFrameworks.version) { throw 'Unexpected runtime' }
 }
 foreach ($file in 'MirrorDeck.Native','avcodec-61','avformat-61','avutil-59','swresample-5','libcrypto-3-x64','libssl-3-x64','libplist-2.0','libgcc_s_seh-1','libstdc++-6','libwinpthread-1') {
     Copy-Item "artifacts/native-x64/$file.dll" $stage
 }
-foreach ($item in 'LICENSE','README.md','CHANGELOG.md','SECURITY.md','THIRD_PARTY_NOTICES.md','scripts/configure-firewall.ps1') { Copy-Item $item $stage }
+Copy-Item -LiteralPath LICENSE, README.md, CHANGELOG.md, PRIVACY.md, SECURITY.md, THIRD_PARTY_NOTICES.md, THIRD-PARTY-NOTICES.md, scripts/configure-firewall.ps1 -Destination $stage
 New-Item -Type Directory "$stage/docs" | Out-Null
-foreach ($item in 'TUTORIAL.md','TESTING.md','BUILD.md','images') { Copy-Item "docs/$item" "$stage/docs" -Recurse }
+Copy-Item -LiteralPath docs/TOOLS.md, docs/RELEASE-NOTES-1.1.0-beta.1.md, docs/TEST-REPORT-1.1.md -Destination "$stage/docs"
+Get-VerifiedFile 'https://api.nuget.org/v3-flatcontainer/tools.innosetup/7.1.1/tools.innosetup.7.1.1.nupkg' '.deps/inno.zip' '116CC1548C861F2F9BB9AEF9B3017ED834E49804B6435853A8B6BA2E8F76BA67'
+Expand-Archive .deps/inno.zip -DestinationPath .deps/InnoTool
+$compiler = "$root/.deps/InnoTool/tools/ISCC.exe"
+if ((Get-AuthenticodeSignature $compiler).Status -ne 'Valid') { throw 'Unsigned compiler' }
+Copy-Item .deps/InnoTool/tools/license.txt "$licenses/Inno-Setup.txt"
 Copy-Item .deps/UxPlay/LICENSE "$licenses/UxPlay.txt"
 Copy-Item .deps/UxPlay/lib/llhttp/LICENSE-MIT "$licenses/llhttp.txt"
 Copy-Item .deps/ffmpeg-7.1.6/COPYING.LGPLv2.1 "$licenses/LGPL-2.1.txt"
-Copy-Item .deps/msys64/ucrt64/share/licenses/openssl/LICENSE "$licenses/OpenSSL.txt"
-Copy-Item .deps/msys64/ucrt64/share/licenses/libwinpthread/COPYING "$licenses/winpthreads.txt"
-Copy-Item .deps/msys64/ucrt64/share/licenses/libgcc/COPYING.RUNTIME "$licenses/GCC-exception.txt"
-Copy-Item .deps/InnoTool/tools/license.txt "$licenses/Inno-Setup.txt"
-Copy-Item .deps/CsWinRT-LICENSE "$licenses/CsWinRT.txt"
-
-# A private, versioned runtime allows an offline, per-user installation.
-$runtime = @{
-    'dotnet-runtime-win-x64.zip' = '49d59abed15d08c1369a9b8b4441dc472ef95a915d38c0c1090d0b2d6b5fa9e430cf4e6a410629afeab54dac4b3b0d102ebcdc07ae3930f5954dcf8fe0c30858'
-    'windowsdesktop-runtime-win-x64.zip' = '081637c3a6da892d79d44b7590bbfb5d773788999b91b56dc3a944bc292f5c52a158861b3d71f685037702604aec89e48b2d938407d44b582eb80513de361a76'
+Copy-Item "$env:UCRT_ROOT/share/licenses/openssl/LICENSE" "$licenses/OpenSSL.txt"
+Copy-Item "$env:UCRT_ROOT/share/licenses/libwinpthread/COPYING" "$licenses/winpthreads.txt"
+Copy-Item "$env:UCRT_ROOT/share/licenses/libgcc/COPYING.RUNTIME" "$licenses/GCC-exception.txt"
+Copy-Item .deps/nuget/avalonia.angle.windows.natives/*/LICENSE "$licenses/ANGLE.txt"
+Copy-Item .deps/nuget/skiasharp/*/LICENSE.txt "$licenses/SkiaSharp.txt"
+Copy-Item .deps/nuget/harfbuzzsharp/*/LICENSE.txt "$licenses/HarfBuzzSharp.txt"
+foreach ($pack in 'microsoft.netcore.app.runtime.win-x64','microsoft.windowsdesktop.app.runtime.win-x64') {
+    Get-ChildItem ".deps/nuget/$pack/10.0.16" -File | Where-Object Name -Match 'LICENSE|NOTICES' | ForEach-Object {
+        Copy-Item $_.FullName "$licenses/$pack-$($_.Name)"
+    }
 }
-foreach ($name in $runtime.Keys) {
-    $zip = Join-Path $root ".deps/$name"
-    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA512).Hash -ne $runtime[$name]) { throw "Invalid $name" }
-    [IO.Compression.ZipFile]::ExtractToDirectory($zip, "$stage/runtime", $true)
-}
-$unexpected = Get-ChildItem $stage -Recurse -File | Where-Object { $_.Name -match '\.(key|pem|log|pdb|pfx|dmp)$|^(settings|history|trusted-devices|player)\.json$' }
-if ($unexpected) { throw 'Unexpected files in staging area.' }
+Get-VerifiedFile 'https://raw.githubusercontent.com/microsoft/CsWinRT/master/LICENSE' "$licenses/CsWinRT.txt" '9906940F61B1F0B533FA7D99BAF55178B2808FBE113EA51DFBFAD8572CCD5F2B'
 
-& $Compiler "/DVersion=$version" "/DStage=$stage" "/DOutput=$out" /Qp installer/MirrorDeck.iss
+if (Get-ChildItem $stage -Recurse -File | Where-Object Name -Match '\.(key|pem|log|pdb|pfx|dmp)$|^(settings|history|trusted-devices|player)\.json$|^(adb|scrcpy)\.exe$') {
+    throw 'Unexpected files in staging area.'
+}
+
+function Set-ReleaseSignature([string]$File) {
+    if (!$env:WINDOWS_SIGN_PFX) { return }
+    $password = ConvertTo-SecureString $env:WINDOWS_SIGN_PASSWORD -AsPlainText -Force
+    $bytes = [Convert]::FromBase64String($env:WINDOWS_SIGN_PFX)
+    $cert = [Security.Cryptography.X509Certificates.X509Certificate2]::new($bytes, $password)
+    try {
+        $result = Set-AuthenticodeSignature -FilePath $File -Certificate $cert -HashAlgorithm SHA256 -TimestampServer 'http://timestamp.digicert.com'
+        if ($result.Status -ne 'Valid') { throw "Signing failed $File" }
+    } finally { $cert.Dispose(); [Array]::Clear($bytes,0,$bytes.Length) }
+}
+foreach ($name in 'Receiver','Engine','App') { Set-ReleaseSignature "$stage/MirrorDeck.$name.exe" }
+& $compiler "/DVersion=$version" "/DStage=$stage" "/DOutput=$out" /Qp installer/MirrorDeck.iss
 if ($LASTEXITCODE) { throw 'Installer compilation failed.' }
-[IO.Compression.ZipFile]::CreateFromDirectory($stage,"$out/MirrorDeck-$version-portable.zip")
-if (!$SkipSource) {
+Set-ReleaseSignature "$out/MirrorDeck-$version-Setup.exe"
+[IO.Compression.ZipFile]::CreateFromDirectory($stage,"$out/MirrorDeck-$version-win-x64.zip")
+if ($Source) {
+    $tag = "v$version"
+    if ($env:GITHUB_REF -ne "refs/tags/$tag" -or (git rev-list -1 $tag) -ne (git rev-parse HEAD)) { throw 'Require exact tag.' }
     $source = "$out/MirrorDeck-$version-source.zip"
-    git archive --format=zip --output=$source HEAD
+    git archive --format=zip --output=$source $tag
     if ($LASTEXITCODE) { throw 'Git archive failed' }
+    # Reuse only the checked corresponding third-party sources for the unchanged native dependencies.
+    Get-VerifiedFile 'https://github.com/egkrypt/Mirror-Deck/releases/download/v1.0.0-beta.1/MirrorDeck-1.0.0-beta.1-source.zip' '.deps/upstream.zip' 'e9b8dd433168ded5c7dfc8895673ba8ed84b663692fd0f759f63f3b6a05c1ae4'
+    $up = [IO.Compression.ZipFile]::OpenRead("$root/.deps/upstream.zip")
     $archive = [IO.Compression.ZipFile]::Open($source,'Update')
     try {
-        $up = (Resolve-Path 'artifacts/upstream').Path
-        foreach ($component in 'ffmpeg-7.1.6.tar.xz','libplist-2.7.0.tar.bz2','openssl-3.6.5.tar.gz','UxPlay-dcbeb07.zip','mingw-w64-libplist','mingw-w64-openssl','mingw-w64-winpthreads') {
-            foreach ($file in Get-ChildItem -LiteralPath "$up/$component" -File -Recurse) {
-                $relative = [IO.Path]::GetRelativePath($up,$file.FullName).Replace('\','/')
-                [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive,$file.FullName,"third_party_sources/$relative",'NoCompression') | Out-Null
-            }
+        foreach ($entry in $up.Entries | Where-Object { $_.FullName.StartsWith('third_party_sources/') -and $_.Name }) {
+            $to = $archive.CreateEntry($entry.FullName).Open()
+            $from = $entry.Open()
+            try { $from.CopyTo($to) } finally { $from.Dispose(); $to.Dispose() }
         }
-    } finally { $archive.Dispose() }
+    } finally { $archive.Dispose(); $up.Dispose() }
 }
-Get-ChildItem $out -File | Sort-Object Name | ForEach-Object { (Get-FileHash $_.FullName).Hash.ToLowerInvariant() + '  ' + $_.Name } | Set-Content -LiteralPath "$out/SHA256SUMS.txt" -Encoding ascii
-Set-Content artifacts/last-release.txt $out
-Write-Output $out

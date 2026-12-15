@@ -4,6 +4,14 @@ using MirrorDeck.Desktop;
 var dir = Directory.CreateTempSubdirectory("md-ui-test-");
 try
 {
+    var phone = new AndroidTarget("testA", "Phone", "device", false);
+    var other = phone with { Serial = "testB" };
+    if (ShellModel.SelectTarget([other], false, phone.LocalId, null) != null ||
+        ShellModel.SelectTarget([other], false, null, phone.Serial) != null ||
+        ShellModel.SelectTarget([other, phone], false, phone.LocalId, null) != phone ||
+        ShellModel.SelectTarget([other], true, null, null) != null)
+        throw new Exception("Selection silently switched devices");
+    Console.WriteLine("Target selection, reconnect and removal passed.");
     var host = new FakeHost(dir.FullName);
     var vm = new ShellModel(host);
     vm.Settings.DisplayName = "Before";

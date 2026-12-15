@@ -1,3 +1,7 @@
+# Start here for 1.1
+
+Read [the current handoff](docs/HANDOFF-1.1.md), [test matrix](docs/TEST-REPORT-1.1.md) and [release decisions](docs/DECISIONS.md). The notes below describe older builds. The local preview uses scripts/stage-preview.ps1. The release script is now CI-only.
+
 # Mirror Deck handoff
 
 **1.0.0-beta.1 · Krypt Technologies** — Start with [test coverage and open items](docs/TESTING.md), [security](SECURITY.md), [build instructions](docs/BUILD.md) and [release milestones](https://github.com/egkrypt/Mirror-Deck/milestones). The supported installer is installer/MirrorDeck.iss and the release command is scripts/build-release.ps1. WiX and MSIX were experiments and have not been validated for distribution. The portable script is a developer helper.

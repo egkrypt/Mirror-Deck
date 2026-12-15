@@ -1,0 +1,7 @@
+<Project>
+  <!-- Pin the runtime packs without overriding the Windows SDK projection version. -->
+  <ItemGroup Condition="'$(SelfContained)' == 'true'">
+    <KnownFrameworkReference Update="Microsoft.NETCore.App;Microsoft.WindowsDesktop.App;Microsoft.WindowsDesktop.App.WPF;Microsoft.AspNetCore.App"
+        LatestRuntimeFrameworkVersion="10.0.16" />
+  </ItemGroup>
+</Project>

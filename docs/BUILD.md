@@ -8,7 +8,10 @@ Use an x64 Windows development machine with PowerShell 7, Git, CMake, .NET SDK 1
 4. Put MSYS2 under .deps/msys64, or pass the UCRT64 prefix to build-native.ps1. CMake generates a modified crypto.c from the pinned source at configure time. This integrates Windows DPAPI without changing the upstream checkout.
 
 ```powershell
-dotnet build src/MirrorDeck.App/MirrorDeck.App.csproj -c Release -a x64
+. ./scripts/dev-env.ps1
+dotnet build MirrorDeck.sln -c Release
+dotnet run --project tests/MirrorDeck.Core.Tests -c Release
+dotnet run --project tests/MirrorDeck.App.Tests -c Release
 ./scripts/build-native.ps1
 dotnet run --project tests/MirrorDeck.Tests -c Release
 dotnet run --project tests/MirrorDeck.WindowTests -c Release
@@ -18,11 +21,14 @@ dotnet run --project tests/MirrorDeck.WindowTests -c Release
 
 For the developer playback and recovery suite run `./scripts/run-all-tests.ps1`. The local replay media and binary fixture tools are excluded from Git. The native replay section requires the replay-fixtures directory. See [test coverage](TESTING.md).
 
-## Packaging
+## 1.1 desktop preview
 
-Use `scripts/build-release.ps1` from a clean checkout of the desired commit after building native x64. Use `-SkipSource` when working from an extracted archive without Git. Supply the dependency trees above. Place the exact source archives and MSYS2 recipe folders from third_party_sources in artifacts/upstream when generating the full archive.
+On the configured Windows workstation run `./scripts/stage-preview.ps1` and launch `artifacts/1.1/preview/MirrorDeck.App.exe`. Keep that directory intact. `-SkipNative` reuses the existing native x64 build. The solution alone does not stage the receiver DLLs. Close previous versions and back up your local settings before running a preview. See [handoff](HANDOFF-1.1.md) for paths and [test report](TEST-REPORT-1.1.md) for evidence.
 
-- Extract the signed [Tools.InnoSetup 7.1.1 NuGet package](https://www.nuget.org/packages/Tools.InnoSetup/7.1.1) under .deps/InnoTool. Verify with `dotnet nuget verify`. The release script checks the compiler signature.
-- Save the [CsWinRT license](https://raw.githubusercontent.com/microsoft/CsWinRT/master/LICENSE) to .deps/CsWinRT-LICENSE.
-- Save the [x64 .NET runtime](https://builds.dotnet.microsoft.com/dotnet/Runtime/10.0.16/dotnet-runtime-10.0.16-win-x64.zip) and [x64 Windows Desktop runtime](https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/10.0.16/windowsdesktop-runtime-10.0.16-win-x64.zip) as .deps/dotnet-runtime-win-x64.zip and .deps/windowsdesktop-runtime-win-x64.zip. The script checks both SHA-512 hashes before extraction.
-- Output goes into a new directory beneath artifacts. Check SHA256SUMS.txt, run the archive and installed app, verify uninstall and review [SECURITY.md](../SECURITY.md) before distribution. The beta uses app-relative runtime search. Rebuild to pick up future runtime security fixes.
+On Linux use the pinned .NET SDK and build only the desktop and portable tests. Run `dotnet publish src/MirrorDeck.App -r linux-x64 -c Release --self-contained true -o artifacts/1.1/linux-preview` followed by `./artifacts/1.1/linux-preview/MirrorDeck.App --smoke` from a desktop session. Repeat without --smoke for device tests. Use [the tools guide](TOOLS.md). Windows-only solution projects need a Windows build host.
+
+## Distribution
+
+See [CI](../.github/workflows/ci.yml). Windows and Linux packaging run in fresh GitHub Actions workspaces. Build-release.ps1 and package-linux.sh expect CI and produce self-contained x64 assets. Packaging loads the pinned compiler, sources and notices. Inspect hashes against trusted upstream releases before rotating pins. Rebuild when the pinned runtime receives security updates.
+
+Only after owner approval and tests, use a reviewed tag pointing to the exact accepted commit and the manual draft workflow. Check the tag archive plus third-party sources, package inventory, signature status, attestation and checksums. See [release steps](HANDOFF-1.1.md). Draft creation never publishes.

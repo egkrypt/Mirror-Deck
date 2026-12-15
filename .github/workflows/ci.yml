@@ -2,8 +2,18 @@ name: MirrorDeck CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, release/1.1.0-beta ]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Prepare an unpublished draft from the approved v1.1.0-beta.1 tag
+        type: boolean
+        default: false
+
+env:
+  NUGET_PACKAGES: ${{ github.workspace }}/.deps/nuget
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
 
 permissions:
   contents: read
@@ -13,36 +23,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  dotnet-build-and-test:
-    name: Build .NET 10 (x64 & ARM64) + Unit Tests
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup .NET 10 SDK
         uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
 
+      - name: Restore desktop
+        run: dotnet restore src/MirrorDeck.App
+      - name: Build desktop
+        run: dotnet build src/MirrorDeck.App -c Release --no-restore
+      - name: Core tests
+        run: dotnet run --project tests/MirrorDeck.Core.Tests -c Release
+      - name: View model tests
+        run: dotnet run --project tests/MirrorDeck.App.Tests -c Release
+      - name: Linux packages and X11 smoke
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libice6 libsm6 libx11-6 libfontconfig1 libxrandr2 libxi6 libxcursor1 libxrender1 libxfixes3
+          bash scripts/package-linux.sh
+          xvfb-run -a artifacts/AppDir/AppRun --smoke
       - name: Build Windows x64
-        run: dotnet build src/MirrorDeck.App/MirrorDeck.App.csproj -c Release -a x64
+        if: runner.os == 'Windows'
+        run: dotnet build src/MirrorDeck.Receiver -c Release -a x64
 
       - name: Build Windows ARM64
-        run: dotnet build src/MirrorDeck.App/MirrorDeck.App.csproj -c Release -a arm64
+        if: runner.os == 'Windows'
+        run: dotnet build src/MirrorDeck.Receiver -c Release -a arm64
 
       - name: Run C# Unit Tests
+        if: runner.os == 'Windows'
         run: dotnet run --project tests/MirrorDeck.Tests/MirrorDeck.Tests.csproj -c Release
 
-  native-x64-build:
-    name: Build MirrorDeck.Native (x64) + Native & Fuzz Smoke Tests
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@v6
-
       - name: Setup MSYS2 UCRT64
+        if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -56,17 +82,12 @@ jobs:
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-cmake
 
-      - name: Cache LGPL FFmpeg shared build
-        uses: actions/cache@v5
-        id: ffmpeg
-        with:
-          path: .deps/ffmpeg-install
-          key: ucrt64-ffmpeg-7.1.6-${{ hashFiles('spikes/ffmpeg-build.sh') }}
-
       - name: Locate MSYS2 and prepare pinned native dependencies
+        if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
           set -euo pipefail
+          pkg-config --modversion libplist-2.0 | grep -Fx 2.7.0
           mkdir -p .deps/openssl
           echo "UCRT_ROOT=$(cygpath -m /ucrt64)" >> "$GITHUB_ENV"
           curl --retry 3 -fsSL https://repo.msys2.org/mingw/ucrt64/mingw-w64-ucrt-x86_64-openssl-3.6.5-1-any.pkg.tar.zst -o .deps/openssl.pkg.tar.zst
@@ -76,7 +97,7 @@ jobs:
           git -C .deps/UxPlay checkout dcbeb072d537521037d9a3f99e9ce00cf0a93b71
 
       - name: Build pinned FFmpeg
-        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        if: runner.os == 'Windows'
         shell: msys2 {0}
         run: |
           set -euo pipefail
@@ -86,9 +107,64 @@ jobs:
           bash spikes/ffmpeg-build.sh .deps/ffmpeg-7.1.6 .deps/ffmpeg-install
 
       - name: Build MirrorDeck.Native & Run Native + Fuzz Smoke Tests
+        if: runner.os == 'Windows'
         run: |
           .\scripts\build-native.ps1 -CMake "$env:UCRT_ROOT/bin/cmake.exe" -MinGW $env:UCRT_ROOT -OpenSSLRoot .deps/openssl/ucrt64 -SkipStage
           & .\artifacts\native-x64\MirrorDeck.NativeTests.exe
           if ($LASTEXITCODE) { throw 'Native tests failed' }
           & .\artifacts\native-x64\MirrorDeck.FuzzSmoke.exe
           if ($LASTEXITCODE) { throw 'Malformed input tests failed' }
+
+      - name: Windows packages and smoke
+        if: runner.os == 'Windows'
+        env:
+          WINDOWS_SIGN_PFX: ${{ github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.1.0-beta.1' && secrets.WINDOWS_SIGN_PFX || '' }}
+          WINDOWS_SIGN_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.1.0-beta.1' && secrets.WINDOWS_SIGN_PASSWORD || '' }}
+        run: |
+          ./scripts/build-release.ps1 -Source:($env:GITHUB_REF -eq 'refs/tags/v1.1.0-beta.1')
+          foreach ($name in 'App','Receiver') {
+            $p = Start-Process "artifacts/windows-stage/MirrorDeck.$name.exe" -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
+            if (!$p.WaitForExit(30000) -or $p.ExitCode) { throw "$name smoke failed" }
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: packages-${{ runner.os }}
+          path: artifacts/packages/*
+          if-no-files-found: error
+
+  draft:
+    if: github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.1.0-beta.1' && github.repository == 'egkrypt/Mirror-Deck'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: packages-*
+          path: out
+          merge-multiple: true
+      - name: Verify inventory and hash final bytes
+        working-directory: out
+        run: |
+          set -euo pipefail
+          base=MirrorDeck-1.1.0-beta.1
+          files=("$base-Setup.exe" "$base-win-x64.zip" "$base-source.zip" "$base-linux-x64.AppImage" "$base-linux-x64.tar.gz" "mirrordeck_1.1.0~beta.1_amd64.deb")
+          test "$(find . -type f | wc -l)" -eq "${#files[@]}"
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+      - uses: actions/attest@v4.2.2
+        with:
+          subject-checksums: out/SHA256SUMS.txt
+      - name: Create draft only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
+            --title 'Mirror Deck 1.1.0-beta.1' --notes-file docs/RELEASE-NOTES-1.1.0-beta.1.md out/*

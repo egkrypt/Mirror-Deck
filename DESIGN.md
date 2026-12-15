@@ -1,3 +1,11 @@
+# Mirror Deck desktop design for 1.1
+
+See src/MirrorDeck.App/Design.cs for the Avalonia palette, 8 px spacing, 12 px cards and type sizes. Strings.json holds shell copy. Dark is the default. Light covers the entire shell and sidebar. Keep grouped methods, a single primary action, explicit status text, keyboard focus, scrollable content and the 840 × 540 minimum. Check both themes at desktop and minimum sizes.
+
+Windows uses WindowChrome.cs with a 40 px title row, square 24 px brand, 46 px caption targets and a dedicated drag region. Keep minimize, maximize or restore and close aligned, unboxed and accessible by name. Keep the drag area clear of actions. Windows receiver dialogs keep their system controls. Linux uses native decorations. Validate custom chrome with high contrast, scales above 100%, keyboard and multi-monitor use before release.
+
+## Previous Windows receiver design
+
 # Mirror Deck design
 
 The WPF shell uses Devices, History and Settings. App.xaml holds the shared styles and theme resources. ThemeManager applies the selected palette. Keep keyboard access, high contrast, reduced motion and existing theme choices when extending the interface. The scrcpy viewer runs in its own window.

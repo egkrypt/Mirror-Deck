@@ -40,9 +40,22 @@ public sealed partial class Shell
     {
         Settings.ApplyPreset(preset);
         CloseDetails();
-        Refresh();
-        TrySave();
+        if (page is "Android" or "VR")
+        {
+            foreach (var (mode, button) in presetButtons)
+                button.Background = mode == preset ? SelectedBrush : Brushes.Transparent;
+            var side = (DockPanel)perf.Parent!;
+            side.Children.Remove(perf);
+            perf = PerformanceFlyout();
+            DockPanel.SetDock(perf, Dock.Bottom);
+            side.Children.Insert(0, perf);
+        }
+        else Refresh();
+        if (!model.Testing) TrySave();
     }
+
+    private Control perf = null!;
+    private readonly Dictionary<QualityPreset, Button> presetButtons = [];
 
     private Control PerformanceFlyout()
     {
@@ -95,6 +108,7 @@ public sealed partial class Shell
                         Notify("UsbReady");
                     })))));
         }
+        controls.Children.Add(UpdatePanel());
         controls.Children.Add(ToolsPanel());
         controls.Children.Add(Card(Stack(Label(T("About"), Heading, true), Label(T("License")),
             ActionButton(T("AboutLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/blob/main/THIRD-PARTY-NOTICES.md")))));

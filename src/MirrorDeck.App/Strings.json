@@ -200,5 +200,15 @@
   "UsbReady": "Rule written. Reconnect the headset. If necessary restart Linux.",
   "Autostart": "Open Mirror Deck when I sign in",
   "AutoStartHint": "Starts the app only. You still choose when to cast.",
-  "ManualTool": "Get tools"
+  "ManualTool": "Get tools",
+  "Updates": "Updates",
+  "BetaOptIn": "Include beta releases",
+  "CheckUpdate": "Check for updates",
+  "UpToDate": "No newer release on this channel.",
+  "ReleasePage": "Open release {0}",
+  "GetUpdate": "Download and verify Windows setup",
+  "Verified": "SHA-256 verified. Close Mirror Deck before running the installer. File saved to {0}",
+  "ShowDownload": "Open downloads folder",
+  "UpdateFailed": "Could not check GitHub. Check your connection and retry.",
+  "SelectTarget": "Choose a device from the list, or reconnect the one you selected."
 }

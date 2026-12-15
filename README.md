@@ -1,4 +1,16 @@
-# Mirror Deck 1.0 Beta
+# Mirror Deck
+
+Mirror a phone, tablet or headset to your PC. No Mirror Deck account, ads or telemetry.
+
+**1.1.0-beta.1 is a local development preview.** The new desktop uses Avalonia. Windows still uses the existing receiver for AirPlay, supported Smart View hardware, HDMI capture and advanced controls. Android and VR Deck use external adb and scrcpy tools. Linux x64 and all headset profiles are experimental. Physical-device, installation and Linux testing are outstanding.
+
+- [What's new and how to try it](docs/RELEASE-NOTES-1.1.0-beta.1.md) · [Test status](docs/TEST-REPORT-1.1.md) · [Build](docs/BUILD.md)
+- [Offline tools](docs/TOOLS.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Licenses](THIRD-PARTY-NOTICES.md)
+- [Published builds](https://github.com/egkrypt/Mirror-Deck/releases) · [Headset feedback](https://github.com/egkrypt/Mirror-Deck/issues/new?template=headset-report.yml)
+
+## Earlier Windows release
+
+These screenshots and setup steps refer to 1.0.0-beta.1.
 
 > **In short** — Mirror your iPhone, iPad or Android phone on your Windows PC. Use AirPlay, Samsung Smart View, a USB data cable or an HDMI capture card. Android control is optional.
 

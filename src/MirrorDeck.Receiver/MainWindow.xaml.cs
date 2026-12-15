@@ -775,7 +775,7 @@ public partial class MainWindow : Window
             name.Focus();
             name.SelectAll();
         };
-        ActionButton(active ? "Disconnect" : "Switch").Click += async (_, _) =>
+        ActionButton(active ? "Disconnect" : "Reconnect").Click += async (_, _) =>
         {
             android?.Close();
             wiredCaptureWindow?.Close();
@@ -1134,7 +1134,7 @@ public partial class MainWindow : Window
     {
         var net = lastNetworkSnapshot ?? NetworkDiagnostics.Inspect(false, false);
         string report = NetworkDiagnostics.BuildDiagnosticsReport(
-            settings, net, miracastReportCache, airplayStatusSummary, "1.0.0");
+            settings, net, miracastReportCache, airplayStatusSummary, UpdateService.Current);
         Clipboard.SetText(report);
         CopyDiagBtn.Content = "Copied!";
     }

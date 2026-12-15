@@ -1,13 +1,24 @@
 using Avalonia.Automation;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
-using Avalonia.Styling;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 
 namespace MirrorDeck.Desktop;
 
 public sealed partial class Shell
 {
     private Button? maximize;
+    private static RenderTargetBitmap LoadBrand()
+    {
+        using var stream = AssetLoader.Open(new Uri("avares://MirrorDeck.App/Assets/Logo.png"));
+        using var source = new Bitmap(stream);
+        var mark = new RenderTargetBitmap(new PixelSize(96, 96));
+        // The original logo sheet also contains a wordmark. Use the same square as the receiver.
+        using var canvas = mark.CreateDrawingContext();
+        canvas.DrawImage(source, new Rect(400, 160, 640, 640), new Rect(0, 0, 96, 96));
+        return mark;
+    }
     private const string Square = "M0 0H10V10H0Z M1 1V9H9V1Z";
     private const string RestoreShape = "M2 0H10V8H8V10H0V2H2Z M1 3V9H7V3Z M3 1V2H8V7H9V1Z";
 
@@ -62,7 +73,7 @@ public sealed partial class Shell
 
     private Control TitleBar()
     {
-        var brand = Row(Icon("App"), Label(T("App"), Caption, true));
+        var brand = Row(new Image { Source = brandMark, Width = 24, Height = 24 }, Label(T("App"), Body, true));
         brand.Margin = new(16, 0);
         var drag = new Border { Background = Bg, Child = brand };
         void ToggleSize() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;

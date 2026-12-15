@@ -21,6 +21,8 @@ public sealed partial class Shell
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();
     private TextBox crop = new();
     private TextBlock state = new(), issues = new(), wizardState = new();
+    private StackPanel adbOptions = new();
+    private Button visionGuide = new();
     private StackPanel form = new(), sessionPanel = new();
     private Button start = new(), wireless = new(), usbButton = new();
     private Headset Selected => profile.SelectedItem as Headset ?? Headset.Profiles[0];
@@ -133,6 +135,8 @@ public sealed partial class Shell
         devices.SelectionChanged += (_, _) =>
         {
             if (changing) return;
+            preferred = null;
+            control.IsChecked = false;
             serial = Device?.Serial;
             if (vr && Device != null) profile.SelectedItem = Headset.Detect(Device.Model) ?? Headset.Profiles.First(p => p.Id == "generic");
             UpdateSelection();
@@ -148,6 +152,10 @@ public sealed partial class Shell
             form.Children.Add(Split(profile, report));
             form.Children.Add(issues);
         }
+        visionGuide = ActionButton(T("Guide"), () => SetupWizard(T("Guide"), Selected.Steps, 0, () => wizardState));
+        form.Children.Add(visionGuide);
+        adbOptions = Stack();
+        form.Children.Add(adbOptions);
         var found = model.Testing ? null : locator.Find(Settings);
         bool installed = found != null;
         if (installed && tools != found)
@@ -167,46 +175,47 @@ public sealed partial class Shell
                 if (locator.Find(Settings) == null) { Notify("TrustPath"); return; }
                 Refresh();
             }), true);
-            form.Children.Add(Card(Stack(Label(T("ToolIntro")), Row(get, ActionButton(T("Offline"), Offline)))));
+            adbOptions.Children.Add(Card(Stack(Label(T("ToolIntro")), Row(get, ActionButton(T("Offline"), Offline)))));
         }
         else
         {
-            form.Children.Add(Split(devices, ActionButton(T("Scan"), () => _ = Scan())));
+            adbOptions.Children.Add(Split(devices, ActionButton(T("Scan"), () => _ = Scan())));
             if (!Platform.CustomTitleBar)
             {
                 var consent = Toggle("AllowLinuxWireless", false);
                 trustedLan = false;
                 consent.IsCheckedChanged += (_, _) => { trustedLan = consent.IsChecked == true; _ = Scan(); };
-                form.Children.Add(consent);
+                adbOptions.Children.Add(consent);
             }
         }
-        form.Children.Add(Split(state, wizard));
+        adbOptions.Children.Add(Split(state, wizard));
         if (vr)
         {
-            form.Children.Add(Split(Label(T("View")), eye, "120,*"));
-            form.Children.Add(crop);
-            form.Children.Add(streaming);
-            form.Children.Add(ActionButton(T("Discord"), () => Details(T("Discord"), Label(T("DiscordHelp")))));
+            adbOptions.Children.Add(Split(Label(T("View")), eye, "120,*"));
+            adbOptions.Children.Add(crop);
+            adbOptions.Children.Add(streaming);
+            adbOptions.Children.Add(ActionButton(T("Discord"), () => Details(T("Discord"), Label(T("DiscordHelp")))));
         }
         else
         {
-            form.Children.Add(control);
-            form.Children.Add(pin);
+            adbOptions.Children.Add(control);
+            adbOptions.Children.Add(pin);
             if (Platform.Available)
-                form.Children.Add(ActionButton(T("NativeSetup"), () => _ = Receive(ReceiverAction.Android)));
+                adbOptions.Children.Add(ActionButton(T("NativeSetup"), () => _ = Receive(ReceiverAction.Android)));
         }
 
         var presets = new WrapPanel();
         foreach (var preset in new[] { QualityPreset.Performance, QualityPreset.Balanced, QualityPreset.Quality, QualityPreset.Custom })
         {
             var button = ActionButton(PresetName(preset), () => SelectPreset(preset));
+            presetButtons[preset] = button;
             button.Margin = new(0, 0, 8, 4);
             if (Settings.Preset == preset) button.Background = SelectedBrush;
             presets.Children.Add(button);
         }
-        form.Children.Add(presets);
+        adbOptions.Children.Add(presets);
         var actions = new WrapPanel();
-        actions.Children.Add(start);
+        form.Children.Add(start);
         actions.Children.Add(usbButton);
         if (installed)
         {
@@ -218,8 +227,8 @@ public sealed partial class Shell
             })));
         }
         foreach (var button in actions.Children) button.Margin = new(0, 4, 8, 4);
-        form.Children.Add(actions);
-        form.Children.Add(new Expander
+        adbOptions.Children.Add(actions);
+        adbOptions.Children.Add(new Expander
         {
             Header = T("ShowMore"), HorizontalAlignment = HorizontalAlignment.Stretch,
             Content = Stack(audio, record, adapt, Label(T("AutoHelp"), Caption, false, Sub))
@@ -245,12 +254,20 @@ public sealed partial class Shell
     private void UpdateSelection()
     {
         bool vision = vr && Selected.Transport == "AirPlay";
+        adbOptions.IsVisible = !vision;
+        visionGuide.IsVisible = vision;
+        profile.IsEnabled = discovery?.Temporary != true;
         start.IsEnabled = vision ? Platform.Available : Device?.Authorized == true && engine != null;
         start.Content = T(vision ? "AirPlay" : "CastStart");
         usbButton.IsVisible = discovery?.Temporary == true;
         wireless.IsVisible = discovery?.Temporary != true && !vision && Device is { Wireless: false, Authorized: true };
         eye.IsEnabled = !vision;
         audio.IsVisible = !vr || Selected.Vendor != "Meta" && !vision;
+        if (vision)
+        {
+            issues.Text = T(Selected.SupportLevel) + " · " + T(Platform.Available ? "VisionGuide" : "LinuxIntro") + " " + T("Protected");
+            return;
+        }
         if (vr)
             issues.Text = T(Selected.SupportLevel) + " · " + string.Join(" ", Selected.KnownIssues
                 .Where(key => key != "ViveWindows" || Platform.CustomTitleBar).Select(key => T(key)));
@@ -258,6 +275,7 @@ public sealed partial class Shell
 
     private async Task Scan(bool explicitRequest = false)
     {
+        if (vr && Selected.Transport == "AirPlay") return;
         if (scanning || (busy && !explicitRequest) || session != null || discovery == null ||
             page is not ("VR" or "Android") || lifetime.IsCancellationRequested) return;
         int current = generation;
@@ -270,28 +288,28 @@ public sealed partial class Shell
                 verified.Add(tools!);
             }
             var list = await discovery.List(lifetime.Token);
-            if (current != generation) return;
-            var last = discovery.Temporary ? serial : Device?.Serial ?? serial;
-            var selected = list.FirstOrDefault(d => d.LocalId == preferred) ?? list.FirstOrDefault(d => d.Serial == last) ??
-                (vr ? list.FirstOrDefault(d => Headset.Detect(d.Model) != null) : null) ?? list.FirstOrDefault();
-            preferred = null;
+            if (current != generation || (vr && Selected.Transport == "AirPlay")) return;
+            var selected = ShellModel.SelectTarget(list, vr, preferred, serial);
+            if (selected != null) preferred = null;
+            if (Device != selected) control.IsChecked = false;
+            bool newTarget = Device?.Serial != selected?.Serial;
             if (devices.ItemsSource is not List<AndroidTarget> previous || !previous.SequenceEqual(list) || Device != selected)
             {
                 changing = true;
                 devices.ItemsSource = list;
                 devices.SelectedItem = selected;
                 changing = false;
-                if (vr && selected != null && !discovery.Temporary)
+                if (vr && newTarget && selected != null && !discovery.Temporary)
                     profile.SelectedItem = Headset.Detect(selected.Model) ?? Headset.Profiles.First(p => p.Id == "generic");
             }
             online.Clear();
             foreach (var d in list.Where(d => d.Authorized)) online.Add(d.LocalId);
-            serial = selected?.Serial;
+            serial = selected?.Serial ?? serial;
             UpdateSelection();
             var status = selected?.State switch
             {
                 "device" => T("DeviceReady") + " · " + T(selected.Wireless ? "Wifi" : "USB"),
-                "offline" => T("DeviceOffline"), "unauthorized" => T("Unauthorized"), _ => T("DeviceWaiting")
+                "offline" => T("DeviceOffline"), "unauthorized" => T("Unauthorized"), _ => T(list.Count > 0 ? "SelectTarget" : "DeviceWaiting")
             };
             wizardState.Text = state.Text = status;
             if (vr && selected?.Authorized == true)
@@ -307,8 +325,9 @@ public sealed partial class Shell
         }
         catch (Exception e)
         {
-            if (current == generation)
+            if (current == generation && !(vr && Selected.Transport == "AirPlay"))
             {
+                control.IsChecked = false;
                 start.IsEnabled = false;
                 usbButton.IsVisible = discovery?.Temporary == true;
                 DisplayError(e);

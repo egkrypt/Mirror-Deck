@@ -1,6 +1,16 @@
-# Security and privacy · 1.0.0 beta 1
+# Security and privacy
 
-Use on a trusted home LAN. This is a development preview. Please report problems privately through GitHub security reporting if available. Otherwise open an issue with a brief description and no identifying information. Never upload raw logs, pairing files, PINs or private media.
+Please [report vulnerabilities privately](https://github.com/egkrypt/Mirror-Deck/security/advisories/new). If private reports are unavailable, request a private contact in a general issue. Keep exploit details, diagnostic files, media, addresses and credentials out of public reports.
+
+## 1.1 preview
+
+Use USB first. Android debugging authorization gives the PC broad access, including when the viewer is in mirror-only mode. Revoke debugging trust on the device when finished. Forgetting a display name in Mirror Deck does not revoke adb keys. Linux saves display labels and hashed target IDs as local user data. These records never grant permission to a new device.
+
+Phone pairing uses a six-digit code over stdin. Legacy headset Wi-Fi is opt-in and potentially unencrypted. It exposes device port 5555 to the network. Use a trusted isolated LAN only. On Linux, network trust is your explicit choice. Returning to USB is attempted on normal disconnect. An abrupt crash can leave the port open. Restart the headset and verify debugging is off before changing networks. Do not forward that port. The optional Linux Quest rule uses pkexec for the named rule file only.
+
+Review custom executable paths carefully. They run as you. The offered scrcpy archive is checked against an embedded SHA-256. Manual Windows update downloads check the exact asset name, length and SHA-256 from GitHub. The digest and binary share a trust source. A compromised release account could replace both. Review attestations and signatures when available. There is no silent install. No signing identity or independent audit is claimed for this preview.
+
+## Windows receiver inherited from 1.0
 
 ## Controls
 

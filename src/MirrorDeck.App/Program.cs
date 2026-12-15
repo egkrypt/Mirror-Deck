@@ -1,8 +1,6 @@
-using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
-using MirrorDeck.Core;
 using MirrorDeck.Platform.Windows;
 
 namespace MirrorDeck.Desktop;

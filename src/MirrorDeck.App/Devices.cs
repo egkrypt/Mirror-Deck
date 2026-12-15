@@ -17,8 +17,11 @@ public sealed partial class Shell
     {
         var title = Row(Icon(id), Label(T(id), Heading, true));
         var info = ActionButton(T("Details"), () => Details(T("Information"), Label(T(id + "Details"))));
-        var content = Stack(Split(title, StatusChip(status)), Label(T(id + "Hint"), Body, false, Sub),
-            Row(ActionButton(T(action), click, true), info));
+        var actions = Row(ActionButton(T(action), click, true), info);
+        var hint = Label(T(id + "Hint"), Body, false, Sub);
+        if (id == "HDMI" || (id == "AirPlay" && smart != true))
+            return Card(Split(Stack(Row(title, StatusChip(status)), hint), actions));
+        var content = Stack(Split(title, StatusChip(status)), hint, actions);
         content.Spacing = 12;
         return Card(content);
     }
@@ -45,9 +48,9 @@ public sealed partial class Shell
             var why = ActionButton(T("Why"), () => Details(T("UnavailableTitle"), Stack(
                 Label(T(Platform.Available ? "SmartDetails" : Platform.CustomTitleBar ? "Missing" : "LinuxIntro")),
                 ActionButton(T("Retry"), () => { CloseDetails(); smart = null; Refresh(); _ = Probe(); }))));
-            content.Children.Add(Split(Row(Label(T("UnavailableTitle"), Body, true),
+            content.Children.Add(Split(Split(Label(T("UnavailableTitle"), Body, true), Row(
                 Label(Platform.Available ? T("Smart") : T("Wireless") + " · " + T("HDMI"), Caption, false, Sub),
-                StatusChip(smart == null ? "Checking" : "Unavailable")), why));
+                StatusChip(smart == null ? "Checking" : "Unavailable"))), why));
         }
 
         var saved = model.Saved;

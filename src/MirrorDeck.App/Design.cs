@@ -6,7 +6,6 @@ global using MirrorDeck.Core;
 global using static MirrorDeck.Desktop.Design;
 using System.Text.Json;
 using Avalonia.Automation;
-using Avalonia.Controls.Shapes;
 using Avalonia.Styling;
 
 namespace MirrorDeck.Desktop;

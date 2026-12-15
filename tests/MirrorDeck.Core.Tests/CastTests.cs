@@ -40,12 +40,19 @@ internal static class CastTests
         catch (CastException e) when (e.Reason == CastError.Unsafe) {}
         var wifi = await discovery.Wireless(device, default);
         Must(wifi.Wireless && discovery.Temporary);
+        fake.SkipFrames = true;
+        var adaptive = request with { Target = wifi, Auto = true };
+        await engine.Cast(adaptive, samples.Add, default);
+        Must(fake.Casts.Count == 3 && fake.Casts.Last().Contains("--max-fps=30") &&
+            fake.Casts.Last().Contains("4M") && samples.Any(x => x.Reduced));
+        await engine.Cast(adaptive with { Recording = "local file.mp4" }, samples.Add, default);
+        Must(fake.Casts.Count == 4 && fake.Casts.Last().Contains("--record=local file.mp4"));
         await discovery.Restore();
         Must(!discovery.Temporary && fake.Usb);
         fake.Authorized = false;
         try { await engine.Cast(request, samples.Add, default); throw new Exception(); }
         catch (CastException e) when (e.Reason == CastError.Unauthorized) {}
-        Must(fake.Casts.Count == 1);
+        Must(fake.Casts.Count == 4);
         var real = Environment.GetEnvironmentVariable("MD_SCRCPY_TEST");
         if (!string.IsNullOrEmpty(real))
             await new ScrcpyCastEngine(new(Path.Combine(Path.GetDirectoryName(real)!, "adb.exe"), real),
@@ -56,7 +63,7 @@ internal static class CastTests
     private sealed class FakeTools : IProcessRunner
     {
         internal readonly List<IReadOnlyList<string>> Casts = [];
-        internal bool Usb;
+        internal bool Usb, SkipFrames;
         internal bool Authorized = true;
         private bool wireless;
         public Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
@@ -64,7 +71,7 @@ internal static class CastTests
         {
             string result = "";
             if (args.Contains("--help"))
-                result = "--video-bit-rate --max-size --max-fps --video-codec --video-buffer --no-audio --print-fps --crop --serial --no-control --window-title --window-borderless --window-width --window-height --always-on-top";
+                result = "--video-bit-rate --max-size --max-fps --video-codec --video-buffer --no-audio --print-fps --crop --serial --no-control --window-title --window-borderless --window-width --window-height --always-on-top --record";
             else if (args.Contains("devices"))
                 result = "Q10001 " + (Authorized ? "device" : "unauthorized") + " model:Quest_3S\n" +
                     (wireless ? "192.168.1.9:5555 device model:Quest_3S" : "");
@@ -79,7 +86,14 @@ internal static class CastTests
             else if (args.Contains("tcpip")) wireless = true;
             else if (args.Contains("connect")) result = "connected to 192.168.1.9:5555";
             else if (args.Contains("usb")) Usb = true;
-            else if (line != null) { Casts.Add(args); line("58 fps"); }
+            else if (line != null)
+            {
+                Casts.Add(args);
+                line("58 fps");
+                if (SkipFrames)
+                    for (int i = 0; i < 3; i++) line("30 fps (+8 frames skipped)");
+                token.ThrowIfCancellationRequested();
+            }
             return Task.FromResult(new Output(0, result));
         }
     }

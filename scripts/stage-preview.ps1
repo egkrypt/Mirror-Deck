@@ -5,7 +5,7 @@ Push-Location $repoRoot
 try {
     $dest = "artifacts/1.1/preview"
     foreach ($project in 'Engine','Receiver','App') {
-        dotnet publish "src/MirrorDeck.$project" -r win-x64 --no-self-contained -c Release -o $dest
+        dotnet publish "src/MirrorDeck.$project" -r win-x64 --self-contained true -c Release -o $dest
         if ($LASTEXITCODE) { throw "Publish failed for $project" }
     }
     if (!$SkipNative) { & ./scripts/build-native.ps1 -SkipStage }
@@ -13,5 +13,8 @@ try {
         Copy-Item -LiteralPath "artifacts/native-x64/$file.dll" -Destination $dest -Force
     }
     Copy-Item -LiteralPath 'scripts/configure-firewall.ps1' -Destination $dest
+    Copy-Item -LiteralPath LICENSE, PRIVACY.md, SECURITY.md, THIRD_PARTY_NOTICES.md, THIRD-PARTY-NOTICES.md -Destination $dest
+    New-Item -ItemType Directory -Path "$dest/docs" -Force | Out-Null
+    Copy-Item -LiteralPath docs/TOOLS.md, docs/RELEASE-NOTES-1.1.0-beta.1.md, docs/TEST-REPORT-1.1.md -Destination "$dest/docs"
     Write-Output "Preview staged in $dest"
 } finally { Pop-Location }

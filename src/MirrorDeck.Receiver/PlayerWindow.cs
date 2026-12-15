@@ -57,7 +57,8 @@ internal sealed partial class PlayerWindow : Window
         preferences = PlayerPreferences.Load(trustStore.PlayerPreferencesPath);
         Topmost = preferences.Pinned;
 
-        Title = $"MirrorDeck · {deviceName}";
+        Title = $"Mirror Deck · {deviceName}";
+        if (TryFindResource("Brand") is System.Windows.Media.ImageSource brand) Icon = brand;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.CanResize;
         Background = Brushes.Black;

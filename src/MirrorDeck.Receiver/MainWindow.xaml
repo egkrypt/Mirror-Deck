@@ -325,7 +325,7 @@
                         <!-- ABOUT -->
                         <StackPanel x:Name="PanelAbout" Visibility="Collapsed">
                             <TextBlock Text="About Mirror Deck" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,8" />
-                            <TextBlock Text="Krypt Technologies · 1.0.0 beta 1 · GPL-3.0 · Windows x64"
+                            <TextBlock Text="Krypt Technologies · 1.1.0 beta 1 · GPL-3.0 · Windows x64"
                                        FontSize="13.5" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,16" />
                             <TextBlock FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,16"
                                        Text="Built with UxPlay core (GPL-3.0), FFmpeg 7.1.6 (LGPL-2.1+), OpenSSL 3 (Apache-2.0), libplist (LGPL-2.1+), Direct3D 11, WASAPI, and Windows Miracast. No account or telemetry. Optional Android tools download from GitHub." />

@@ -12,6 +12,9 @@ internal static partial class ThemeManager
     private const int DwmwaUseImmersiveDarkMode = 20;
     private const int DwmwaWindowCornerPreference = 33;
 
+    private const int DwmwaCaptionColor = 35;
+    private const int DwmwaTextColor = 36;
+
     public static bool IsReducedMotion => !SystemParameters.ClientAreaAnimation;
 
     public static bool IsDarkEffective(ThemePreference pref)
@@ -60,6 +63,19 @@ internal static partial class ThemeManager
         // Rounded corners on Windows 11 (DWMWCP_ROUND = 2)
         if (Environment.OSVersion.Version.Build >= 22000)
         {
+            // Keep system caption buttons, snapping and high contrast on the receiver.
+            int CaptionColor(string role)
+            {
+                if (SystemParameters.HighContrast || window.TryFindResource(role) is not SolidColorBrush brush)
+                    return -1; // DWMWA_COLOR_DEFAULT
+                var c = brush.Color;
+                return c.R | (c.G << 8) | (c.B << 16);
+            }
+            string palette = dark == 1 ? "Dark" : "Light";
+            int background = CaptionColor(palette + "AppBg");
+            int foreground = CaptionColor(palette + "TextPrimary");
+            _ = DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref background, sizeof(int));
+            _ = DwmSetWindowAttribute(hwnd, DwmwaTextColor, ref foreground, sizeof(int));
             int round = 2;
             _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref round, sizeof(int));
         }

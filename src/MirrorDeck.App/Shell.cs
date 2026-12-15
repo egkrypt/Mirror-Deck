@@ -1,7 +1,6 @@
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Styling;
 using System.Diagnostics;
 
@@ -10,6 +9,7 @@ namespace MirrorDeck.Desktop;
 public sealed partial class Shell : Window
 {
     private readonly ShellModel model;
+    private readonly RenderTargetBitmap brandMark = LoadBrand();
     private readonly Grid root = new();
     private string page = "Devices";
     private bool started;
@@ -36,6 +36,8 @@ public sealed partial class Shell : Window
         }
         poll.Tick += async (_, _) => await Scan();
         Title = T("App");
+        Icon = new WindowIcon(brandMark);
+        Closed += (_, _) => brandMark.Dispose();
         smart = smoke || !Platform.Available ? false : null;
         Width = 1080; Height = 780; MinWidth = 840; MinHeight = 540;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -103,12 +105,36 @@ public sealed partial class Shell : Window
         foreach (var name in new[] { "Devices", "Settings", "History", "VR", "Android" })
         {
             Go(name);
+            if (name == "VR")
+            {
+                var initial = Selected;
+                profile.SelectedItem = Headset.Profiles.Single(p => p.Transport == "AirPlay");
+                if (adbOptions.IsVisible || start.IsEnabled != Platform.Available) throw new InvalidOperationException("AirPlay profile");
+                profile.SelectedItem = initial;
+                streaming.IsChecked = true;
+                var original = Settings.Preset;
+                SelectPreset(QualityPreset.Quality);
+                if (streaming.IsChecked != true || Selected != initial) throw new InvalidOperationException("Lost options");
+                SetPerformance(original);
+                streaming.IsChecked = false;
+            }
             await Task.Delay(180);
             var output = Environment.GetEnvironmentVariable("MIRRORDECK_UI_TEST_OUTPUT");
             if (output == null) continue;
             using var image = new RenderTargetBitmap(new PixelSize((int)Bounds.Width, (int)Bounds.Height));
             image.Render(this);
             image.Save(Path.Combine(output, name + ".png"), new PngBitmapEncoderOptions());
+        }
+        Width = MinWidth;
+        Height = MinHeight;
+        Settings.Theme = ThemePreference.Light;
+        Go("Devices");
+        await Task.Delay(220);
+        if (Environment.GetEnvironmentVariable("MIRRORDECK_UI_TEST_OUTPUT") is { } folder)
+        {
+            using var snapshot = new RenderTargetBitmap(new PixelSize((int)Bounds.Width, (int)Bounds.Height));
+            snapshot.Render(this);
+            snapshot.Save(Path.Combine(folder, "Small.png"), new PngBitmapEncoderOptions());
         }
         if (Platform.CustomTitleBar)
         {
@@ -178,6 +204,11 @@ public sealed partial class Shell : Window
     private void Go(string target)
     {
         if (session != null || busy || discovery?.Temporary == true) { Notify("Busy"); return; }
+        if (target != page)
+        {
+            serial = null;
+            if (target is not ("Android" or "VR")) preferred = null;
+        }
         page = target;
         scroller.Offset = default;
         Refresh();
@@ -185,6 +216,7 @@ public sealed partial class Shell : Window
 
     private void Refresh()
     {
+        if (lifetime.IsCancellationRequested) return;
         Application.Current!.RequestedThemeVariant = Settings.Theme switch
         {
             ThemePreference.Dark => ThemeVariant.Dark, ThemePreference.Light => ThemeVariant.Light, _ => ThemeVariant.Default
@@ -197,7 +229,7 @@ public sealed partial class Shell : Window
         root.RowDefinitions = new(Platform.CustomTitleBar ? "40,*" : "0,*");
         if (Platform.CustomTitleBar) root.Children.Add(TitleBar());
         var side = new DockPanel { Background = Surface, LastChildFill = true, Margin = new(0, 0, 1, 0) };
-        var perf = PerformanceFlyout();
+        perf = PerformanceFlyout();
         DockPanel.SetDock(perf, Dock.Bottom);
         side.Children.Add(perf);
         var nav = Stack();
@@ -250,8 +282,9 @@ public sealed partial class Shell : Window
             Child = new ScrollViewer { Content = Stack(Split(Label(title, Heading, true), close), body) }
         };
         drawer = new Border { Background = new SolidColorBrush(Colors.Black, .5), Child = panel };
-        Grid.SetRowSpan(drawer, 2);
-        foreach (var item in root.Children) item.IsEnabled = false;
+        Grid.SetRow(drawer, 1);
+        foreach (var item in root.Children)
+            if (Grid.GetRow(item) == 1) item.IsEnabled = false;
         root.Children.Add(drawer);
         close.Focus();
     }

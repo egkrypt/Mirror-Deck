@@ -1,5 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+. "$PSScriptRoot/dev-env.ps1"
 Push-Location $root
 try {
     Write-Output "=== 1. Build x64 & ARM64 .NET projects ==="
@@ -50,6 +51,14 @@ try {
     Get-Content $recReport
     if ($p2.ExitCode -ne 0) { throw "Recovery test failed" }
 
+    & .\.dotnet\dotnet.exe run --project tests/MirrorDeck.WindowTests -c Release
+    if ($LASTEXITCODE) { throw 'Player checks failed' }
+    & ./scripts/stage-preview.ps1 -SkipNative
+    $preview = Join-Path $root 'artifacts/1.1/preview/MirrorDeck.App.exe'
+    foreach ($argsList in @('--smoke', '--smoke --linux-layout')) {
+        $test = Start-Process -FilePath $preview -ArgumentList $argsList -WindowStyle Hidden -PassThru
+        if (!$test.WaitForExit(35000) -or $test.ExitCode -ne 0) { throw "Desktop smoke failed $argsList" }
+    }
     Write-Output "`nALL AUTOMATED CHECKS PASSED."
 } finally {
     Pop-Location

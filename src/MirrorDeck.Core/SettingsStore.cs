@@ -5,6 +5,7 @@ namespace MirrorDeck.Core;
 
 public sealed class AppSettings
 {
+    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
     public string DisplayName { get; set; } = Environment.MachineName;
     public bool GuideDismissed { get; set; }
     public bool StartWithWindows { get; set; }
@@ -143,6 +144,10 @@ public sealed class SettingsStore : ISettingsStore
                         loaded.DisplayName = Environment.MachineName;
                     // Old troubleshooting overrides persisted indefinitely, even after upgrades.
                     if (loaded.SettingsVersion == 0) loaded.ForceSoftwareDecode = false;
+                    if (!Enum.IsDefined(loaded.Preset)) loaded.Preset = QualityPreset.Balanced;
+                    if (!Enum.IsDefined(loaded.Theme)) loaded.Theme = ThemePreference.Dark;
+                    loaded.AdbPath ??= "";
+                    loaded.ScrcpyPath ??= "";
                     loaded.RequireApproval = true;
                     if (loaded.AirPlayPinMode == AirPlayPinMode.Off) loaded.AirPlayPinMode = AirPlayPinMode.FirstTime;
                     return loaded;
