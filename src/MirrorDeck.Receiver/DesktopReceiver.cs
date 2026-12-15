@@ -84,46 +84,11 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.UpdateAudioOnlyPreferenceAsync(audioOnlyEnabled)).Task.Unwrap();
     }
 
-    public async Task TogglePlayerVisibility()
+    public async Task SendViewerCommandAsync(Guid runId, ViewerCommand command)
     {
+        if (finished.Task.IsCompleted) return;
         var window = await ready.Task;
-        await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerVisibility);
-    }
-
-    public async Task TogglePlayerFullscreen()
-    {
-        var window = await ready.Task;
-        await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerFullscreen);
-    }
-
-    public async Task TriggerPlayerScreenshot()
-    {
-        var window = await ready.Task;
-        await window.Dispatcher.InvokeAsync(window.TriggerLivePlayerScreenshot);
-    }
-
-    public async Task TogglePlayerRecording()
-    {
-        var window = await ready.Task;
-        await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerRecording);
-    }
-
-    public async Task RotateLivePlayer()
-    {
-        var window = await ready.Task;
-        await window.Dispatcher.InvokeAsync(window.RotateLivePlayerWindow);
-    }
-
-    public async Task ToggleLivePlayerMute()
-    {
-        var window = await ready.Task;
-        await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerAudioMute);
-    }
-
-    public async Task TogglePlayerCleanFeed()
-    {
-        var window = await ready.Task;
-        await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerCleanFeedAsync).Task.Unwrap();
+        await window.Dispatcher.InvokeAsync(() => window.HandleViewerCommandAsync(runId, command)).Task.Unwrap();
     }
 
     public async Task ApplyCleanFeedSettings(int width, int height, CleanFeedChroma chroma)
@@ -187,12 +152,6 @@ public sealed class DesktopReceiver
     {
         var window = await ready.Task;
         await window.Dispatcher.InvokeAsync(() => window.ApplyTargetMonitorPreferenceAsync(monitorId)).Task.Unwrap();
-    }
-
-    public async Task DisconnectActive()
-    {
-        var window = await ready.Task;
-        await window.Dispatcher.InvokeAsync(window.DisconnectActiveSessionFromTrayAsync).Task.Unwrap();
     }
 
     public async Task Shutdown()
@@ -437,25 +396,46 @@ public partial class MainWindow
         }
     }
 
-    internal void ToggleLivePlayerVisibility()
+    // A menu can stay open across a reconnect. Resolve the run on the WPF
+    // dispatcher immediately before touching the viewer, even for Disconnect.
+    internal Task HandleViewerCommandAsync(Guid runId, ViewerCommand command)
     {
-        if (activePlayer == null) return;
-        if (activePlayer.IsWindowVisible) activePlayer.HideDevice();
-        else activePlayer.RestoreDevice();
+        if (closing) return Task.CompletedTask;
+        if (android?.OwnsRun(runId) == true)
+        {
+            if (command == ViewerCommand.Disconnect) android.Close();
+            else if (command == ViewerCommand.Visibility) android.Activate();
+            return Task.CompletedTask;
+        }
+        bool wired = wiredCaptureWindow?.LiveSession?.RunId == runId;
+        var target = wired ? wiredCaptureWindow!.LiveSession : live;
+        if (target == null || target.RunId != runId || !target.IsCurrent) return Task.CompletedTask;
+        if (command == ViewerCommand.Disconnect)
+        {
+            if (!wired) return DisconnectActiveSessionAsync();
+            wiredCaptureWindow!.Close();
+            return Task.CompletedTask;
+        }
+        if (target.Window is not { } player) return Task.CompletedTask;
+        switch (command)
+        {
+            case ViewerCommand.Visibility:
+                if (player.IsWindowVisible) player.HideDevice();
+                else player.RestoreDevice();
+                break;
+            case ViewerCommand.Fullscreen:
+                if (!player.IsWindowVisible) player.RestoreDevice();
+                player.ToggleFullscreen();
+                break;
+            case ViewerCommand.Screenshot: player.TriggerScreenshot(); break;
+            case ViewerCommand.Recording: player.ToggleRecording(); break;
+            case ViewerCommand.Rotate: player.Rotate90(); break;
+            case ViewerCommand.Mute: player.ToggleMute(); break;
+            case ViewerCommand.CleanFeed when !wired: return ToggleCleanFeedAsync();
+        }
+        return Task.CompletedTask;
     }
 
-    internal void ToggleLivePlayerFullscreen()
-    {
-        if (activePlayer == null) return;
-        if (!activePlayer.IsWindowVisible) activePlayer.RestoreDevice();
-        activePlayer.ToggleFullscreen();
-    }
-
-    internal void TriggerLivePlayerScreenshot() => activePlayer?.TriggerScreenshot();
-    internal void ToggleLivePlayerRecording() => activePlayer?.ToggleRecording();
-    internal void RotateLivePlayerWindow() => activePlayer?.Rotate90();
-    internal void ToggleLivePlayerAudioMute() => activePlayer?.ToggleMute();
-    internal Task ToggleLivePlayerCleanFeedAsync() => ToggleCleanFeedAsync();
     internal async Task ApplyCleanFeedPreferencesAsync(int width, int height, CleanFeedChroma chroma)
     {
         var (w, h) = CleanFeedOptions.NormalizeResolution(width, height);
@@ -613,7 +593,6 @@ public partial class MainWindow
         SyncQualityUiFromSettings();
         await ApplyQualityAndRestartIfNeededAsync(restartAirPlay);
     }
-    internal Task DisconnectActiveSessionFromTrayAsync() => DisconnectActiveSessionAsync();
 
     internal async Task FinishDesktop()
     {

@@ -593,7 +593,11 @@ public sealed partial class Shell : Window
     internal void TrayOpenAndroid() { ShowFromTray(); Go("Android"); }
     internal void TrayOpenFixConnection() { ShowFromTray(); FixConnection(false); }
     internal void TrayOpenSettings() { ShowFromTray(); Go("Settings"); }
-    internal void TrayCheckUpdates() { ShowFromTray(); Go("Settings"); }
+    internal void TrayCheckUpdates()
+    {
+        ShowFromTray();
+        Details(T("CheckUpdate"), UpdatePanel(checkNow: true));
+    }
 
     internal void TrayOpenAbout()
     {
@@ -670,14 +674,26 @@ public sealed partial class Shell : Window
         catch { Notify("Failed"); }
     }
 
+    internal bool CanManageMedia(SessionInfo info) =>
+        info.Kind is SessionKind.AirPlay or SessionKind.Miracast or SessionKind.Hdmi ||
+        activeCasts.ContainsKey(info.RunId);
+
+    private async Task SendReceiverCommandAsync(SessionInfo info, ViewerCommand command)
+    {
+#if WINDOWS
+        if (receiver == null || sessions.Get(info.RunId) == null) return;
+        try { await receiver.SendViewerCommandAsync(info.RunId, command); }
+        catch (OperationCanceledException) { }
+        catch { if (!shutdown) Notify("Failed"); }
+#else
+        await Task.CompletedTask;
+#endif
+    }
+
     internal async void TrayToggleSessionWindow(SessionInfo info)
     {
-        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
-        {
-#if WINDOWS
-            if (receiver != null) await receiver.TogglePlayerVisibility();
-#endif
-        }
+        if (!activeCasts.ContainsKey(info.RunId))
+            await SendReceiverCommandAsync(info, ViewerCommand.Visibility);
         else if (activeCasts.TryGetValue(info.RunId, out var entry) && entry.Session.Window is { } viewer)
         {
             if (viewer.IsVisible) viewer.Hide();
@@ -688,12 +704,8 @@ public sealed partial class Shell : Window
 
     internal async void TrayToggleSessionFullscreen(SessionInfo info)
     {
-        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
-        {
-#if WINDOWS
-            if (receiver != null) await receiver.TogglePlayerFullscreen();
-#endif
-        }
+        if (!activeCasts.ContainsKey(info.RunId))
+            await SendReceiverCommandAsync(info, ViewerCommand.Fullscreen);
         else if (activeCasts.TryGetValue(info.RunId, out var entry) && entry.Session.Window is { } viewer)
         {
             viewer.Restore();
@@ -703,12 +715,8 @@ public sealed partial class Shell : Window
 
     internal async void TrayScreenshotSession(SessionInfo info)
     {
-        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
-        {
-#if WINDOWS
-            if (receiver != null) await receiver.TriggerPlayerScreenshot();
-#endif
-        }
+        if (!activeCasts.ContainsKey(info.RunId))
+            await SendReceiverCommandAsync(info, ViewerCommand.Screenshot);
         else if (activeCasts.TryGetValue(info.RunId, out var entry) && tools != null)
         {
             if (await CaptureSessionScreenshotAsync(entry) is { } file)
@@ -722,13 +730,9 @@ public sealed partial class Shell : Window
 
     internal async void TrayToggleSessionRecording(SessionInfo info)
     {
-        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
-        {
-#if WINDOWS
-            if (receiver != null) await receiver.TogglePlayerRecording();
-#endif
-        }
-        else if (activeCasts.ContainsKey(info.RunId))
+        if (!activeCasts.ContainsKey(info.RunId))
+            await SendReceiverCommandAsync(info, ViewerCommand.Recording);
+        else
         {
             await RestartCastWithAsync(info.RunId, e =>
             {
@@ -742,13 +746,9 @@ public sealed partial class Shell : Window
 
     internal async void TrayRotateSession(SessionInfo info)
     {
-        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
-        {
-#if WINDOWS
-            if (receiver != null) await receiver.RotateLivePlayer();
-#endif
-        }
-        else if (activeCasts.ContainsKey(info.RunId))
+        if (!activeCasts.ContainsKey(info.RunId))
+            await SendReceiverCommandAsync(info, ViewerCommand.Rotate);
+        else
         {
             await RestartCastWithAsync(info.RunId, e =>
                 (e.Request with { Rotation = (e.Request.Rotation + 90) % 360 }, e.Preset));
@@ -757,13 +757,9 @@ public sealed partial class Shell : Window
 
     internal async void TrayToggleSessionMute(SessionInfo info)
     {
-        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
-        {
-#if WINDOWS
-            if (receiver != null) await receiver.ToggleLivePlayerMute();
-#endif
-        }
-        else if (activeCasts.ContainsKey(info.RunId))
+        if (!activeCasts.ContainsKey(info.RunId))
+            await SendReceiverCommandAsync(info, ViewerCommand.Mute);
+        else
         {
             await RestartCastWithAsync(info.RunId, e =>
                 (e.Request with { Audio = !e.Request.Audio }, e.Preset));
@@ -853,24 +849,16 @@ public sealed partial class Shell : Window
 
     internal async void TrayToggleSessionCleanFeed(SessionInfo info)
     {
-        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
-        {
-#if WINDOWS
-            if (receiver != null) await receiver.TogglePlayerCleanFeed();
-#endif
-        }
+        if (!activeCasts.ContainsKey(info.RunId))
+            await SendReceiverCommandAsync(info, ViewerCommand.CleanFeed);
         RefreshTray();
     }
 
     internal async void TrayDisconnectSession(SessionInfo info)
     {
-        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
-        {
-#if WINDOWS
-            if (receiver != null) await receiver.DisconnectActive();
-#endif
-        }
-        else if (activeCasts.ContainsKey(info.RunId))
+        if (!activeCasts.ContainsKey(info.RunId))
+            await SendReceiverCommandAsync(info, ViewerCommand.Disconnect);
+        else
         {
             await StopCastAsync(info.RunId);
         }

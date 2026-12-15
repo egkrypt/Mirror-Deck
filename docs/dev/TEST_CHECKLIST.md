@@ -188,6 +188,9 @@ Record the exact revision, platform, source model, connection type and observed 
 ## M2
 
 - [x] `MultiDeviceTests` verified `GridLayoutMath.ComputeTiles` across `auto`, `1x2`, `2x2`, and `focusStrip` presets for `0..5` sessions with zero overlaps and strict container bounds. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- [x] Windows player test with a simulated HDMI session verified hide, restore, stale command rejection and disconnect by session ID. No physical capture card was used.
+- [ ] Run HDMI and Android together. Hide and restore HDMI from the tray, try mute, rotation, screenshot and recording, then disconnect it. Confirm Android is unaffected. Reconnect HDMI and check that an old menu cannot close the new player. Try **Disconnect all** from the grid.
+- [ ] With startup checks off, use **Check for updates** once from the tray. Check the result or offline message, then confirm startup checks remain off after restart.
 - [ ] While 2+ devices are casting, open **Open session grid** from Devices, Android/VR, or the system tray; test **Auto grid**, **1×2 split**, **2×2 grid**, **Focus + strip** (plus **Focus**), **Tile separate windows**, and per-tile Show/Fullscreen/Screenshot/Disconnect buttons.
 
 ## M3

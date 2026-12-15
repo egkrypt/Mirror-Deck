@@ -1,6 +1,7 @@
 namespace MirrorDeck.Core;
 
 public enum SessionKind { AirPlay, Miracast, Android, Headset, Hdmi }
+public enum ViewerCommand { Visibility, Fullscreen, Screenshot, Recording, Rotate, Mute, CleanFeed, Disconnect }
 public enum SessionState { Starting, Connected, Stopping }
 public enum RecordingState { Off, Requested, Active }
 

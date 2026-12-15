@@ -18,6 +18,7 @@ internal partial class AndroidWindow : Window
     private readonly CancellationTokenSource lifetime = new();
     internal SessionManager Sessions { get; init; } = new();
     private Session<Process>? cast;
+    internal bool OwnsRun(Guid runId) => cast?.RunId == runId;
     private Process? session => cast?.Window;
     private bool controlling;
     private string? moviePath;

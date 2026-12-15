@@ -23,13 +23,10 @@ public sealed partial class Shell
 
     internal async void DisconnectAllSessionsFromUi()
     {
-        if (HasReceiver && appleState is "Connected" or "Ready")
-        {
-#if WINDOWS
-            try { await receiver!.DisconnectActive(); }
-            catch { }
-#endif
-        }
+        var snapshot = sessions.Active;
+        foreach (var info in snapshot)
+            if (!activeCasts.ContainsKey(info.RunId))
+                await SendReceiverCommandAsync(info, ViewerCommand.Disconnect);
         await StopAllSessionsAsync();
         RefreshTray();
     }
@@ -197,7 +194,7 @@ public sealed partial class Shell
 
         private Border BuildTile(SessionInfo session, TileRect rect)
         {
-            bool isReceiver = session.Kind is SessionKind.AirPlay or SessionKind.Miracast;
+            bool isReceiver = session.Kind is SessionKind.AirPlay or SessionKind.Miracast or SessionKind.Hdmi;
             string iconKey = session.Kind switch
             {
                 SessionKind.AirPlay => "AirPlay",
@@ -243,15 +240,18 @@ public sealed partial class Shell
             if (SelectedPreset == "focusStrip" && !rect.IsFocus)
                 AddAction(T("FocusTile"), () => { focusedRunId = session.RunId; RefreshSessions(); });
 
-            AddAction(T("ShowPlayer"), () => owner.TrayToggleSessionWindow(session));
+            AddAction(T("TrayShowHide"), () => owner.TrayToggleSessionWindow(session), enabled: isReceiver || owner.HasEmbeddedViewer(session));
             AddAction(T("Fullscreen"), () => owner.TrayToggleSessionFullscreen(session), enabled: isReceiver || owner.HasEmbeddedViewer(session));
-            AddAction(T("RotateSessionBtn"), () => owner.TrayRotateSession(session));
-            AddAction(T(session.Options.Muted ? "UnmuteSessionBtn" : "MuteSessionBtn"), () => owner.TrayToggleSessionMute(session));
-            if (!isReceiver)
-                AddAction(T("CycleQualityBtn"), () => owner.TrayCycleSessionQuality(session));
-            AddAction(T("TrayScreenshot"), () => owner.TrayScreenshotSession(session));
-            bool rec = session.Recording != RecordingState.Off;
-            AddAction(T(rec ? "TrayStopRecording" : "TrayStartRecording"), () => owner.TrayToggleSessionRecording(session));
+            if (owner.CanManageMedia(session))
+            {
+                AddAction(T("RotateSessionBtn"), () => owner.TrayRotateSession(session));
+                AddAction(T(session.Options.Muted ? "UnmuteSessionBtn" : "MuteSessionBtn"), () => owner.TrayToggleSessionMute(session));
+                if (!isReceiver)
+                    AddAction(T("CycleQualityBtn"), () => owner.TrayCycleSessionQuality(session));
+                AddAction(T("TrayScreenshot"), () => owner.TrayScreenshotSession(session));
+                bool rec = session.Recording != RecordingState.Off;
+                AddAction(T(rec ? "TrayStopRecording" : "TrayStartRecording"), () => owner.TrayToggleSessionRecording(session));
+            }
             AddAction(T("CastEnd"), () => owner.TrayDisconnectSession(session), primary: true);
 
             return new Border

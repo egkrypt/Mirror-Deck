@@ -13,6 +13,7 @@ internal sealed partial class WiredCaptureWindow : Window
     private readonly AppSettings settings;
     internal SessionManager Sessions { get; init; } = new();
     private Session<PlayerWindow>? live;
+    internal Session<PlayerWindow>? LiveSession => live;
     private PlayerWindow? preview => live?.Window;
     private void OnShowPreview(object sender, RoutedEventArgs e) => preview?.RestoreDevice();
     private EngineHost? engine;

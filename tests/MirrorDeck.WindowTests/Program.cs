@@ -33,7 +33,9 @@ class Check
         var theme = typeof(App).Assembly.GetType("MirrorDeck.App.ThemeManager");
         void Apply(ThemePreference preference) => theme.GetMethod("ApplyToApp").Invoke(null, [preference]);
         Apply(ThemePreference.Light);
-        var win = new MainWindow(st, new AppSettings { DisplayName = "Living room", AirPlayEnabled = false }, false);
+        var sessions = new SessionManager();
+        var win = new MainWindow(st, new AppSettings { DisplayName = "Living room", AirPlayEnabled = false },
+            false, sharedSessions: sessions);
         win.ShowInTaskbar = false;
         win.WindowStartupLocation = WindowStartupLocation.Manual;
         win.Left = -12000;
@@ -47,6 +49,35 @@ class Check
                await Task.Delay(1600);
                var type = typeof(App).Assembly.GetType("MirrorDeck.App.PlayerWindow");
                Window Make() => (Window)Activator.CreateInstance(type, "test", "Tablet", "AirPlay", trust, .5f, false);
+               // Exercise the dispatcher target with an actual WPF window but no capture hardware.
+               // The input picker stays unloaded to avoid enumerating cameras.
+               const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+               var captureField = typeof(MainWindow).GetField("wiredCaptureWindow", privateInstance);
+               var picker = (Window)Activator.CreateInstance(captureField.FieldType, root, trust, new AppSettings());
+               captureField.SetValue(win, picker);
+               var start = typeof(SessionManager).GetMethod(nameof(SessionManager.TryStart)).MakeGenericMethod(type);
+               var session = start.Invoke(sessions, ["mock", SessionKind.Hdmi, "Test input", new SessionOptions(), false]);
+               var runId = sessions.Active.Single().RunId;
+               var command = typeof(MainWindow).GetMethod("HandleViewerCommandAsync", privateInstance);
+               Task Send(Guid id, ViewerCommand action) => (Task)command.Invoke(win, [id, action]);
+               var wired = Make();
+               wired.ShowInTaskbar = false;
+               wired.WindowStartupLocation = WindowStartupLocation.Manual;
+               wired.Left = -12000;
+               session.GetType().GetProperty("Window").SetValue(session, wired);
+               picker.GetType().GetField("live", privateInstance).SetValue(picker, session);
+               wired.Show();
+               await Task.Delay(120);
+               await Send(Guid.NewGuid(), ViewerCommand.Disconnect);
+               if (!wired.IsVisible || sessions.Count != 1) throw new Exception("Stale disconnect affected the live viewer");
+               await Send(runId, ViewerCommand.Visibility);
+               if (wired.IsVisible) throw new Exception("Capture hide failed");
+               await Send(runId, ViewerCommand.Visibility);
+               if (!wired.IsVisible) throw new Exception("Capture restore failed");
+               await Send(runId, ViewerCommand.Disconnect);
+               if (wired.IsVisible || sessions.Count != 0 || !win.IsVisible) throw new Exception("Capture disconnect scope");
+               captureField.SetValue(win, null);
+               Console.WriteLine("HDMI viewer routing, stale command rejection and scoped disconnect OK");
                var pl = Make();
                pl.ShowInTaskbar = false;
                pl.WindowStartupLocation = WindowStartupLocation.Manual;

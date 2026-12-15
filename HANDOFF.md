@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 22:19 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 58b36fd fix(media): make recording and screenshot filenames portable across Linux and Windows (before this entry)
+Last updated: 2026-12-15 22:26 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 427da75 fix(customize): restrict image paths and validate profile files before writes and deletion (before this entry)
 
 ## Resume here
-- Current task: D3 — hosted package verification — PARTIAL
-- Exact next step: Follow the newest CI jobs for dev/1.2-beta after the C5 fix. Check the Windows package stage and review any failures by job. Run a final local preview and the hardware checklist with the owner.
+- Current task: D3 — validate final preview and packages — PARTIAL
+- Exact next step: Check the tray fix on both hosted runners. Run from a clean clone and record the final preview path, remaining hardware tests and Wiki setup.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -54,7 +54,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | A3 | Theme tokens | DONE (not tested on real device) | ThemeTokens.cs, Design.cs, WindowChrome.cs, AndroidViewer.cs, ThemeManager.cs, App.xaml, PlayerOverlayWindow.xaml, ThemeTests.cs. OS High Contrast & live receiver theme switch pending manual check. |
 | A4 | Private logs | DONE (not tested on real device) | AppLog.cs, MainWindow.xaml.cs, ShellModel.cs, Shell.cs, Receiving.cs, Sessions.cs, Preferences.cs, LogTests.cs. Manual "Open logs folder" & live receiver log review pending. |
 | A5 | Shortcut registry | DONE (not tested on real device) | HotkeyManager.cs, SettingsStore.cs, PlayerWindow.cs, PlayerOverlayWindow.xaml/.cs, AndroidWindow.xaml.cs, AndroidViewer.cs, Preferences.cs, HotkeyTests.cs, WindowTests. Manual Settings capture & phone control-mode typing pending. |
-| T1 | Tray and jump list | DONE (not tested on real device) | TrayMenuModel.cs, TrayController.cs, TaskbarJumpList.cs, DesktopReceiver.cs, Shell.cs, Preferences.cs, TrayTests.cs. Manual tray click, jump list & close-to-tray notice checks pending. |
+| T1 | Tray and jump list | DONE (not tested on real device) | TrayController.cs, Shell.cs, DesktopReceiver.cs, WindowTests. Tray update check now runs once. Check real tray clicks, jump list, notice and hardware. |
 | F1 | Fix connection | DONE (not tested on real device) | ConnectionDiagnostics.cs, NetworkDiagnostics.cs, ConnectionHelp.cs, Devices.cs, ConnectionDiagnosticsTests.cs. Manual UAC firewall add/undo, public profile switch & Copy report checks pending. |
 | V1 | Viewer toolbar | DONE (not tested on real device) | ViewerTools.cs, video_renderer.cpp, PlayerWindow.cs, PlayerOverlayWindow.xaml/.cs, SettingsStore.cs, DeviceSettings.cs, Preferences.cs, WindowTests. Real-stream 1:1 visual & docking check pending. |
 | V2 | Screenshots | DONE (not tested on real device) | MediaPaths.cs, SettingsStore.cs, Preferences.cs, Shell.cs, Sessions.cs, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, MainWindow.xaml.cs, MediaPathsTests.cs, WindowTests. Real-device PNG save, Open folder & clipboard paste pending. |
@@ -77,7 +77,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | C5 | Import and reload | DONE (not tested on real device) | CustomizeStore.cs, CustomizePage.cs, Shell.cs, Strings.json, CustomizeTests.cs. Supports JSON Import/Export, Open folder, debounced FileSystemWatcher hot-reload, remote-URL/size guards, and Default fallback + diagnostics banner; GUI picker & external edit watch check pending. |
 | C6 | Live application | DONE (not tested on real device) | TrayMenuModel.cs, Design.cs, Shell.cs, Devices.cs, TrayController.cs, CustomizePage.cs, AndroidViewer.cs, ThemeManager.cs, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, DesktopReceiver.cs. Live switches themes/layouts across Avalonia main shell, tray menus, Android viewer, and WPF receiver + Win11 backdrop/compact header without restart; interactive multi-window visual check pending. |
 | M1 | Concurrent devices | DONE (not tested on real device) | SessionManager.cs, Processes.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Receiving.cs, CustomizePage.cs, Preferences.cs, TrayController.cs, SessionTests.cs, docs/dev/research/multi-airplay.md. Supports concurrent Android/VR serials alongside AirPlay/Miracast while rejecting duplicate DeviceId and AirPlay+Miracast conflicts; multi-AirPlay single-engine constraint documented; physical multi-phone hardware run pending. |
-| M2 | Grid | PARTIAL | SessionGridWindow.cs arranges control cards and separate Android windows. No live video in the tiles. Physical validation pending. |
+| M2 | Grid | PARTIAL | SessionGridWindow.cs targets casts by run ID including HDMI. Control tiles and separate Android windows only. No live composite. Physical multi-device testing pending. |
 | M3 | Per-session options | DONE (not tested on real device) | SessionManager.cs, Casting.cs (Core + App), DesktopReceiver.cs, Sessions.cs, SessionGridWindow.cs, Shell.cs, TrayController.cs, Strings.json, MultiDeviceTests.cs. Per-session quality preset override (`CastRequest.FromPreset`), initial & live 90° rotation (`--display-orientation`), mute/unmute, and independent per-device MP4 recording across active session cards, grid tiles, and tray submenus; physical multi-device test pending. |
 | N1 | History and reconnect | DONE (not tested on real device) | SettingsStore.cs, SessionHistory.cs, AndroidExtras.cs, Devices.cs, Casting.cs, Sessions.cs, Preferences.cs, Strings.json, AndroidExtrasTests.cs. Connection history shows sanitized device model + quick Open Android action; opt-in `AutoReconnectKnownAndroid` re-arms only after disconnect/unplug via `AutoReconnectTracker`; real USB/Wi-Fi plug-in test pending. |
 | N2 | Wireless pairing and QR | DONE (not tested on real device) | QrCodeGenerator.cs, AndroidExtras.cs, Discovery.cs, Casting.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Generates ISO/IEC 18004 Version 4-M `WIFI:T:ADB;S:...;P:...;;` QR code alongside 6-digit code pairing, polls `adb mdns services` on private Wi-Fi, and pairs via stdin `adb pair`; physical Android 11+ camera scan check pending. |
@@ -95,7 +95,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | Z4 | Audio return research | DONE (verified) | Research only in docs/dev/research/pc-audio-to-phone.md. No return channel. |
 | D1 | Features | DONE (not tested on real device) | README, FEATURES, actual Windows UI screenshots and first-run decline, welcome and Features smoke. Hardware results pending. |
 | D2 | Wiki | PARTIAL | 38 Wiki source files validated. GitHub Wiki unavailable. See Needs the user. |
-| D3 | Release | PARTIAL | Version, CI, changelog, preview and release notes prepared. Pending owner acceptance, hosted packaging, tag, final hashes, installation and publication. |
+| D3 | Release | PARTIAL | Version, CI, changelog, preview and notes prepared. Windows and Linux packaging passed at 427da75. Pending final CI, owner tests, tag, hashes, installation and publication. |
 
 ## Decisions (what, why, source)
 - The new brief supersedes the previous development branch and authorizes development pushes. Started at origin/main bd58690 then fast-forwarded the new branch to local 0adc0e5 to keep 1.1. Preserve main, old tags and release assets. Existing approval and hardware evidence still matter for release quality.
@@ -157,6 +157,10 @@ gh run list --workflow ci.yml --event workflow_dispatch --limit 5
 The workflow creates a draft prerelease only after the tagged builds, smoke tests, six-file inventory, SHA-256 checks and attestations succeed. Inspect the exact run with `gh run watch <run-id> --exit-status`. Test the actual installer in a clean Windows environment and review the draft assets, signing and Linux behavior with the owner. Never publish failed builds. The owner can publish the reviewed prerelease from GitHub. Do not move tags or replace assets.
 
 ## Session log (newest first)
+### 2026-12-15 22:26 — Codex
+- Did: T1/M2 follow-up. The tray and grid resolve a receiver session ID on the WPF dispatcher before acting. HDMI can be controlled independently, stale commands are ignored, Disconnect all includes wired sessions and unavailable controls are disabled. Check for updates now makes a single explicit check. Updated the Wiki, hardware steps and privacy text for history, filenames and update traffic.
+- Verified how: Release solution, Core and App tests passed. Windows WindowTests used a real WPF player and a simulated HDMI session to check hide, restore, rejection of stale commands and targeted disconnect. Wiki and version validation passed. [CI for 427da75](https://github.com/egkrypt/Mirror-Deck/actions/runs/49625849042) built and uploaded both packages before the tray change.
+- Not done / left: Real capture card plus phone, manual tray and update tests, live grid video. No release actions.
 ### 2026-12-15 22:19 — Codex
 - Did: Reviewed C5 imports and profile deletion. Added shared validation before profile save or delete, reserved-name checks, bounded JSON reads, unique temporary files and friendly errors. The image loader now rejects network and device path syntax before file access and skips Windows mapped network drives and linked paths. Updated schemas and sharing notes. Ordinary paths on network-mounted Linux directories are still possible.
 - Verified how: Solution Release build, Core and App tests and Wiki schema checks passed. Regression checks cover network syntax without making a network request, invalid IDs, file preservation, size limits and write errors. GitHub Ubuntu CI at 58b36fd also passed the earlier media filename fix, all Linux packages and Xvfb smoke. It uploaded packages-Linux. See the checklist.

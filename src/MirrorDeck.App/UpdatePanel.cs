@@ -4,7 +4,7 @@ public sealed partial class Shell
 {
     private readonly IUpdateService updates = new UpdateService();
 
-    private Control UpdatePanel()
+    private Control UpdatePanel(bool checkNow = false)
     {
         var autoCheck = Toggle("AutoCheckUpdates", Settings.AutoCheckUpdates);
         autoCheck.IsCheckedChanged += (_, _) =>
@@ -17,7 +17,7 @@ public sealed partial class Shell
         beta.IsCheckedChanged += (_, _) => { Settings.BetaUpdates = beta.IsChecked == true; TrySave(); };
         var result = Stack();
         Button? check = null;
-        check = ActionButton(T("CheckUpdate"), async () =>
+        async Task CheckAsync()
         {
             result.Children.Clear();
             result.Children.Add(Label(T("Checking")));
@@ -41,7 +41,9 @@ public sealed partial class Shell
             }
             catch { result.Children.Clear(); result.Children.Add(Label(T("UpdateFailed"))); }
             finally { check!.IsEnabled = beta.IsEnabled = true; }
-        });
+        }
+        check = ActionButton(T("CheckUpdate"), async () => await CheckAsync());
+        if (checkNow) _ = CheckAsync();
         return Card(Stack(Label(T("Updates") + " · " + UpdateService.Current, Heading, true),
             autoCheck, Label(T("AutoCheckUpdatesHint"), Caption, false, Sub), beta, check, result));
     }

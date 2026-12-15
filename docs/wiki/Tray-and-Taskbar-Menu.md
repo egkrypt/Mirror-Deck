@@ -8,6 +8,14 @@ Mirror Deck runs a single tray icon shared across Windows and Linux:
 - **Tools:** Open **Fix connection**, **Open recordings folder**, or **Open screenshots folder**.
 - **Appearance:** Live switch between System/Dark/Light and any preset or custom Theme (`Display`) or Layout (`Layout`) without restarting.
 
+## Choosing a player
+
+Open the device submenu for the cast you want to change. On Windows this includes HDMI capture. After a reconnect, reopen the menu to target the new session. **Disconnect** ends one cast. **Disconnect all** in the session grid ends all current casts.
+
+When scrcpy owns its own window, use its native window controls. Mirror Deck disables unavailable actions. The separate Windows clean feed is for AirPlay and Miracast.
+
+Choose **Check for updates** to contact GitHub once. This leaves your startup check preference unchanged.
+
 ## Closing Main Window
 - By default (`CloseToTray = true`), clicking the main window **✕** minimizes Mirror Deck to the tray (with a one-time notice drawer). Change to **Quit when main window closes** in **Settings → Closing main window**.
 

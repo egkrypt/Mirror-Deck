@@ -185,25 +185,27 @@ internal sealed class TrayController : IDisposable
         var sub = new NativeMenu();
         bool isReceiverPlayer = session.Kind is SessionKind.AirPlay or SessionKind.Miracast;
 
-        var showHide = new NativeMenuItem(T("TrayShowHide"));
+        bool windowAvailable = isReceiverPlayer || session.Kind == SessionKind.Hdmi || shell.HasEmbeddedViewer(session);
+        bool mediaAvailable = shell.CanManageMedia(session);
+        var showHide = new NativeMenuItem(T("TrayShowHide")) { IsEnabled = windowAvailable };
         showHide.Click += (_, _) => shell.TrayToggleSessionWindow(session);
         sub.Items.Add(showHide);
 
         var fullscreen = new NativeMenuItem(T("Fullscreen"))
         {
-            IsEnabled = isReceiverPlayer || shell.HasEmbeddedViewer(session)
+            IsEnabled = windowAvailable
         };
         fullscreen.Click += (_, _) => shell.TrayToggleSessionFullscreen(session);
         sub.Items.Add(fullscreen);
 
-        var screenshot = new NativeMenuItem(T("TrayScreenshot"));
+        var screenshot = new NativeMenuItem(T("TrayScreenshot")) { IsEnabled = mediaAvailable };
         screenshot.Click += (_, _) => shell.TrayScreenshotSession(session);
         sub.Items.Add(screenshot);
 
         bool recording = session.Recording != RecordingState.Off;
         var record = new NativeMenuItem(T(recording ? "TrayStopRecording" : "TrayStartRecording"))
         {
-            IsEnabled = true,
+            IsEnabled = mediaAvailable,
             ToggleType = MenuItemToggleType.CheckBox,
             IsChecked = recording
         };

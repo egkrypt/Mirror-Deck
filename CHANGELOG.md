@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- The Windows tray and session grid now target the selected cast, including HDMI capture. Old commands are ignored after reconnection. Unsupported player controls are disabled.
+- **Check for updates** in the tray now runs a one-time check without changing the startup preference.
 - Customization files reject invalid and reserved filenames. Background images reject Windows network paths. Failed saves now report permission and space errors.
 
 - Screenshots and recordings use filenames that work on both Linux and Windows. Device names are shortened without splitting an emoji surrogate pair.
