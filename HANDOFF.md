@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:36 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: e97f1a9 feat(android): add scrcpy virtual display and start-app options
+Last updated: 2026-12-15 20:42 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 8f23334 feat(android): add visual keyboard-to-touch key mapping editor and per-app JSON profiles
 
 ## Resume here
-- Current task: W1 — Android camera mode (`scrcpy --video-source=camera`) — NOT STARTED
-- Exact next step: Add `CameraOption` & `AndroidCameraTools` in `AndroidExtras.cs`, `CameraMode`/`CameraId`/`CameraFacing`/`CameraSize`/`CameraFps` to `CastRequest` (`Casting.cs`), `ListCamerasAsync` to `Discovery.cs`, Android Camera Mode UI controls in `Casting.cs`/`Sessions.cs`/`Shell.cs`/`Strings.json`, create `tests/MirrorDeck.Core.Tests/CameraTests.cs`, and verify.
+- Current task: W2 — Virtual camera evaluation (`MFCreateVirtualCamera` vs OBS Virtual Camera + Clean Feed) — NOT STARTED
+- Exact next step: Write `docs/dev/research/virtual-camera.md` with clear Windows version matrix & OBS Clean Feed webcam instructions, add "Use as webcam (Zoom / Teams / Discord)" guide button + strings in `Casting.cs`/`Strings.json`, update `HANDOFF.md` + `TEST_CHECKLIST.md`, verify, commit & push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -90,7 +90,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | N5 | Screen and power | DONE (not tested on real device) | SettingsStore.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Persisted Android toggles for `--turn-screen-off` and `--stay-awake` (default off) wired through `CastRequest`; physical Android screen-off/awake test pending. |
 | N6 | Virtual display | DONE (not tested on real device) | AndroidExtras.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Validated `--new-display` (default or `WxH`/`WxH/dpi`) and `--start-app` options under Android Show more expander; physical Android 12+ virtual display test pending. |
 | N7 | Key mapping | DONE (not tested on real device) | KeyMappingProfile.cs, SettingsStore.cs, Discovery.cs, KeyMapEditor.cs, AndroidViewer.cs, Casting.cs, Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Off-by-default keyboard-to-touch JSON profiles, game-ban warning banner, visual placement canvas, and `adb shell input tap` dispatch during embedded control mode; live game/app test pending. |
-| W1 | Android camera | NOT STARTED | |
+| W1 | Android camera | DONE (not tested on real device) | AndroidExtras.cs, Casting.cs (Core + App), Discovery.cs, Sessions.cs, Shell.cs, Strings.json, CameraTests.cs. Android 12+ camera mirroring (`--video-source=camera`), `--list-cameras` discovery, facing/size selection, and automatic `--no-control` isolation; real Android 12+ phone camera test pending. |
 | W2 | Virtual camera | NOT STARTED | |
 | X1 | AirPlay video | NOT STARTED | |
 | Z1 | Cast research | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:42 — Gemini
+- Did: Implemented W1 Android camera mode (`CameraOption` & `AndroidCameraTools` in `AndroidExtras.cs`, `CastRequest.CameraMode`/`CameraId`/`CameraFacing`/`CameraSize`/`CameraFps` in `Core/Casting.cs`, `Discovery.ListCamerasAsync`, Android Camera Mode controls & camera scanner in `App/Casting.cs`/`Sessions.cs`/`Shell.cs`/`Strings.json`, and `CameraTests.cs`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `CameraTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Scanning cameras and streaming front/back camera video from an Android 12+ phone remains in `TEST_CHECKLIST.md`. Next task is W2.
 ### 2026-12-15 20:36 — Gemini
 - Did: Implemented N7 keyboard-to-touch key mapping (`KeyMappingProfile.cs`, `KeyMappingStore`, `KeyMappingMath`, default-off `AppSettings.KeyMappingEnabled` / `ActiveKeyMapId`, `Discovery.QueryDisplaySizeAsync` / `InjectTapAsync`, visual `KeyMapEditorWindow` with game-warning banner, `AndroidViewer` key capture -> tap dispatch, and `AndroidExtrasTests.cs`). Phase P9 (`N1–N7`) is now complete.
 - Verified how: Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests` (N1..N7), `App.Tests`, and `linux-x64` cross-publish all passed (0 warnings, 0 errors).

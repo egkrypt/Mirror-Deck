@@ -139,6 +139,12 @@ public sealed class Discovery(Tools tools, IProcessRunner runner, Func<bool> pri
         await runner.Run(tools.Adb, ["-s", target.Serial, "shell", "input", "tap", x.ToString(), y.ToString()], token);
     }
 
+    public async Task<IReadOnlyList<CameraOption>> ListCamerasAsync(AndroidTarget target, CancellationToken token)
+    {
+        var result = await runner.Run(tools.Scrcpy, ["--serial=" + target.Serial, "--list-cameras"], token, adb: tools.Adb);
+        return AndroidCameraTools.ParseCameras(result.Text);
+    }
+
     public async Task Restart(CancellationToken token)
     {
         if (temporary != null) await Restore();

@@ -452,5 +452,16 @@
   "KeyMapTapCanvasHint": "Click anywhere on the canvas to pick tap coordinates, enter a key, then click Place. Click an existing pill to remove it.",
   "KeyMapPointSelected": "Selected point ({0}, {1}) — enter key & click Place.",
   "KeyMapInvalidKey": "Unsupported key name. Use a letter, digit, Space, Enter, Escape, Tab, or Arrow key.",
-  "KeyMapKeyPlaced": "Placed key '{0}' — click Save & apply to persist profile."
+  "KeyMapKeyPlaced": "Placed key '{0}' — click Save & apply to persist profile.",
+  "CameraModeToggle": "Camera mode instead of screen (Android 12+ --video-source=camera)",
+  "ScanCamerasBtn": "Scan cameras",
+  "CameraIdLabel": "Camera device",
+  "CameraIdAuto": "Default camera",
+  "CameraFacingLabel": "Camera facing",
+  "CameraFacingAuto": "Auto",
+  "CameraFacingFront": "Front camera",
+  "CameraFacingBack": "Back camera",
+  "CameraFacingExternal": "External camera",
+  "CameraSizeLabel": "Camera resolution",
+  "CameraSizeAuto": "Auto (camera default)"
 }

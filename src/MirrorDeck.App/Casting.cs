@@ -34,9 +34,10 @@ public sealed partial class Shell
     }
     private readonly Dictionary<Guid, ActiveCast> activeCasts = new();
     private bool HasActiveCasts => activeCasts.Count > 0;
-    private ComboBox devices = new(), profile = new(), eye = new(), audioMode = new(), sessionQuality = new(), sessionRotation = new();
+    private ComboBox devices = new(), profile = new(), eye = new(), audioMode = new(), sessionQuality = new(), sessionRotation = new(), cameraIdChoice = new(), cameraFacingChoice = new(), cameraSizeChoice = new();
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();
-    private CheckBox customViewer = new(), cleanFeed = new(), autoReconnectBox = new(), clipboardSyncBox = new(), turnScreenOffBox = new(), stayAwakeBox = new(), newDisplayBox = new();
+    private CheckBox customViewer = new(), cleanFeed = new(), autoReconnectBox = new(), clipboardSyncBox = new(), turnScreenOffBox = new(), stayAwakeBox = new(), newDisplayBox = new(), cameraModeBox = new();
+    private List<CameraOption> detectedCameras = [];
     private readonly AutoReconnectTracker autoReconnectTracker = new();
     private TextBox crop = new(), newDisplaySpecBox = new(), startAppBox = new();
     private TextBlock state = new(), issues = new(), wizardState = new();
@@ -253,6 +254,32 @@ public sealed partial class Shell
         newDisplayBox.IsCheckedChanged += (_, _) => newDisplaySpecBox.IsEnabled = newDisplayBox.IsChecked == true;
         startAppBox = Field("StartAppHint", "", 128);
         newDisplayBox.IsVisible = newDisplaySpecBox.IsVisible = startAppBox.IsVisible = !vr;
+        cameraModeBox = Toggle("CameraModeToggle", false);
+        cameraIdChoice = Choice("CameraIdLabel", [T("CameraIdAuto")], 0);
+        cameraFacingChoice = Choice("CameraFacingLabel", [T("CameraFacingAuto"), T("CameraFacingFront"), T("CameraFacingBack"), T("CameraFacingExternal")], 0);
+        cameraSizeChoice = Choice("CameraSizeLabel", [T("CameraSizeAuto"), "1920x1080", "1280x720", "640x480"], 0);
+        var scanCamBtn = ActionButton(T("ScanCamerasBtn"), () => _ = Operation(async () =>
+        {
+            if (Device is not { Authorized: true } target || discovery == null) return;
+            detectedCameras = (await discovery.ListCamerasAsync(target, lifetime.Token)).ToList();
+            var labels = new List<string> { T("CameraIdAuto") };
+            labels.AddRange(detectedCameras.Select(c => c.Summary));
+            cameraIdChoice.ItemsSource = labels;
+            cameraIdChoice.SelectedIndex = 0;
+        }));
+        var cameraPanel = Stack(
+            Split(cameraIdChoice, scanCamBtn),
+            Split(Label(T("CameraFacingLabel")), cameraFacingChoice),
+            Split(Label(T("CameraSizeLabel")), cameraSizeChoice));
+        cameraPanel.IsVisible = false;
+        cameraModeBox.IsCheckedChanged += (_, _) =>
+        {
+            bool cam = cameraModeBox.IsChecked == true;
+            cameraPanel.IsVisible = !vr && cam;
+            control.IsEnabled = !cam;
+            if (cam) control.IsChecked = false;
+        };
+        cameraModeBox.IsVisible = !vr;
         record = Toggle("Record", false);
         streaming = Toggle("Streaming", false);
         pin = Toggle("Pin", false);
@@ -382,6 +409,7 @@ public sealed partial class Shell
         {
             Header = T("ShowMore"), HorizontalAlignment = HorizontalAlignment.Stretch,
             Content = Stack(audio, audioMode, clipboardSyncBox, turnScreenOffBox, stayAwakeBox,
+                cameraModeBox, cameraPanel,
                 newDisplayBox, newDisplaySpecBox,
                 startAppRow,
                 Split(Label(T("SessionQualityLabel")), sessionQuality),

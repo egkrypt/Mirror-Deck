@@ -14,7 +14,8 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
     bool Auto = false, string? Recording = null, bool Pin = false, int StreamWidth = 1280, int StreamHeight = 720,
     AndroidAudioMode AudioMode = AndroidAudioMode.DeviceOutput, int? WindowX = null, int? WindowY = null,
     int Rotation = 0, bool ClipboardSync = true, bool TurnScreenOff = false, bool StayAwake = false,
-    string? NewDisplay = null, string? StartApp = null)
+    string? NewDisplay = null, string? StartApp = null,
+    bool CameraMode = false, string? CameraId = null, string? CameraFacing = null, string? CameraSize = null, int? CameraFps = null)
 {
     public static CastRequest From(AppSettings settings, AndroidTarget device, bool headset)
     {
@@ -57,27 +58,56 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
             throw new ArgumentOutOfRangeException(nameof(NewDisplay));
         if (!string.IsNullOrEmpty(StartApp) && !AndroidLaunchValidators.IsValidAppQuery(StartApp))
             throw new ArgumentOutOfRangeException(nameof(StartApp));
+        if (CameraMode)
+        {
+            if (!string.IsNullOrEmpty(CameraId) && !AndroidCameraTools.IsValidCameraId(CameraId))
+                throw new ArgumentOutOfRangeException(nameof(CameraId));
+            if (!string.IsNullOrEmpty(CameraFacing) && CameraFacing is not ("front" or "back" or "external"))
+                throw new ArgumentOutOfRangeException(nameof(CameraFacing));
+            if (!string.IsNullOrEmpty(CameraSize) && !AndroidCameraTools.IsValidCameraSize(CameraSize))
+                throw new ArgumentOutOfRangeException(nameof(CameraSize));
+            if (CameraFps is < 15 or > 60)
+                throw new ArgumentOutOfRangeException(nameof(CameraFps));
+        }
+
         var args = new List<string>
         {
             "--serial=" + Target.Serial, "--window-title=" + (Headset ? "VR Deck – Cast" :
                 Streaming ? CleanFeedOptions.WindowTitle(Target.Model) :
+                CameraMode ? $"Mirror Deck · Camera ({Target.Model})" :
                 Control ? "Mirror Deck · PC is controlling this device" : "Mirror Deck · View only"),
-            "-m", MaxSize.ToString(), "--max-fps=" + Fps, "-b", Mbps + "M", "--video-codec=" + Codec,
+            "--video-codec=" + Codec,
             "--video-buffer=" + Buffer, "--print-fps"
         };
-        if (Headset || !Control) args.Add("--no-control");
+        if (!CameraMode)
+        {
+            args.Add("-m");
+            args.Add(MaxSize.ToString());
+            args.Add("--max-fps=" + Fps);
+        }
+        else
+        {
+            args.Add("--video-source=camera");
+            if (!string.IsNullOrEmpty(CameraId)) args.Add("--camera-id=" + CameraId);
+            else if (!string.IsNullOrEmpty(CameraFacing)) args.Add("--camera-facing=" + CameraFacing);
+            if (!string.IsNullOrEmpty(CameraSize)) args.Add("--camera-size=" + CameraSize);
+            if (CameraFps.HasValue) args.Add("--camera-fps=" + CameraFps.Value);
+        }
+        args.Add("-b");
+        args.Add(Mbps + "M");
+        if (Headset || CameraMode || !Control) args.Add("--no-control");
         else args.AddRange(["--keyboard=sdk", "--mouse=sdk", "--shortcut-mod=lalt"]);
         if (!Audio) args.Add("--no-audio");
         else if (AudioMode == AndroidAudioMode.PhoneAndPc) args.Add("--audio-dup");
         else if (AudioMode == AndroidAudioMode.Microphone) args.Add("--audio-source=mic");
         if (Crop != null) args.Add("--crop=" + Crop);
         if (Rotation != 0) args.Add("--display-orientation=" + Rotation);
-        if (!ClipboardSync) args.Add("--no-clipboard-autosync");
-        if (TurnScreenOff) args.Add("--turn-screen-off");
-        if (StayAwake) args.Add("--stay-awake");
-        if (NewDisplay != null)
+        if (!ClipboardSync && !CameraMode) args.Add("--no-clipboard-autosync");
+        if (TurnScreenOff && !CameraMode) args.Add("--turn-screen-off");
+        if (StayAwake && !CameraMode) args.Add("--stay-awake");
+        if (NewDisplay != null && !CameraMode)
             args.Add(string.IsNullOrWhiteSpace(NewDisplay) ? "--new-display" : "--new-display=" + NewDisplay.Trim());
-        if (!string.IsNullOrWhiteSpace(StartApp))
+        if (!string.IsNullOrWhiteSpace(StartApp) && !CameraMode)
             args.Add("--start-app=" + StartApp.Trim());
         if (Streaming) args.AddRange(["--window-borderless", $"--window-width={StreamWidth}", $"--window-height={StreamHeight}"]);
         if (Streaming || Pin) args.Add("--always-on-top");

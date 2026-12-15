@@ -210,3 +210,40 @@ public static class AndroidLaunchValidators
                System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^[+?]{0,2}[A-Za-z0-9][A-Za-z0-9._-]{0,125}$");
     }
 }
+
+public sealed record CameraOption(string Id, string Facing, string Summary);
+
+public static class AndroidCameraTools
+{
+    public static bool IsValidCameraId(string? id) =>
+        !string.IsNullOrWhiteSpace(id) &&
+        System.Text.RegularExpressions.Regex.IsMatch(id.Trim(), @"^[A-Za-z0-9._-]{1,32}$");
+
+    public static bool IsValidCameraSize(string? size)
+    {
+        if (string.IsNullOrWhiteSpace(size)) return false;
+        var m = System.Text.RegularExpressions.Regex.Match(size.Trim(), @"^(\d{3,4})x(\d{3,4})$");
+        if (!m.Success) return false;
+        return int.TryParse(m.Groups[1].Value, out int w) && w is >= 320 and <= 3840 &&
+               int.TryParse(m.Groups[2].Value, out int h) && h is >= 240 and <= 2160;
+    }
+
+    public static IReadOnlyList<CameraOption> ParseCameras(string? output)
+    {
+        if (string.IsNullOrWhiteSpace(output)) return [];
+        var list = new List<CameraOption>();
+        foreach (string line in output.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries))
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(
+                line,
+                @"--camera-id=([A-Za-z0-9._-]+)\s*\(([^)]+)\)",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (!m.Success) continue;
+            string id = m.Groups[1].Value;
+            string meta = m.Groups[2].Value.Trim();
+            string facing = meta.Split([',', ' '], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.ToLowerInvariant() ?? "unknown";
+            list.Add(new CameraOption(id, facing, $"ID {id} ({meta})"));
+        }
+        return list;
+    }
+}

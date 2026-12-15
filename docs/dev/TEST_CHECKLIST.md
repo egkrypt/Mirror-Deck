@@ -229,3 +229,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `AndroidExtrasTests` verified `KeyMappingEnabled` defaults `false`, `KeyMappingProfile` validation/duplicate-key rejection, `KeyMappingStore` save/load/delete, `KeyMappingMath.ParseWmSize` override preference, and normalized-to-pixel clamping. Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests`, `App.Tests`, and `linux-x64` cross-publish passed.
 - [ ] Open Android → **Key mapping (Beta)**, read the warning, create a profile with placed keys on the visual canvas, enable key mapping with **Control** + **Custom viewer** active, and confirm keypresses tap the expected phone coordinates while non-mapped keys keep working normally.
+
+## W1
+
+- [x] `CameraTests` verified `AndroidCameraTools.ParseCameras`, size validation, and `--video-source=camera` / `--camera-facing` / `--camera-size` / `--camera-fps` / `--no-control` `CastRequest` flags. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
+- [ ] Connect an Android 12+ phone, open **Show more → Camera mode**, click **Scan cameras**, test Front/Back facing & resolutions, and verify smooth camera stream playback (plus Clean Feed if streaming).

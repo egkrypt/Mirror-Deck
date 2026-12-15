@@ -87,7 +87,21 @@ public sealed partial class Shell
                 TurnScreenOff = !headset && Settings.AndroidTurnScreenOff,
                 StayAwake = !headset && Settings.AndroidStayAwake,
                 NewDisplay = newDisplay,
-                StartApp = startApp
+                StartApp = startApp,
+                CameraMode = !headset && cameraModeBox.IsChecked == true,
+                CameraId = !headset && cameraModeBox.IsChecked == true && cameraIdChoice.SelectedIndex > 0 && cameraIdChoice.SelectedIndex - 1 < detectedCameras.Count
+                    ? detectedCameras[cameraIdChoice.SelectedIndex - 1].Id
+                    : null,
+                CameraFacing = !headset && cameraModeBox.IsChecked == true ? cameraFacingChoice.SelectedIndex switch
+                {
+                    1 => "front",
+                    2 => "back",
+                    3 => "external",
+                    _ => null
+                } : null,
+                CameraSize = !headset && cameraModeBox.IsChecked == true && cameraSizeChoice.SelectedIndex > 0
+                    ? cameraSizeChoice.SelectedItem?.ToString()
+                    : null
             };
             await LaunchCastAsync(device, headset, request, chosenPreset);
         }

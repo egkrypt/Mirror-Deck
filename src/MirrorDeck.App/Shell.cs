@@ -750,7 +750,12 @@ public sealed partial class Shell : Window
                 TurnScreenOff = e.Request.TurnScreenOff,
                 StayAwake = e.Request.StayAwake,
                 NewDisplay = e.Request.NewDisplay,
-                StartApp = e.Request.StartApp
+                StartApp = e.Request.StartApp,
+                CameraMode = e.Request.CameraMode,
+                CameraId = e.Request.CameraId,
+                CameraFacing = e.Request.CameraFacing,
+                CameraSize = e.Request.CameraSize,
+                CameraFps = e.Request.CameraFps
             };
             return (nextReq, nextPreset);
         });
