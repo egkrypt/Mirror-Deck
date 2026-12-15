@@ -171,6 +171,8 @@ public sealed partial class Shell : Window
             }
             poll.Stop();
             lifetime.Cancel();
+            gridWindow?.Close();
+            gridWindow = null;
             awakeGuard.Dispose();
             customizeWatcher?.Dispose();
             customizeWatcher = null;
@@ -522,6 +524,7 @@ public sealed partial class Shell : Window
     {
         UpdatePowerAwake();
         tray?.Refresh();
+        gridWindow?.RefreshSessions();
     }
 
     internal void TrayToggleAirPlay() => _ = Receive(ReceiverAction.AirPlay);

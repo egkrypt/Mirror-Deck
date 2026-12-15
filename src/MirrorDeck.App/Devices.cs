@@ -97,9 +97,13 @@ public sealed partial class Shell
             return sec;
         }
 
-        Control BuildQuickActionsSection() =>
-            Split(Label(T("Remembered"), Heading, true), Row(
-                ActionButton(T("Fix"), () => FixConnection(false)), ActionButton(T("Guide"), ConnectionGuide)));
+        Control BuildQuickActionsSection()
+        {
+            var buttons = Row(ActionButton(T("Fix"), () => FixConnection(false)), ActionButton(T("Guide"), ConnectionGuide));
+            if (sessions.Count > 0)
+                buttons.Children.Add(ActionButton(T("OpenSessionGrid"), OpenSessionGrid, true));
+            return Split(Label(T("Remembered"), Heading, true), buttons);
+        }
 
         Control BuildRecentDevicesSection()
         {

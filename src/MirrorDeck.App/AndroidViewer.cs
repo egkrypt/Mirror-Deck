@@ -203,6 +203,16 @@ public sealed partial class Shell
             Activate();
         }
 
+        internal void ApplyBounds(int x, int y, double width, double height)
+        {
+            Show();
+            WindowState = WindowState.Normal;
+            Position = new PixelPoint(x, y);
+            Width = Math.Max(MinWidth, width);
+            Height = Math.Max(MinHeight, height);
+            ArrangeSurface();
+        }
+
         internal void ToggleFull() => WindowState = WindowState == WindowState.FullScreen ? WindowState.Normal : WindowState.FullScreen;
 
         internal void RefreshTheme()

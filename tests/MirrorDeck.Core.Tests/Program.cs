@@ -34,6 +34,7 @@ MediaPathsTests.Run();
 ViewerToolsTests.Run();
 ReceiverOptionsTests.Run();
 SessionTests.Run();
+MultiDeviceTests.Run();
 await CastTests.Run();
 
 Release[] releases = [

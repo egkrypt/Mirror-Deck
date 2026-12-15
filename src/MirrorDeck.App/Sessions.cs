@@ -197,6 +197,10 @@ public sealed partial class Shell
         castRecTimer = null;
         if (activeCasts.Count == 0) return;
 
+        sessionPanel.Children.Add(Split(
+            Label($"{T("ActiveSessionsTitle")} ({activeCasts.Count})", Heading, true),
+            ActionButton(T("OpenSessionGrid"), OpenSessionGrid)));
+
         var recTickActions = new List<Action>();
         foreach (var entry in activeCasts.Values)
         {

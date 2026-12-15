@@ -184,3 +184,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `SessionTests` verified concurrent `SessionManager` state tracking across multiple Android serials + 1 AirPlay session, duplicate `DeviceId` rejection (including same serial across Android/VR tabs), AirPlay/Miracast mutual exclusion, and late-event teardown isolation; documented single-instance UxPlay constraints in [multi-airplay research](research/multi-airplay.md). Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
 - [ ] Plug in or pair two Android devices simultaneously and start casting both (plus optionally an iPhone via AirPlay); confirm both scrcpy sessions, tray submenus, and individual **Disconnect** actions operate cleanly with zero orphaned processes on quit.
+
+## M2
+
+- [x] `MultiDeviceTests` verified `GridLayoutMath.ComputeTiles` across `auto`, `1x2`, `2x2`, and `focusStrip` presets for `0..5` sessions with zero overlaps and strict container bounds. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- [ ] While 2+ devices are casting, open **Open session grid** from Devices, Android/VR, or the system tray; test **Auto grid**, **1×2 split**, **2×2 grid**, **Focus + strip** (plus **Focus**), **Tile separate windows**, and per-tile Show/Fullscreen/Screenshot/Disconnect buttons.

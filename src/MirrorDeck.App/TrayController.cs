@@ -57,6 +57,9 @@ internal sealed class TrayController : IDisposable
         }
         else
         {
+            var openGrid = new NativeMenuItem(T("OpenSessionGrid"));
+            openGrid.Click += (_, _) => shell.OpenSessionGrid();
+            menu.Items.Add(openGrid);
             foreach (var session in snapshot.ActiveSessions)
                 menu.Items.Add(BuildSessionSubmenu(session));
         }

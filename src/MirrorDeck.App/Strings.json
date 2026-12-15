@@ -392,5 +392,16 @@
   "ExportJson": "Export",
   "CustomizeOpenFolder": "Open folder",
   "CustomizeDiagnosticsTitle": "Theme / layout file validation",
-  "CustomizeFallbackNotice": "Your previously active theme or layout could not be loaded and fell back to Default."
+  "CustomizeFallbackNotice": "Your previously active theme or layout could not be loaded and fell back to Default.",
+  "OpenSessionGrid": "Open session grid",
+  "SessionGridTitle": "Active sessions grid",
+  "ActiveSessionsTitle": "Active casts",
+  "TileWindows": "Tile separate windows",
+  "DisconnectAll": "Disconnect all",
+  "FocusTile": "Focus",
+  "GridEmpty": "No active sessions right now. Start Android or AirPlay casting to populate this grid.",
+  "GridPresetAuto": "Auto grid",
+  "GridPreset1x2": "1×2 split",
+  "GridPreset2x2": "2×2 grid",
+  "GridPresetFocusStrip": "Focus + strip"
 }

@@ -18,6 +18,7 @@ public sealed partial class Shell
         Refresh();
         foreach (var c in activeCasts.Values)
             c.Session.Window?.RefreshTheme();
+        gridWindow?.RefreshTheme();
         RefreshTray();
 #if WINDOWS
         if (receiver != null)
