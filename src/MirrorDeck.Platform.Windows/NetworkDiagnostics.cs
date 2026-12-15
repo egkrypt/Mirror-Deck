@@ -197,6 +197,119 @@ public static partial class NetworkDiagnostics
         }
     }
 
+    public static bool IsWindowsDnsClientRunning() =>
+        OperatingSystem.IsWindows() && IsServiceRunning("Dnscache");
+
+    public static bool? HasPrivateFirewallRules(string engineExePath)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(engineExePath)) return null;
+        try
+        {
+            var path = Path.GetFullPath(engineExePath);
+            if (!File.Exists(path) || Path.GetFileName(path) is not ("MirrorDeck.Engine.exe" or "MirrorDeck.App.exe")) return null;
+            var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..16];
+            string tcpName = $"MirrorDeck-{id}-TCP";
+            string udpName = $"MirrorDeck-{id}-UDP";
+            var type = Type.GetTypeFromProgID("HNetCfg.FwPolicy2");
+            if (type == null) return null;
+            dynamic policy = Activator.CreateInstance(type)!;
+            try
+            {
+                bool hasTcp = false, hasUdp = false;
+                foreach (dynamic rule in policy.Rules)
+                {
+                    string name = rule.Name;
+                    if (name == tcpName && (bool)rule.Enabled) hasTcp = true;
+                    else if (name == udpName && (bool)rule.Enabled) hasUdp = true;
+                    if (hasTcp && hasUdp) return true;
+                }
+                return false;
+            }
+            finally { Marshal.FinalReleaseComObject(policy); }
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static bool TryRemovePrivateFirewallRules(string engineExePath)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(engineExePath)) return false;
+        try
+        {
+            var path = Path.GetFullPath(engineExePath);
+            if (Path.GetFileName(path) is not ("MirrorDeck.Engine.exe" or "MirrorDeck.App.exe")) return false;
+            var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..16];
+            var script = "$ErrorActionPreference='Stop'; " +
+                $"$id='MirrorDeck-{id}'; " +
+                "foreach ($proto in 'TCP','UDP') { $n=$id+'-'+$proto; " +
+                "if (Get-NetFirewallRule -Name $n -ErrorAction SilentlyContinue) { Remove-NetFirewallRule -Name $n | Out-Null }}";
+            var shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+            var psi = new ProcessStartInfo(shell)
+            {
+                UseShellExecute = true,
+                Verb = "runas"
+            };
+            psi.ArgumentList.Add("-NoProfile");
+            psi.ArgumentList.Add("-NonInteractive");
+            psi.ArgumentList.Add("-Command");
+            psi.ArgumentList.Add(script);
+            using var p = Process.Start(psi);
+            p?.WaitForExit(15000);
+            return p is { ExitCode: 0 };
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static bool TrySetPrivateNetworkProfile()
+    {
+        if (!OperatingSystem.IsWindows()) return false;
+        try
+        {
+            const string script = "$ErrorActionPreference='Stop'; " +
+                "Get-NetConnectionProfile | Where-Object NetworkCategory -eq Public | Set-NetConnectionProfile -NetworkCategory Private";
+            var shell = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe");
+            var psi = new ProcessStartInfo(shell)
+            {
+                UseShellExecute = true,
+                Verb = "runas"
+            };
+            psi.ArgumentList.Add("-NoProfile");
+            psi.ArgumentList.Add("-NonInteractive");
+            psi.ArgumentList.Add("-Command");
+            psi.ArgumentList.Add(script);
+            using var p = Process.Start(psi);
+            p?.WaitForExit(15000);
+            return p is { ExitCode: 0 };
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public static (IReadOnlyList<int> Tcp, IReadOnlyList<int> Udp) FindBusyPorts(IReadOnlyList<int> tcpPorts, IReadOnlyList<int> udpPorts)
+    {
+        try
+        {
+            var props = IPGlobalProperties.GetIPGlobalProperties();
+            var tcpActive = props.GetActiveTcpListeners().Select(e => e.Port).ToHashSet();
+            var udpActive = props.GetActiveUdpListeners().Select(e => e.Port).ToHashSet();
+            return (
+                tcpPorts.Where(tcpActive.Contains).Distinct().Order().ToArray(),
+                udpPorts.Where(udpActive.Contains).Distinct().Order().ToArray()
+            );
+        }
+        catch
+        {
+            return ([], []);
+        }
+    }
+
     public static bool IsPrivateIpv4(string ip)
     {
         if (!IPAddress.TryParse(ip, out var addr) || addr.AddressFamily != AddressFamily.InterNetwork)

@@ -326,6 +326,7 @@ public sealed partial class Shell : Window
             "Android" => Casting(false),
             "History" => HistoryPanel(),
             "Settings" => SettingsPanel(),
+            "FixConnection" => FixConnectionPanel(),
             _ => DevicesPanel()
         });
         content.Margin = new(PagePadding);

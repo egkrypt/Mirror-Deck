@@ -73,3 +73,9 @@ Record the exact revision, platform, source model, connection type and observed 
 - [x] `TrayTests` verified tooltip/header formatting, privacy filtering (no raw device names or IPs in tooltip), 120-char limit, Linux unavailable labels, and `CloseToTray` persistence. Preview `--smoke`, `--smoke --linux-layout`, `--smoke --test-viewer`, and `--airplay-loopback-test` passed.
 - [ ] Left-click tray icon to show/hide main window; right-click tray menu and verify single tray icon only, disabled labels when idle, device submenu actions when connected, Theme switch, and Quit Mirror Deck.
 - [ ] Close main window with ✕ and verify one-time tray notice; test **Closing main window** preference switch. Right-click taskbar icon and verify all 4 Jump List tasks forward to the running instance.
+
+## F1
+
+- [x] `ConnectionDiagnosticsTests` verified all 7 checks across healthy LAN, broken LAN, self-owned AirPlay ports, missing/timed-out ADB, Linux mode, and full redaction of IPv4/IPv6/MAC/DisplayName/user paths/hashes in `BuildRedactedReport`.
+- [ ] Open **Fix connection** from Devices, Tray, and AirPlay error state. Test **Add firewall rules** (UAC), verify check flips to ✓, then test **Remove rules** (UAC undo). Test **Copy report** and confirm zero personal/network identifiers appear.
+- [ ] Test on a Public Wi-Fi network (test **Switch to Private** confirmation and revert in Windows Network Settings), with an active VPN adapter, and with a competing process holding port 7100.

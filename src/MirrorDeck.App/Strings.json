@@ -267,5 +267,13 @@
   "TrayStartRecording": "Start recording",
   "TrayStopRecording": "Stop recording",
   "TrayRecordingActive": "Recording active",
-  "TrayRecordUnavailableAndroid": "Record (choose before starting cast)"
+  "TrayRecordUnavailableAndroid": "Record (choose before starting cast)",
+  "FixConnection": "Fix connection",
+  "FixSubtitle": "Checks discovery, Windows Firewall, network profile, VPN adapters, ADB, and receiver ports. Every fix asks first and can be reversed.",
+  "RerunChecks": "Re-run checks",
+  "CopyReport": "Copy report",
+  "CopiedReport": "Copied",
+  "FixSummaryReady": "All automatic checks look good. If discovery still fails, check the guest Wi-Fi / client isolation note below.",
+  "FixSummaryWarnings": "{0} warning(s) found. Review the items below.",
+  "FixSummaryIssues": "{0} blocking issue(s) and {1} warning(s) found."
 }

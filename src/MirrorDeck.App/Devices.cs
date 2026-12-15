@@ -38,6 +38,7 @@ public sealed partial class Shell
                 content.Children.Add(Split(apple, DeviceCard("Smart", "Off", "Receive", () => _ = Receive(ReceiverAction.SmartView)), "*,*"));
             else content.Children.Add(apple);
             if (appleDetail != null) content.Children.Add(Label(appleDetail));
+            if (appleState == "Error") content.Children.Add(ActionButton(T("Fix"), () => FixConnection(false)));
             if (appleState == "Connected") content.Children.Add(ActionButton(T("ShowPlayer"), () => _ = Receive(ReceiverAction.ShowPlayer)));
         }
         var android = DeviceCard("Android", phoneReady ? "Ready" : "Off", "Open", () => Go("Android"));

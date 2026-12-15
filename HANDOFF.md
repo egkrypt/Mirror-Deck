@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 18:14 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 5d65baa feat(hotkeys): add central rebindable shortcut registry and settings UI
+Last updated: 2026-12-15 18:19 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 0a41196 feat(tray): add unified tray menu, taskbar jump list and close-to-tray
 
 ## Resume here
-- Current task: F1 — Fix connection — PARTIAL
-- Exact next step: Implement ConnectionDiagnostics.cs in Core (all 7 checks + redacted report), extend NetworkDiagnostics.cs (DNS client check, read-only HNetCfg.FwPolicy2 firewall check, FindBusyPorts, reversible TryRemovePrivateFirewallRules, confirmation-gated TrySetPrivateNetworkProfile), upgrade ConnectionHelp.cs into a full FixConnection page, and add ConnectionDiagnosticsTests.cs.
+- Current task: V1 — viewer toolbar — NOT STARTED
+- Exact next step: Implement ViewerTools.cs (ToolbarPosition, CleanFeedChroma), support 1:1 mode in DeviceView/video_renderer.cpp, add RotateLeft, ZoomSlider, 1:1 mode, CleanFeed button, and layout-positioned docking in PlayerWindow/PlayerOverlayWindow, and expose ToolbarPosition in Preferences.cs.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -59,7 +59,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | A4 | Private logs | DONE (not tested on real device) | AppLog.cs, MainWindow.xaml.cs, ShellModel.cs, Shell.cs, Receiving.cs, Sessions.cs, Preferences.cs, LogTests.cs. Manual "Open logs folder" & live receiver log review pending. |
 | A5 | Shortcut registry | DONE (not tested on real device) | HotkeyManager.cs, SettingsStore.cs, PlayerWindow.cs, PlayerOverlayWindow.xaml/.cs, AndroidWindow.xaml.cs, AndroidViewer.cs, Preferences.cs, HotkeyTests.cs, WindowTests. Manual Settings capture & phone control-mode typing pending. |
 | T1 | Tray and jump list | DONE (not tested on real device) | TrayMenuModel.cs, TrayController.cs, TaskbarJumpList.cs, DesktopReceiver.cs, Shell.cs, Preferences.cs, TrayTests.cs. Manual tray click, jump list & close-to-tray notice checks pending. |
-| F1 | Fix connection | PARTIAL | ConnectionHelp.cs provides troubleshooting and retry. Detailed individual checks and redacted export pending. |
+| F1 | Fix connection | DONE (not tested on real device) | ConnectionDiagnostics.cs, NetworkDiagnostics.cs, ConnectionHelp.cs, Devices.cs, ConnectionDiagnosticsTests.cs. Manual UAC firewall add/undo, public profile switch & Copy report checks pending. |
 | V1 | Viewer toolbar | NOT STARTED | |
 | V2 | Screenshots | NOT STARTED | |
 | V3 | Recording | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 18:19 — Gemini
+- Did: Implemented F1 full Fix connection page (`ConnectionDiagnostics.cs`, `NetworkDiagnostics.cs`, `ConnectionHelp.cs`, `Shell.cs`, `Devices.cs`, `Strings.json`, `ConnectionDiagnosticsTests.cs`). Covers all 7 checks (mDNS/DNS-SD discovery, Windows Firewall Private LocalSubnet rules via read-only `HNetCfg.FwPolicy2`, network profile, VPN/virtual adapters + local advertised IPv4, guest Wi-Fi / client isolation guidance, bounded ADB status, and AirPlay port conflict detection), explicit UAC confirmation drawers with reversible firewall rule add/remove and public-to-private network switch, and a redacted "Copy report" button.
+- Verified how: Release solution built with 0 warnings/errors. Full `./scripts/run-all-tests.ps1` passed (including `ConnectionDiagnosticsTests`, x64/ARM64 Receiver builds, native C++ build & tests, 22,000 fuzz inputs, WPF smoke, 4K60 H.264/HEVC engine tests, engine crash recovery, `WindowTests`, preview `--smoke`, `--linux-layout`, `--test-viewer`, `--airplay-loopback-test`) and `linux-x64` cross-publish passed.
+- Not done / left: Interactive UAC firewall add/undo, public network profile switch, conflicting port/VPN reproduction, and clipboard paste check remain in `TEST_CHECKLIST.md`. Next task is V1.
 ### 2026-12-15 18:14 — Gemini
 - Did: Implemented T1 unified system tray (`TrayMenuModel.cs`, `TrayController.cs` via Avalonia `TrayIcon` + `NativeMenu`), Windows Taskbar Jump List (`TaskbarJumpList.cs` forwarding `--toggle-airplay`, `--fix-connection`, `--recordings`, `--settings` via B1 IPC), `DesktopReceiver` tray/session action bridges, and `CloseToTray` setting + one-time close notice drawer in `Shell.cs` and `Preferences.cs` (`Strings.json`). Added `tests/MirrorDeck.Core.Tests/TrayTests.cs`.
 - Verified how: Release solution built with 0 warnings/errors. `Core.Tests` (including `TrayTests`), `App.Tests`, `MirrorDeck.Tests`, `WindowTests`, staged preview checks (`--smoke`, `--smoke --linux-layout`, `--smoke --test-viewer`, `--airplay-loopback-test`), and `linux-x64` cross-publish all passed.
