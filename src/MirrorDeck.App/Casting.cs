@@ -36,7 +36,7 @@ public sealed partial class Shell
     private bool HasActiveCasts => activeCasts.Count > 0;
     private ComboBox devices = new(), profile = new(), eye = new(), audioMode = new(), sessionQuality = new(), sessionRotation = new();
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();
-    private CheckBox customViewer = new(), cleanFeed = new(), autoReconnectBox = new(), clipboardSyncBox = new();
+    private CheckBox customViewer = new(), cleanFeed = new(), autoReconnectBox = new(), clipboardSyncBox = new(), turnScreenOffBox = new(), stayAwakeBox = new();
     private readonly AutoReconnectTracker autoReconnectTracker = new();
     private TextBox crop = new();
     private TextBlock state = new(), issues = new(), wizardState = new();
@@ -234,6 +234,19 @@ public sealed partial class Shell
             Settings.AndroidClipboardSync = clipboardSyncBox.IsChecked == true;
             TrySave();
         };
+        turnScreenOffBox = Toggle("TurnScreenOffToggle", Settings.AndroidTurnScreenOff);
+        turnScreenOffBox.IsCheckedChanged += (_, _) =>
+        {
+            Settings.AndroidTurnScreenOff = turnScreenOffBox.IsChecked == true;
+            TrySave();
+        };
+        stayAwakeBox = Toggle("StayAwakeToggle", Settings.AndroidStayAwake);
+        stayAwakeBox.IsCheckedChanged += (_, _) =>
+        {
+            Settings.AndroidStayAwake = stayAwakeBox.IsChecked == true;
+            TrySave();
+        };
+        turnScreenOffBox.IsVisible = stayAwakeBox.IsVisible = !vr;
         record = Toggle("Record", false);
         streaming = Toggle("Streaming", false);
         pin = Toggle("Pin", false);
@@ -359,7 +372,7 @@ public sealed partial class Shell
         adbOptions.Children.Add(new Expander
         {
             Header = T("ShowMore"), HorizontalAlignment = HorizontalAlignment.Stretch,
-            Content = Stack(audio, audioMode, clipboardSyncBox,
+            Content = Stack(audio, audioMode, clipboardSyncBox, turnScreenOffBox, stayAwakeBox,
                 Split(Label(T("SessionQualityLabel")), sessionQuality),
                 Split(Label(T("InitialRotationLabel")), sessionRotation),
                 record, adapt, Label(T("AutoHelp"), Caption, false, Sub))

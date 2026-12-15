@@ -429,5 +429,7 @@
   "SendClipboardBtn": "Send PC clipboard",
   "ClipboardSent": "PC clipboard sent to Android device.",
   "ClipboardEmpty": "PC clipboard does not contain text.",
-  "ClipboardPushFailed": "Could not set Android clipboard directly (device firmware may restrict cmd clipboard)."
+  "ClipboardPushFailed": "Could not set Android clipboard directly (device firmware may restrict cmd clipboard).",
+  "TurnScreenOffToggle": "Turn phone screen off while mirroring (--turn-screen-off)",
+  "StayAwakeToggle": "Keep device awake while plugged in (--stay-awake)"
 }

@@ -214,3 +214,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `AndroidExtrasTests` verified `AndroidClipboardSync` default-true persistence, `--no-clipboard-autosync` emission only when disabled, safe single-quoted shell text escaping, and `PushClipboardTextAsync` via fake `IProcessRunner`. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
 - [ ] With an Android phone connected, copy text on Android and paste on PC (and vice versa), test toggling **Sync clipboard automatically both ways** off, and test **Send PC clipboard**.
+
+## N5
+
+- [x] `AndroidExtrasTests` verified `AndroidTurnScreenOff`/`AndroidStayAwake` defaults and persistence plus `--turn-screen-off` / `--stay-awake` `CastRequest` flag generation. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
+- [ ] Enable **Turn phone screen off while mirroring** and **Keep device awake while plugged in** on a real Android phone and verify the device display turns off cleanly while mirroring continues and restores on disconnect.

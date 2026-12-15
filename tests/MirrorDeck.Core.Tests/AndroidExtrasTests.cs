@@ -13,7 +13,32 @@ internal static class AndroidExtrasTests
         TestQrCodeAndWirelessPairing().GetAwaiter().GetResult();
         TestFileTransferClassification().GetAwaiter().GetResult();
         TestClipboardSyncAndPush().GetAwaiter().GetResult();
-        Console.WriteLine("AndroidExtrasTests (N1 history/reconnect, N2 QR pairing, N3 file/APK drop, N4 clipboard) passed.");
+        TestScreenAndPowerFlags();
+        Console.WriteLine("AndroidExtrasTests (N1..N5) passed.");
+    }
+
+    private static void TestScreenAndPowerFlags()
+    {
+        var dir = Directory.CreateTempSubdirectory("md-n5-flags-");
+        try
+        {
+            var store = new SettingsStore(dir.FullName);
+            var loaded = store.Load();
+            Check(!loaded.AndroidTurnScreenOff && !loaded.AndroidStayAwake, "N5 flags should default false");
+            loaded.AndroidTurnScreenOff = true;
+            loaded.AndroidStayAwake = true;
+            store.Save(loaded);
+            var reloaded = store.Load();
+            Check(reloaded.AndroidTurnScreenOff && reloaded.AndroidStayAwake, "N5 flags did not persist");
+
+            var target = new AndroidTarget("SER-1", "Pixel 8", "device", false);
+            var plain = CastRequest.From(new AppSettings(), target, false).Arguments();
+            Check(!plain.Contains("--turn-screen-off") && !plain.Contains("--stay-awake"), "Default should omit N5 flags");
+
+            var enabled = (CastRequest.From(new AppSettings(), target, false) with { TurnScreenOff = true, StayAwake = true }).Arguments();
+            Check(enabled.Contains("--turn-screen-off") && enabled.Contains("--stay-awake"), "N5 flags missing from scrcpy args");
+        }
+        finally { dir.Delete(true); }
     }
 
     private static async Task TestClipboardSyncAndPush()

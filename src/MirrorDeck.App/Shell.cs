@@ -744,7 +744,9 @@ public sealed partial class Shell : Window
                 WindowX = e.Request.WindowX,
                 WindowY = e.Request.WindowY,
                 Rotation = e.Request.Rotation,
-                ClipboardSync = e.Request.ClipboardSync
+                ClipboardSync = e.Request.ClipboardSync,
+                TurnScreenOff = e.Request.TurnScreenOff,
+                StayAwake = e.Request.StayAwake
             };
             return (nextReq, nextPreset);
         });

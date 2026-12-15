@@ -58,7 +58,9 @@ public sealed partial class Shell
                 WindowX = winX,
                 WindowY = winY,
                 Rotation = rot,
-                ClipboardSync = Settings.AndroidClipboardSync
+                ClipboardSync = Settings.AndroidClipboardSync,
+                TurnScreenOff = !headset && Settings.AndroidTurnScreenOff,
+                StayAwake = !headset && Settings.AndroidStayAwake
             };
             await LaunchCastAsync(device, headset, request, chosenPreset);
         }

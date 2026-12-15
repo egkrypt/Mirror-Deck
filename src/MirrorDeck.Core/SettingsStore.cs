@@ -83,6 +83,8 @@ public sealed partial class AppSettings
     public bool AutoAdvertisedDisplay { get; set; } = true;
     public bool AutoReconnectKnownAndroid { get; set; }
     public bool AndroidClipboardSync { get; set; } = true;
+    public bool AndroidTurnScreenOff { get; set; }
+    public bool AndroidStayAwake { get; set; }
     public ushort AirPlayRaopPort { get; set; } = 7000;
     public ushort AirPlayMirrorPort { get; set; } = 7100;
     public string PreferredLanIpv4 { get; set; } = string.Empty;
