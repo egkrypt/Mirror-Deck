@@ -346,6 +346,9 @@ void test_recorded_airplay_replay(const std::filesystem::path& fixtures_dir) {
     expect(valid, "MP4 reopens with multiple H.264 frames");
     avformat_close_input(&movie);
 
+    expect(md_attach_clean_feed(nullptr, 0x00FF00u) == MD_OK, "md_attach_clean_feed headless check succeeds");
+    md_detach_clean_feed();
+
     md_stats_t hw_stats{};
     expect(md_replay_end(&hw_stats) == MD_OK, "md_replay_end (HW) succeeds");
     const auto stale = fixtures_dir / "stale.png";

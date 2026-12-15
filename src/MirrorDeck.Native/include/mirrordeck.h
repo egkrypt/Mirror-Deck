@@ -158,6 +158,8 @@ MD_API int32_t md_set_device_name(const char* device_name);
 // Video surface and presentation
 MD_API int32_t md_attach_surface(void* hwnd);
 MD_API void    md_detach_surface(void);
+MD_API int32_t md_attach_clean_feed(void* hwnd, uint32_t bg_rgb);
+MD_API void    md_detach_clean_feed(void);
 MD_API int32_t md_set_video_settings(const md_video_settings_t* settings);
 MD_API int32_t md_submit_external_texture(void* d3d11_shared_handle, int32_t width, int32_t height);
 MD_API int32_t md_record(const wchar_t* path);

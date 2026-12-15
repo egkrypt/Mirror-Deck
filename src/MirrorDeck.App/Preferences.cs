@@ -260,6 +260,27 @@ public sealed partial class Shell
 #endif
         };
 
+        var currentRes = CleanFeedOptions.NormalizeResolution(Settings.CleanFeedWidth, Settings.CleanFeedHeight);
+        int resIdx = Array.FindIndex(CleanFeedOptions.Resolutions, r => r.Width == currentRes.Width && r.Height == currentRes.Height);
+        if (resIdx < 0) resIdx = 0;
+        var cleanRes = Choice("CleanFeedResolution", CleanFeedOptions.Resolutions.Select(r => r.Label).ToArray(), resIdx);
+        var cleanChroma = Choice("CleanFeedChroma", [T("ChromaBlack"), T("ChromaGreen"), T("ChromaBlue")], (int)Settings.CleanFeedChroma);
+
+        void ApplyCleanFeedPrefs()
+        {
+            var chosen = CleanFeedOptions.Resolutions[Math.Clamp(cleanRes.SelectedIndex, 0, CleanFeedOptions.Resolutions.Length - 1)];
+            Settings.CleanFeedWidth = chosen.Width;
+            Settings.CleanFeedHeight = chosen.Height;
+            Settings.CleanFeedChroma = (CleanFeedChroma)Math.Clamp(cleanChroma.SelectedIndex, 0, 2);
+            TrySave();
+#if WINDOWS
+            if (receiver != null) _ = receiver.ApplyCleanFeedSettings(Settings.CleanFeedWidth, Settings.CleanFeedHeight, Settings.CleanFeedChroma);
+#endif
+        }
+
+        cleanRes.SelectionChanged += (_, _) => ApplyCleanFeedPrefs();
+        cleanChroma.SelectionChanged += (_, _) => ApplyCleanFeedPrefs();
+
         return Card(Stack(
             Label(T("MediaSettings"), Heading, true),
             Label(T("ScreenshotsFolder")),
@@ -267,6 +288,10 @@ public sealed partial class Shell
             copyToggle,
             Label(T("RecordingsFolder")),
             Split(recsBox, ActionButton(T("OpenFolder"), TrayOpenRecordingsFolder)),
+            Label(T("CleanFeedResolution")),
+            cleanRes,
+            Label(T("CleanFeedChroma")),
+            cleanChroma,
             ActionButton(T("Save"), () =>
             {
                 Settings.ScreenshotsFolder = shotsBox.Text?.Trim() ?? string.Empty;

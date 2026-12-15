@@ -168,6 +168,17 @@ internal sealed class EngineHost : IAsyncDisposable
         await SendSafeAsync(new EngineCommand(EngineProtocol.Version, "DetachSurface"));
     }
 
+    public async Task AttachCleanFeedAsync(nint hwnd, uint bgRgb)
+    {
+        await SendSafeAsync(new EngineCommand(EngineProtocol.Version, "AttachCleanFeed",
+            WindowHandle: hwnd.ToInt64(), BackgroundRgb: bgRgb));
+    }
+
+    public async Task DetachCleanFeedAsync()
+    {
+        await SendSafeAsync(new EngineCommand(EngineProtocol.Version, "DetachCleanFeed"));
+    }
+
     public async Task UpdateVideoSettingsAsync(VideoSettingsDto settings)
     {
         desiredVideoSettings = settings;

@@ -44,7 +44,7 @@ public static class TrayMenuModel
 
     public static string NoDevicesLabel() => "No devices connected";
     public static string DisabledRecordLabel() => "Record (connect a device first)";
-    public static string CleanFeedDisabledLabel() => "Clean feed window (available after V4)";
+    public static string CleanFeedDisabledLabel() => "Clean feed window (Windows receiver only)";
 
     public static string AirPlayLabel(TraySnapshot s) =>
         s.AirPlaySupported ? $"AirPlay ({s.AirPlayState})" : "AirPlay (Windows only)";

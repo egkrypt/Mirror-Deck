@@ -202,6 +202,12 @@ public static unsafe partial class NativeMethods
     [LibraryImport(DllName, EntryPoint = "md_detach_surface")]
     public static partial void DetachSurface();
 
+    [LibraryImport(DllName, EntryPoint = "md_attach_clean_feed")]
+    public static partial int AttachCleanFeed(nint hwnd, uint bgRgb);
+
+    [LibraryImport(DllName, EntryPoint = "md_detach_clean_feed")]
+    public static partial void DetachCleanFeed();
+
     [LibraryImport(DllName, EntryPoint = "md_set_video_settings")]
     public static partial int SetVideoSettings(MdVideoSettings* settings);
 

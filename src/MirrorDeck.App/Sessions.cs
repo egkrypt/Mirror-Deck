@@ -30,7 +30,7 @@ public sealed partial class Shell
         {
             var request = CastRequest.From(Settings, device, vr) with
             {
-                Streaming = vr && streaming.IsChecked == true,
+                Streaming = vr ? streaming.IsChecked == true : cleanFeed.IsChecked == true,
                 Control = controlling, Pin = !vr && pin.IsChecked == true,
                 Audio = audio.IsVisible && audio.IsChecked == true && (!vr || Headset.Detect(device.Model)?.Vendor != "Meta"),
                 Auto = adapt.IsChecked == true,

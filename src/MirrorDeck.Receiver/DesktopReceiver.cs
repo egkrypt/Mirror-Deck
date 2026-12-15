@@ -102,6 +102,18 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerRecording);
     }
 
+    public async Task TogglePlayerCleanFeed()
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(window.ToggleLivePlayerCleanFeedAsync).Task.Unwrap();
+    }
+
+    public async Task ApplyCleanFeedSettings(int width, int height, CleanFeedChroma chroma)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyCleanFeedPreferencesAsync(width, height, chroma)).Task.Unwrap();
+    }
+
     public async Task DisconnectActive()
     {
         var window = await ready.Task;
@@ -327,6 +339,21 @@ public partial class MainWindow
 
     internal void TriggerLivePlayerScreenshot() => activePlayer?.TriggerScreenshot();
     internal void ToggleLivePlayerRecording() => activePlayer?.ToggleRecording();
+    internal Task ToggleLivePlayerCleanFeedAsync() => ToggleCleanFeedAsync();
+    internal async Task ApplyCleanFeedPreferencesAsync(int width, int height, CleanFeedChroma chroma)
+    {
+        var (w, h) = CleanFeedOptions.NormalizeResolution(width, height);
+        settings.CleanFeedWidth = w;
+        settings.CleanFeedHeight = h;
+        settings.CleanFeedChroma = Enum.IsDefined(chroma) ? chroma : CleanFeedChroma.Black;
+        if (cleanFeedWindow is { } cw && live is { IsCurrent: true })
+        {
+            var opts = CleanFeedOptions.FromSettings(settings);
+            cw.UpdateOptions(activeDeviceName, opts);
+            if (cw.SurfaceHandle != 0)
+                await engineHost.AttachCleanFeedAsync(cw.SurfaceHandle, opts.ChromaRgb);
+        }
+    }
     internal Task DisconnectActiveSessionFromTrayAsync() => DisconnectActiveSessionAsync();
 
     internal async Task FinishDesktop()

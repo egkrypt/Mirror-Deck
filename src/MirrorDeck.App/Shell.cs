@@ -535,6 +535,17 @@ public sealed partial class Shell : Window
         }
     }
 
+    internal async void TrayToggleSessionCleanFeed(SessionInfo info)
+    {
+        if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)
+        {
+#if WINDOWS
+            if (receiver != null) await receiver.TogglePlayerCleanFeed();
+#endif
+        }
+        RefreshTray();
+    }
+
     internal async void TrayDisconnectSession(SessionInfo info)
     {
         if (info.Kind is SessionKind.AirPlay or SessionKind.Miracast)

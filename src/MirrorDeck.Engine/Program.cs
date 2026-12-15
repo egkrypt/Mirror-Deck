@@ -176,6 +176,20 @@ public static class EngineDaemon
                     break;
                 }
 
+                case "AttachCleanFeed":
+                {
+                    int rc = NativeMethods.AttachCleanFeed((nint)cmd.WindowHandle, cmd.BackgroundRgb);
+                    await EmitAsync(new EngineEvent(EngineProtocol.Version, "Ack", cmd.RequestId, rc == 0, rc));
+                    break;
+                }
+
+                case "DetachCleanFeed":
+                {
+                    NativeMethods.DetachCleanFeed();
+                    await EmitAsync(new EngineEvent(EngineProtocol.Version, "Ack", cmd.RequestId, true, 0));
+                    break;
+                }
+
                 case "UpdateVideoSettings":
                 {
                     if (cmd.Video is null) break;

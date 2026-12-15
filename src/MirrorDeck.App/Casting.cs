@@ -19,7 +19,7 @@ public sealed partial class Shell
     private Task? running;
     private ComboBox devices = new(), profile = new(), eye = new();
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();
-    private CheckBox customViewer = new();
+    private CheckBox customViewer = new(), cleanFeed = new();
     private TextBox crop = new();
     private TextBlock state = new(), issues = new(), wizardState = new();
     private StackPanel adbOptions = new();
@@ -202,6 +202,8 @@ public sealed partial class Shell
         {
             adbOptions.Children.Add(control);
             adbOptions.Children.Add(pin);
+            cleanFeed = Toggle("CleanFeedObs", false);
+            adbOptions.Children.Add(cleanFeed);
             customViewer = Toggle("CustomViewer", false);
             if (Platform.CustomTitleBar) adbOptions.Children.Add(customViewer);
             if (Platform.Available)

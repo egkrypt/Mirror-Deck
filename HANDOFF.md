@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 18:35 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 6b3f362 feat(screenshots): configurable PNG folder, Open folder toast and clipboard copy
+Last updated: 2026-12-15 18:45 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 57ad61a feat(recording): add H.264+AAC MP4 recording, elapsed timer and disk-full finalization
 
 ## Resume here
-- Current task: V4 — clean feed — NOT STARTED
-- Exact next step: Extend ViewerTools.cs and AppSettings with CleanFeedWidth/Height/Chroma, add native second swapchain (md_attach_clean_feed / md_detach_clean_feed) in video_renderer.cpp & EngineHost, create borderless CleanFeedWindow.cs wired to PlayerWindow/TrayController, share CleanFeedOptions with CastRequest in Casting.cs, and add ViewerToolsTests + WindowTests clean-feed check.
+- Current task: V5 — quality presets — NOT STARTED
+- Exact next step: Expand AppSettings.ApplyPreset (Low latency / Balanced / Quality / Ultra) to configure all engine quality/latency/scaling/audio buffer flags, update preset labels, forward live preset changes from Preferences.cs to DesktopReceiver/MainWindow.xaml.cs, add unit tests, and run full ./scripts/run-all-tests.ps1 + linux-x64 publish.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -63,7 +63,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | V1 | Viewer toolbar | DONE (not tested on real device) | ViewerTools.cs, video_renderer.cpp, PlayerWindow.cs, PlayerOverlayWindow.xaml/.cs, SettingsStore.cs, DeviceSettings.cs, Preferences.cs, WindowTests. Real-stream 1:1 visual & docking check pending. |
 | V2 | Screenshots | DONE (not tested on real device) | MediaPaths.cs, SettingsStore.cs, Preferences.cs, Shell.cs, Sessions.cs, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, MainWindow.xaml.cs, MediaPathsTests.cs, WindowTests. Real-device PNG save, Open folder & clipboard paste pending. |
 | V3 | Recording | DONE (not tested on real device) | recorder.h/.cpp, audio_engine.h/.cpp, mirrordeck_api.cpp, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, AndroidViewer.cs, Sessions.cs, TrayMenuModel.cs. Real-device audio+video MP4 playback & disk-full check pending. |
-| V4 | Clean feed | NOT STARTED | |
+| V4 | Clean feed | DONE (not tested on real device) | ViewerTools.cs, SettingsStore.cs, Casting.cs, EngineProtocol.cs, SessionManager.cs, video_renderer.h/.cpp, mirrordeck_api.cpp, CleanFeedWindow.cs, MainWindow.xaml.cs, DesktopReceiver.cs, TrayController.cs, Shell.cs, Preferences.cs, ViewerToolsTests.cs, WindowTests. Real OBS capture & live resolution/chroma switch check pending. |
 | V5 | Quality presets | NOT STARTED | |
 | R1 | Keep awake | NOT STARTED | |
 | R2 | Audio-only AirPlay | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 18:45 — Gemini
+- Did: Implemented V4 Clean feed window for OBS across `ViewerTools.cs` (`CleanFeedOptions`), `SettingsStore.cs`, `Casting.cs` (Android clean-feed toggle sharing `CleanFeedOptions.WindowTitle` and resolution with VR Deck without duplicating logic), `video_renderer.h/.cpp` & `mirrordeck_api.cpp` (dedicated secondary DXGI swapchain `clean_` via `md_attach_clean_feed`/`md_detach_clean_feed` rendering Fit/1.0x/rotation onto configurable Black/Chroma Green/Chroma Blue background), `EngineProtocol.cs`/`EngineHost.cs`/`Engine`, `CleanFeedWindow.cs`, `MainWindow.xaml.cs`/`DesktopReceiver.cs`, `TrayController.cs`/`Shell.cs` (active checkbox in device tray submenu), and `Preferences.cs` (`Strings.json`). Added `ViewerToolsTests.cs`, `CleanFeedWindow` test in `WindowTests`, and headless check in `native_tests.cpp`.
+- Verified how: Native build (`MirrorDeck.Native.dll`) + `MirrorDeck.NativeTests.exe` (ALL NATIVE TESTS PASSED), Release managed build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `MirrorDeck.WindowTests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Live OBS Studio Window Capture of both AirPlay `CleanFeedWindow` and Android clean feed mode, chroma green/blue keying check, and mid-stream resolution switch remain in `TEST_CHECKLIST.md`. Next task is V5.
 ### 2026-12-15 18:35 — Gemini
 - Did: Implemented V3 MP4 (H.264 + AAC) recording (`recorder.h/.cpp`, `audio_engine.h/.cpp`, `video_renderer.h/.cpp`, `mirrordeck_api.cpp`) with PCM audio tap, wall-clock-anchored AAC timestamps, video-only fallback when AAC MFT is unavailable, and immediate SinkWriter finalization on write failure. Updated `PlayerOverlayWindow.xaml/.cs`, `PlayerWindow.cs`, `AndroidViewer.cs`, `Sessions.cs`, and `TrayMenuModel.cs` for `<Device>_YYYY-MM-DD_HH-mm-ss.mp4` naming, live elapsed `mm:ss` recording timers, Open-folder toast on stop, and tray `● REC` indicator. Updated `native_tests.cpp`, `TrayTests.cs`, and `WindowTests`.
 - Verified how: Native build + `MirrorDeck.NativeTests.exe` (reopened MP4 verified valid), Release managed build (0 warnings/errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `MirrorDeck.WindowTests`, and `linux-x64` cross-publish all passed.

@@ -94,3 +94,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] Native `Recorder` + `MirrorDeck.NativeTests.exe` verified MP4 creation and reopen with FFmpeg (`H.264` + `AAC`). `WindowTests` and `TrayTests` verified elapsed recording badge/timer visibility and tray `● REC` indicator.
 - [ ] Record a live AirPlay session with audio and an Android session (`--record`), verify `<Device>_YYYY-MM-DD_HH-mm-ss.mp4` saves to `Videos\Mirror Deck` (and custom configured folder), check elapsed timer accuracy, disconnect mid-recording, and verify the MP4 plays cleanly with A/V sync. Test recording to a full/read-only target.
+
+## V4
+
+- [x] `ViewerToolsTests` verified `CleanFeedOptions` titles, chroma RGB mapping, resolution clamping, `SettingsStore` round-trip, and shared Android/VR clean-feed `CastRequest` arguments. `WindowTests` verified borderless `CleanFeedWindow` (`WindowStyle.None`, `Cursors.None`, `1920x1080`, Chroma Green `#00FF00` background). `MirrorDeck.NativeTests.exe` passed with headless `md_attach_clean_feed`/`md_detach_clean_feed`.
+- [ ] During a live AirPlay session, toggle Clean feed from the viewer toolbar and from the system tray submenu; verify OBS Studio captures `"Mirror Deck Clean Feed · <device>"` with zero UI/cursor overlays, test Chroma Green/Blue backgrounds, switch resolution in Settings, and confirm closing the main player auto-closes the clean feed window. Also test Android **Clean feed mode** checkbox.

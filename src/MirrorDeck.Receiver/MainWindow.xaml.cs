@@ -26,6 +26,8 @@ public partial class MainWindow : Window
     private readonly SessionManager sessions;
     private Session<PlayerWindow>? live;
     private PlayerWindow? activePlayer => live?.Window;
+    private CleanFeedWindow? cleanFeedWindow;
+    private string activeDeviceName = string.Empty;
     private AndroidWindow? android;
     private WiredCaptureWindow? wiredCaptureWindow;
     private ApprovalDialog? activePinDialog;
@@ -636,6 +638,7 @@ public partial class MainWindow : Window
         var version = ++sessionVersion;
         firstVideo = false;
         activeId = deviceId;
+        activeDeviceName = deviceName;
         activeMode = mode;
         if (mode == ReceiverMode.AirPlay && pendingRememberId == deviceId)
         {
@@ -694,6 +697,7 @@ public partial class MainWindow : Window
         };
         player.RecordRequested += async (_, path) => { if (cast.IsCurrent) await engineHost.RecordAsync(path); };
         player.ScreenshotRequested += async (_, path) => { if (cast.IsCurrent) await engineHost.TakeScreenshotAsync(path); };
+        player.CleanFeedRequested += async (_, _) => await ToggleCleanFeedAsync();
         player.AudioChanged += async (_, audio) =>
         {
             if (!cast.IsCurrent) return;
@@ -731,19 +735,59 @@ public partial class MainWindow : Window
 
     private void AppendLogLine(string line) => log.WriteSafe("INF", "receiver", line);
 
+    private async Task ToggleCleanFeedAsync()
+    {
+        if (activePlayer == null || live is not { IsCurrent: true } cast) return;
+        if (cleanFeedWindow is { } existing)
+        {
+            cleanFeedWindow = null;
+            existing.Close();
+            activePlayer.SetCleanFeedState(false);
+            cast.CleanFeedChanged(false);
+            NotifySessionsChanged();
+            await engineHost.DetachCleanFeedAsync();
+            return;
+        }
+
+        var opts = CleanFeedOptions.FromSettings(settings);
+        var cw = new CleanFeedWindow(activeDeviceName, opts);
+        cleanFeedWindow = cw;
+        cw.Closed += (_, _) =>
+        {
+            if (cleanFeedWindow != cw) return;
+            cleanFeedWindow = null;
+            activePlayer?.SetCleanFeedState(false);
+            if (cast.IsCurrent) cast.CleanFeedChanged(false);
+            NotifySessionsChanged();
+            _ = engineHost.DetachCleanFeedAsync();
+        };
+        cw.Show();
+        activePlayer.SetCleanFeedState(true);
+        cast.CleanFeedChanged(true);
+        NotifySessionsChanged();
+
+        nint cfHwnd = await cw.WaitForSurfaceHandleAsync();
+        if (!cast.IsCurrent || cleanFeedWindow != cw) return;
+        await engineHost.AttachCleanFeedAsync(cfHwnd, opts.ChromaRgb);
+    }
+
     private void CloseLivePlayer()
     {
         if (activeMode == null && activePlayer == null) return;
         ++sessionVersion;
+        var oldClean = cleanFeedWindow;
+        cleanFeedWindow = null;
         var old = activePlayer;
         var mode = activeMode;
         live?.Dispose();
         live = null;
         NotifySessionsChanged();
         activeId = null;
+        activeDeviceName = string.Empty;
         activeMode = null;
         ActiveSessionPanel.Visibility = Visibility.Collapsed;
         RefreshTrustedDevicesList();
+        oldClean?.Close();
         old?.Close();
         _ = engineHost.DetachSurfaceAsync();
         trayIcon?.UpdateState(false, receiversPaused, airplayStatusSummary);

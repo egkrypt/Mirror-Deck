@@ -4,12 +4,15 @@ namespace MirrorDeck.Core;
 
 public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize, int Fps, int Mbps, int Buffer,
     string Codec, bool Control = false, bool Audio = false, string? Crop = null, bool Streaming = false,
-    bool Auto = false, string? Recording = null, bool Pin = false)
+    bool Auto = false, string? Recording = null, bool Pin = false, int StreamWidth = 1280, int StreamHeight = 720)
 {
-    public static CastRequest From(AppSettings settings, AndroidTarget device, bool headset) =>
-        new(device, headset, Math.Clamp(settings.MaxWidth, 640, 3840), Math.Clamp(settings.MaxFps, 15, 60),
+    public static CastRequest From(AppSettings settings, AndroidTarget device, bool headset)
+    {
+        var (streamW, streamH) = CleanFeedOptions.NormalizeResolution(settings.CleanFeedWidth, settings.CleanFeedHeight);
+        return new(device, headset, Math.Clamp(settings.MaxWidth, 640, 3840), Math.Clamp(settings.MaxFps, 15, 60),
             Math.Clamp(settings.VideoMbps, 1, 100), Math.Clamp(settings.VideoBufferMs, 0, 500),
-            settings.AllowH265 ? "h265" : "h264");
+            settings.AllowH265 ? "h265" : "h264", StreamWidth: streamW, StreamHeight: streamH);
+    }
 
     public string[] Arguments()
     {
@@ -20,6 +23,7 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
         var args = new List<string>
         {
             "--serial=" + Target.Serial, "--window-title=" + (Headset ? "VR Deck – Cast" :
+                Streaming ? CleanFeedOptions.WindowTitle(Target.Model) :
                 Control ? "Mirror Deck · PC is controlling this device" : "Mirror Deck · View only"),
             "-m", MaxSize.ToString(), "--max-fps=" + Fps, "-b", Mbps + "M", "--video-codec=" + Codec,
             "--video-buffer=" + Buffer, "--print-fps"
@@ -28,7 +32,7 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
         else args.AddRange(["--keyboard=sdk", "--mouse=sdk", "--shortcut-mod=lalt"]);
         if (!Audio) args.Add("--no-audio");
         if (Crop != null) args.Add("--crop=" + Crop);
-        if (Streaming) args.AddRange(["--window-borderless", "--window-width=1280", "--window-height=720"]);
+        if (Streaming) args.AddRange(["--window-borderless", $"--window-width={StreamWidth}", $"--window-height={StreamHeight}"]);
         if (Streaming || Pin) args.Add("--always-on-top");
         if (Recording != null) args.Add("--record=" + Recording);
         return args.ToArray();

@@ -142,6 +142,25 @@ MD_API void md_detach_surface(void) {
     }
 }
 
+MD_API int32_t md_attach_clean_feed(void* hwnd, uint32_t bg_rgb) {
+    try {
+        auto& st = engine();
+        if (!st.renderer.attach_clean_feed(static_cast<HWND>(hwnd), bg_rgb)) {
+            return MD_ERR_RENDER;
+        }
+        return MD_OK;
+    } catch (...) {
+        return MD_ERR_INTERNAL;
+    }
+}
+
+MD_API void md_detach_clean_feed(void) {
+    try {
+        engine().renderer.detach_clean_feed();
+    } catch (...) {
+    }
+}
+
 MD_API int32_t md_set_video_settings(const md_video_settings_t* settings) {
     if (!settings) return MD_ERR_INVALID_ARG;
     try {

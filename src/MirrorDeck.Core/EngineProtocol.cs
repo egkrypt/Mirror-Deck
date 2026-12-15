@@ -120,6 +120,7 @@ public sealed record EngineCommand(
     long SharedTextureHandle = 0,
     int Width = 0,
     int Height = 0,
+    uint BackgroundRgb = 0,
     string? RequestId = null);
 
 public sealed record EngineEvent(

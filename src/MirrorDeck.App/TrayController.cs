@@ -177,7 +177,20 @@ internal sealed class TrayController : IDisposable
         record.Click += (_, _) => shell.TrayToggleSessionRecording(session);
         sub.Items.Add(record);
 
-        sub.Items.Add(new NativeMenuItem(TrayMenuModel.CleanFeedDisabledLabel()) { IsEnabled = false });
+        if (isReceiverPlayer)
+        {
+            var cleanFeed = new NativeMenuItem(T("CleanFeedMenu"))
+            {
+                ToggleType = MenuItemToggleType.CheckBox,
+                IsChecked = session.Options.Streaming
+            };
+            cleanFeed.Click += (_, _) => shell.TrayToggleSessionCleanFeed(session);
+            sub.Items.Add(cleanFeed);
+        }
+        else
+        {
+            sub.Items.Add(new NativeMenuItem(TrayMenuModel.CleanFeedDisabledLabel()) { IsEnabled = false });
+        }
         sub.Items.Add(new NativeMenuItemSeparator());
 
         var disconnect = new NativeMenuItem(T("CastEnd"));

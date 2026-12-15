@@ -66,6 +66,9 @@ public sealed class Session<TWindow> : IDisposable where TWindow : class
     public void Rotated(int degrees) => owner.Update(runId, s =>
         s with { Options = s.Options with { Rotation = degrees } });
 
+    public void CleanFeedChanged(bool active) => owner.Update(runId, s =>
+        s with { Options = s.Options with { Streaming = active } });
+
     // Lifecycle methods run on the owning UI thread. Cancellation callbacks may re-enter.
     public void Stop()
     {

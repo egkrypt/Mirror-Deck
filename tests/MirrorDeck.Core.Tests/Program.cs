@@ -30,6 +30,7 @@ HotkeyTests.Run();
 TrayTests.Run();
 ConnectionDiagnosticsTests.Run();
 MediaPathsTests.Run();
+ViewerToolsTests.Run();
 SessionTests.Run();
 await CastTests.Run();
 

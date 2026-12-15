@@ -30,6 +30,9 @@ public sealed partial class AppSettings
     public bool CloseToTray { get; set; } = true;
     public bool CloseToTrayNoticed { get; set; }
     public ToolbarPosition ToolbarPosition { get; set; } = ToolbarPosition.Bottom;
+    public int CleanFeedWidth { get; set; } = 1280;
+    public int CleanFeedHeight { get; set; } = 720;
+    public CleanFeedChroma CleanFeedChroma { get; set; } = CleanFeedChroma.Black;
     public string ScreenshotsFolder { get; set; } = string.Empty;
     public bool CopyScreenshotsToClipboard { get; set; }
     public string RecordingsFolder { get; set; } = string.Empty;
@@ -164,6 +167,10 @@ public sealed class SettingsStore : ISettingsStore
                     if (!Enum.IsDefined(loaded.Preset)) loaded.Preset = QualityPreset.Balanced;
                     if (!Enum.IsDefined(loaded.Theme)) loaded.Theme = ThemePreference.Dark;
                     if (!Enum.IsDefined(loaded.ToolbarPosition)) loaded.ToolbarPosition = ToolbarPosition.Bottom;
+                    var cleanSize = CleanFeedOptions.NormalizeResolution(loaded.CleanFeedWidth, loaded.CleanFeedHeight);
+                    loaded.CleanFeedWidth = cleanSize.Width;
+                    loaded.CleanFeedHeight = cleanSize.Height;
+                    if (!Enum.IsDefined(loaded.CleanFeedChroma)) loaded.CleanFeedChroma = CleanFeedChroma.Black;
                     loaded.AdbPath ??= "";
                     loaded.ScrcpyPath ??= "";
                     loaded.ScreenshotsFolder ??= "";

@@ -214,6 +214,20 @@ class Check
                dlg.Left = -12000;
                dlg.Show();
                dlg.Close();
+               var cleanFeedType = typeof(App).Assembly.GetType("MirrorDeck.App.CleanFeedWindow") ?? throw new Exception("Missing CleanFeedWindow");
+               var cleanFeed = (Window)Activator.CreateInstance(cleanFeedType, "Test iPhone", new CleanFeedOptions(1920, 1080, CleanFeedChroma.ChromaGreen))!;
+               if (cleanFeed.WindowStyle != WindowStyle.None || cleanFeed.ResizeMode != ResizeMode.NoResize || cleanFeed.Cursor != System.Windows.Input.Cursors.None)
+                   throw new Exception("CleanFeedWindow chrome mismatch");
+               if (cleanFeed.Width != 1920 || cleanFeed.Height != 1080 || !cleanFeed.Title.Contains("Test iPhone"))
+                   throw new Exception("CleanFeedWindow size or title mismatch");
+               if (cleanFeed.Background is not SolidColorBrush cfBrush || cfBrush.Color != Color.FromRgb(0, 255, 0))
+                   throw new Exception("CleanFeedWindow chroma background mismatch");
+               cleanFeed.ShowInTaskbar = false;
+               cleanFeed.WindowStartupLocation = WindowStartupLocation.Manual;
+               cleanFeed.Left = -12000;
+               cleanFeed.Show();
+               await Task.Delay(50);
+               cleanFeed.Close();
                win.Width = 960;
                win.Height = 600;
                Apply(ThemePreference.Dark);

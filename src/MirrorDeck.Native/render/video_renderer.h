@@ -30,6 +30,8 @@ public:
     bool initialize_device();
     bool attach_window(HWND hwnd);
     void detach_window();
+    bool attach_clean_feed(HWND hwnd, uint32_t bg_rgb);
+    void detach_clean_feed();
 
     void set_scaling(md_scaling_t scaling);
     void set_low_latency(bool low_latency);
@@ -81,21 +83,30 @@ public:
     }
 
 private:
+    struct SwapTarget {
+        HWND hwnd = nullptr;
+        LONG width = 0;
+        LONG height = 0;
+        Microsoft::WRL::ComPtr<IDXGISwapChain1> swapchain;
+    };
+
     bool create_device_locked();
     bool create_shaders_locked();
-    bool create_swapchain_locked(HWND hwnd);
+    bool create_swapchain_locked(SwapTarget& target);
     bool ensure_intermediate_locked(int width, int height);
     bool ensure_video_processor_locked(int width, int height);
     bool convert_d3d11_frame_locked(const AVFrame& frame);
     bool convert_software_frame_locked(const AVFrame& frame);
+    bool render_to_target_locked(SwapTarget& target, int fill_mode, float zoom, const float clear_color[4],
+                                 bool mark_presented, bool* device_lost);
     bool render_intermediate_to_swapchain_locked(bool* device_lost);
     uint64_t compute_intermediate_checksum_locked();
 
     mutable std::mutex mutex_;
     Recorder recorder_;
-    HWND window_ = nullptr;
-    LONG swap_width_ = 0;
-    LONG swap_height_ = 0;
+    SwapTarget primary_;
+    SwapTarget clean_;
+    uint32_t clean_bg_rgb_ = 0;
     int video_width_ = 0;
     int video_height_ = 0;
     bool has_frame_ = false;
@@ -115,7 +126,6 @@ private:
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> context_;
     Microsoft::WRL::ComPtr<ID3D11VideoDevice> video_device_;
     Microsoft::WRL::ComPtr<ID3D11VideoContext> video_context_;
-    Microsoft::WRL::ComPtr<IDXGISwapChain1> swapchain_;
     Microsoft::WRL::ComPtr<ID3D11VideoProcessorEnumerator> vp_enumerator_;
     Microsoft::WRL::ComPtr<ID3D11VideoProcessor> vp_;
     int vp_width_ = 0;

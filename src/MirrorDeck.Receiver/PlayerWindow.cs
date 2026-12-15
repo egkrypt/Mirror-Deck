@@ -551,7 +551,7 @@ internal sealed partial class PlayerWindow : Window
         if (HandleKeyChord(chord)) e.Handled = true;
     }
 
-    private sealed partial class SurfaceHost : HwndHost
+    internal sealed partial class SurfaceHost : HwndHost
     {
         private readonly TaskCompletionSource<nint> handleReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task<nint> HandleReadyTask => handleReady.Task;

@@ -373,17 +373,17 @@ bool VideoRenderer::attach_window(HWND hwnd) {
     if (!device_ && !create_device_locked()) {
         return false;
     }
-    if (window_ == hwnd && (hwnd == nullptr || swapchain_)) {
+    if (primary_.hwnd == hwnd && (hwnd == nullptr || primary_.swapchain)) {
         return true;
     }
-    swapchain_.Reset();
-    swap_width_ = 0;
-    swap_height_ = 0;
-    window_ = hwnd;
+    primary_.swapchain.Reset();
+    primary_.width = 0;
+    primary_.height = 0;
+    primary_.hwnd = hwnd;
     if (hwnd == nullptr) {
         return true;
     }
-    if (!create_swapchain_locked(hwnd)) {
+    if (!create_swapchain_locked(primary_)) {
         return false;
     }
     if (has_frame_ && intermediate_srv_) {
@@ -395,8 +395,9 @@ bool VideoRenderer::attach_window(HWND hwnd) {
 
 void VideoRenderer::detach_window() {
     std::lock_guard lock(mutex_);
-    swapchain_.Reset();
-    window_ = nullptr;
+    primary_ = {};
+    clean_ = {};
+    clean_bg_rgb_ = 0;
     recorder_.stop();
     presented_once_ = has_frame_ = false;
     video_width_ = video_height_ = 0;
@@ -404,11 +405,43 @@ void VideoRenderer::detach_window() {
     intermediate_srv_.Reset();
     intermediate_rtv_.Reset();
     intermediate_tex_.Reset();
-    swap_width_ = 0;
-    swap_height_ = 0;
 }
 
-bool VideoRenderer::create_swapchain_locked(HWND hwnd) {
+bool VideoRenderer::attach_clean_feed(HWND hwnd, uint32_t bg_rgb) {
+    std::lock_guard lock(mutex_);
+    clean_bg_rgb_ = bg_rgb;
+    if (!device_ && !create_device_locked()) {
+        return false;
+    }
+    if (clean_.hwnd != hwnd || (hwnd != nullptr && !clean_.swapchain)) {
+        clean_.swapchain.Reset();
+        clean_.width = 0;
+        clean_.height = 0;
+        clean_.hwnd = hwnd;
+        if (hwnd != nullptr && !create_swapchain_locked(clean_)) {
+            clean_.hwnd = nullptr;
+            return false;
+        }
+    }
+    if (clean_.hwnd && clean_.swapchain && has_frame_ && intermediate_srv_) {
+        const float bg[4] = {
+            static_cast<float>((clean_bg_rgb_ >> 16) & 0xFF) / 255.0f,
+            static_cast<float>((clean_bg_rgb_ >> 8) & 0xFF) / 255.0f,
+            static_cast<float>(clean_bg_rgb_ & 0xFF) / 255.0f,
+            1.0f
+        };
+        bool lost = false;
+        render_to_target_locked(clean_, 0, 1.0f, bg, false, &lost);
+    }
+    return true;
+}
+
+void VideoRenderer::detach_clean_feed() {
+    std::lock_guard lock(mutex_);
+    clean_ = {};
+}
+
+bool VideoRenderer::create_swapchain_locked(SwapTarget& target) {
     ComPtr<IDXGIDevice> dxgi;
     ComPtr<IDXGIAdapter> adapter;
     ComPtr<IDXGIFactory2> factory;
@@ -427,7 +460,7 @@ bool VideoRenderer::create_swapchain_locked(HWND hwnd) {
     desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
     desc.Flags = 0;
 
-    HRESULT hr = factory->CreateSwapChainForHwnd(device_.Get(), hwnd, &desc, nullptr, nullptr, &swapchain_);
+    HRESULT hr = factory->CreateSwapChainForHwnd(device_.Get(), target.hwnd, &desc, nullptr, nullptr, &target.swapchain);
     if (FAILED(hr)) {
         char buf[128];
         std::snprintf(buf, sizeof(buf), "CreateSwapChainForHwnd failed: 0x%08lX", static_cast<unsigned long>(hr));
@@ -437,9 +470,9 @@ bool VideoRenderer::create_swapchain_locked(HWND hwnd) {
     }
 
     RECT rc{};
-    if (GetClientRect(hwnd, &rc)) {
-        swap_width_ = rc.right;
-        swap_height_ = rc.bottom;
+    if (GetClientRect(target.hwnd, &rc)) {
+        target.width = rc.right;
+        target.height = rc.bottom;
     }
     return true;
 }
@@ -447,7 +480,12 @@ bool VideoRenderer::create_swapchain_locked(HWND hwnd) {
 bool VideoRenderer::reset_device() {
     std::lock_guard lock(mutex_);
     MD_LOGW("Resetting D3D11 renderer device.");
-    swapchain_.Reset();
+    primary_.swapchain.Reset();
+    primary_.width = 0;
+    primary_.height = 0;
+    clean_.swapchain.Reset();
+    clean_.width = 0;
+    clean_.height = 0;
     vp_.Reset();
     vp_enumerator_.Reset();
     intermediate_srv_.Reset();
@@ -480,10 +518,14 @@ bool VideoRenderer::reset_device() {
     if (!create_device_locked()) {
         return false;
     }
-    if (window_) {
-        return create_swapchain_locked(window_);
+    bool ok = true;
+    if (primary_.hwnd) {
+        ok = create_swapchain_locked(primary_);
     }
-    return true;
+    if (clean_.hwnd && !create_swapchain_locked(clean_)) {
+        clean_ = {};
+    }
+    return ok;
 }
 
 void VideoRenderer::set_scaling(md_scaling_t scaling) {
@@ -750,20 +792,21 @@ bool VideoRenderer::convert_software_frame_locked(const AVFrame& frame) {
     return true;
 }
 
-bool VideoRenderer::render_intermediate_to_swapchain_locked(bool* device_lost) {
-    if (!window_ || !swapchain_ || !intermediate_srv_) {
+bool VideoRenderer::render_to_target_locked(SwapTarget& target, int fill_mode, float zoom,
+                                          const float clear_color[4], bool mark_presented, bool* device_lost) {
+    if (!target.hwnd || !target.swapchain || !intermediate_srv_) {
         return true; // Headless mode or detached window
     }
 
     RECT bounds{};
-    if (!GetClientRect(window_, &bounds) || bounds.right <= 0 || bounds.bottom <= 0) {
+    if (!GetClientRect(target.hwnd, &bounds) || bounds.right <= 0 || bounds.bottom <= 0) {
         return false;
     }
 
-    if (bounds.right != swap_width_ || bounds.bottom != swap_height_) {
+    if (bounds.right != target.width || bounds.bottom != target.height) {
         context_->OMSetRenderTargets(0, nullptr, nullptr);
-        const HRESULT hr = swapchain_->ResizeBuffers(0, static_cast<UINT>(bounds.right), static_cast<UINT>(bounds.bottom),
-                                                     DXGI_FORMAT_UNKNOWN, 0);
+        const HRESULT hr = target.swapchain->ResizeBuffers(0, static_cast<UINT>(bounds.right), static_cast<UINT>(bounds.bottom),
+                                                           DXGI_FORMAT_UNKNOWN, 0);
         if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
             if (device_lost) *device_lost = true;
             return false;
@@ -772,12 +815,12 @@ bool VideoRenderer::render_intermediate_to_swapchain_locked(bool* device_lost) {
             last_error_ = "ResizeBuffers failed.";
             return false;
         }
-        swap_width_ = bounds.right;
-        swap_height_ = bounds.bottom;
+        target.width = bounds.right;
+        target.height = bounds.bottom;
     }
 
     ComPtr<ID3D11Texture2D> back_buffer;
-    HRESULT hr = swapchain_->GetBuffer(0, IID_PPV_ARGS(&back_buffer));
+    HRESULT hr = target.swapchain->GetBuffer(0, IID_PPV_ARGS(&back_buffer));
     if (FAILED(hr)) {
         if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
             if (device_lost) *device_lost = true;
@@ -791,7 +834,6 @@ bool VideoRenderer::render_intermediate_to_swapchain_locked(bool* device_lost) {
         return false;
     }
 
-    const float clear_color[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
     context_->ClearRenderTargetView(bb_rtv.Get(), clear_color);
 
     const bool swapped_axes = (rotation_degrees_ == 90 || rotation_degrees_ == 270);
@@ -800,22 +842,20 @@ bool VideoRenderer::render_intermediate_to_swapchain_locked(bool* device_lost) {
 
     D3D11_VIEWPORT vp{};
     vp.MaxDepth = 1.0f;
-    float uv_scale_x = 1.0f;
-    float uv_scale_y = 1.0f;
 
     // Zoom the chosen layout, clipping texture coordinates instead of creating
     // an oversized D3D viewport. This keeps portrait video centered on rotation.
-    const double sx = static_cast<double>(swap_width_) / eff_w;
-    const double sy = static_cast<double>(swap_height_) / eff_h;
-    const double scale = fill_mode_ == 3 ? 1.0 : fill_mode_ == 1 ? std::max(sx, sy) : std::min(sx, sy);
-    const float w = static_cast<float>((fill_mode_ == 2 ? swap_width_ : eff_w * scale) * zoom_);
-    const float h = static_cast<float>((fill_mode_ == 2 ? swap_height_ : eff_h * scale) * zoom_);
-    vp.Width = std::min(w, static_cast<float>(swap_width_));
-    vp.Height = std::min(h, static_cast<float>(swap_height_));
-    vp.TopLeftX = (swap_width_ - vp.Width) * .5f;
-    vp.TopLeftY = (swap_height_ - vp.Height) * .5f;
-    uv_scale_x = vp.Width / w;
-    uv_scale_y = vp.Height / h;
+    const double sx = static_cast<double>(target.width) / eff_w;
+    const double sy = static_cast<double>(target.height) / eff_h;
+    const double scale = fill_mode == 3 ? 1.0 : fill_mode == 1 ? std::max(sx, sy) : std::min(sx, sy);
+    const float w = static_cast<float>((fill_mode == 2 ? target.width : eff_w * scale) * zoom);
+    const float h = static_cast<float>((fill_mode == 2 ? target.height : eff_h * scale) * zoom);
+    vp.Width = std::min(w, static_cast<float>(target.width));
+    vp.Height = std::min(h, static_cast<float>(target.height));
+    vp.TopLeftX = (target.width - vp.Width) * .5f;
+    vp.TopLeftY = (target.height - vp.Height) * .5f;
+    const float uv_scale_x = vp.Width / w;
+    const float uv_scale_y = vp.Height / h;
 
     D3D11_MAPPED_SUBRESOURCE mapped{};
     if (SUCCEEDED(context_->Map(constant_buffer_.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
@@ -859,7 +899,7 @@ bool VideoRenderer::render_intermediate_to_swapchain_locked(bool* device_lost) {
     context_->OMSetRenderTargets(1, &null_rtv, nullptr);
 
     const UINT sync_interval = low_latency_ ? 0 : 1;
-    hr = swapchain_->Present(sync_interval, 0);
+    hr = target.swapchain->Present(sync_interval, 0);
     if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) {
         if (device_lost) *device_lost = true;
         return false;
@@ -871,11 +911,26 @@ bool VideoRenderer::render_intermediate_to_swapchain_locked(bool* device_lost) {
         MD_LOGE("%s", buf);
         return false;
     }
-    if (hr == S_OK && !presented_once_) {
+    if (mark_presented && hr == S_OK && !presented_once_) {
         presented_once_ = true;
         MD_LOGI("First frame presented to player.");
     }
     return hr == S_OK || hr == DXGI_STATUS_OCCLUDED;
+}
+
+bool VideoRenderer::render_intermediate_to_swapchain_locked(bool* device_lost) {
+    const float primary_bg[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+    const bool primary_ok = render_to_target_locked(primary_, fill_mode_, zoom_, primary_bg, true, device_lost);
+    if (clean_.hwnd && clean_.swapchain && !(device_lost && *device_lost)) {
+        const float clean_bg[4] = {
+            static_cast<float>((clean_bg_rgb_ >> 16) & 0xFF) / 255.0f,
+            static_cast<float>((clean_bg_rgb_ >> 8) & 0xFF) / 255.0f,
+            static_cast<float>(clean_bg_rgb_ & 0xFF) / 255.0f,
+            1.0f
+        };
+        render_to_target_locked(clean_, 0, 1.0f, clean_bg, false, device_lost);
+    }
+    return primary_ok;
 }
 
 uint64_t VideoRenderer::compute_intermediate_checksum_locked() {

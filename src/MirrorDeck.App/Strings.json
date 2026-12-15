@@ -289,5 +289,12 @@
   "RecordingsFolder": "Recordings folder",
   "RecordingsFolderHint": "Default: Videos\\Mirror Deck",
   "CopyScreenshots": "Copy screenshots to clipboard",
-  "OpenFolder": "Open folder"
+  "OpenFolder": "Open folder",
+  "CleanFeedMenu": "Clean feed window",
+  "CleanFeedObs": "Clean feed mode (borderless for OBS)",
+  "CleanFeedResolution": "Clean feed resolution",
+  "CleanFeedChroma": "Clean feed background",
+  "ChromaBlack": "Black (#000000)",
+  "ChromaGreen": "Chroma green (#00FF00)",
+  "ChromaBlue": "Chroma blue (#0000FF)"
 }
