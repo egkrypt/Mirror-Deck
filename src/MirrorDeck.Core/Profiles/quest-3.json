@@ -1,0 +1,23 @@
+{
+  "id": "quest-3",
+  "displayName": "Quest 3",
+  "vendor": "Meta",
+  "aliases": [
+    "eureka"
+  ],
+  "transport": "ADB",
+  "supportLevel": "Experimental",
+  "left": null,
+  "right": null,
+  "defaultPreset": "Balanced",
+  "steps": [
+    "QuestDeveloper",
+    "VrApproval",
+    "VrWireless",
+    "VrTest"
+  ],
+  "knownIssues": [
+    "NoCalibration",
+    "QuestAudio"
+  ]
+}

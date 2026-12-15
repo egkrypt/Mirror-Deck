@@ -1,0 +1,24 @@
+{
+  "id": "focus-vision",
+  "displayName": "VIVE Focus Vision",
+  "vendor": "HTC",
+  "aliases": [
+    "Focus Vision"
+  ],
+  "transport": "ADB",
+  "supportLevel": "Experimental",
+  "left": null,
+  "right": null,
+  "defaultPreset": "Balanced",
+  "steps": [
+    "OtherDeveloper",
+    "VrApproval",
+    "VrWireless",
+    "VrTest"
+  ],
+  "knownIssues": [
+    "NoCalibration",
+    "OtherHeadset",
+    "ViveWindows"
+  ]
+}

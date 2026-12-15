@@ -1,0 +1,23 @@
+{
+  "id": "quest-pro",
+  "displayName": "Quest Pro",
+  "vendor": "Meta",
+  "aliases": [
+    "seacliff"
+  ],
+  "transport": "ADB",
+  "supportLevel": "Experimental",
+  "left": null,
+  "right": null,
+  "defaultPreset": "Balanced",
+  "steps": [
+    "QuestDeveloper",
+    "VrApproval",
+    "VrWireless",
+    "VrTest"
+  ],
+  "knownIssues": [
+    "NoCalibration",
+    "QuestAudio"
+  ]
+}

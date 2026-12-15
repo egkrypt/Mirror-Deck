@@ -1,0 +1,21 @@
+{
+  "id": "pico-4",
+  "displayName": "PICO 4",
+  "vendor": "PICO",
+  "aliases": [],
+  "transport": "ADB",
+  "supportLevel": "Experimental",
+  "left": null,
+  "right": null,
+  "defaultPreset": "Balanced",
+  "steps": [
+    "OtherDeveloper",
+    "VrApproval",
+    "VrWireless",
+    "VrTest"
+  ],
+  "knownIssues": [
+    "NoCalibration",
+    "OtherHeadset"
+  ]
+}

@@ -1,0 +1,26 @@
+name: Headset compatibility
+description: Report a VR Deck result without sharing personal data
+title: "[VR Deck] "
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Headset model
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware version
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options: [USB, Wi-Fi, AirPlay]
+  - type: textarea
+    id: result
+    attributes:
+      label: Result
+      description: Include OS and Mirror Deck version. Leave out addresses, account details, device IDs, pairing codes and unredacted screenshots.
+    validations:
+      required: true

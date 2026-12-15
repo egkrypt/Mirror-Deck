@@ -23,6 +23,10 @@ public sealed partial class Shell : Window
     public Shell(ShellModel vm, bool smoke, bool minimized)
     {
         model = vm;
+        PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) UpdateCaption(); };
+        locator = new MirrorDeck.Platform.Windows.WindowsTools(Platform.DataPath);
+        runner = new ProcessRunner(p => p.CloseMainWindow());
+        poll.Tick += async (_, _) => await Scan();
         Title = T("App");
         smart = smoke || !Platform.Available ? false : null;
         Width = 1080; Height = 780; MinWidth = 840; MinHeight = 540;
@@ -50,9 +54,32 @@ public sealed partial class Shell : Window
             }
             if (minimized && Platform.Available) { await Receive(ReceiverAction.Minimized); Close(); return; }
             await Probe();
+            await KnownDevices();
         };
-        Closing += (_, _) =>
+        Closing += async (_, e) =>
         {
+            if (shutdown && (session != null || discovery?.Temporary == true)) { e.Cancel = true; return; }
+            if (!shutdown && (session != null || busy || discovery?.Temporary == true))
+            {
+                e.Cancel = true;
+                if (busy) { Notify("Busy"); return; }
+                shutdown = true;
+                await StopSession();
+                if (discovery?.Temporary == true)
+                {
+                    shutdown = false;
+                    Details(T("StopWireless"), Stack(Label(T("Restore")), ActionButton(T("RestoreManual"), () =>
+                    {
+                        discovery.ConfirmRestarted();
+                        CloseDetails();
+                        Close();
+                    })));
+                    return;
+                }
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(Close);
+                return;
+            }
+            poll.Stop();
             lifetime.Cancel();
             if (smoke || model.InReceiver) return;
             var last = Settings.ShellPlacement;
@@ -65,7 +92,7 @@ public sealed partial class Shell : Window
 
     private async Task Smoke()
     {
-        foreach (var name in new[] { "Devices", "Settings", "History" })
+        foreach (var name in new[] { "Devices", "Settings", "History", "VR", "Android" })
         {
             Go(name);
             await Task.Delay(180);
@@ -75,7 +102,37 @@ public sealed partial class Shell : Window
             image.Render(this);
             image.Save(Path.Combine(output, name + ".png"), new PngBitmapEncoderOptions());
         }
-        Close();
+        if (Platform.CustomTitleBar)
+        {
+            void Click(Button b) => b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            var controls = (StackPanel)maximize!.Parent!;
+            Click(maximize);
+            await Task.Delay(160);
+            if (WindowState != WindowState.Maximized) throw new InvalidOperationException("Maximize");
+            Click(maximize);
+            await Task.Delay(160);
+            if (WindowState != WindowState.Normal) throw new InvalidOperationException("Restore");
+            Click((Button)controls.Children[0]);
+            await Task.Delay(160);
+            if (WindowState != WindowState.Minimized) throw new InvalidOperationException("Minimize");
+            WindowState = WindowState.Normal;
+            Click((Button)controls.Children[2]);
+        }
+        else Close();
+    }
+
+    private async Task KnownDevices()
+    {
+        if (page != "Devices" || model.Testing || locator.Find(Settings) is not { } installed) return;
+        try
+        {
+            var detected = await new Discovery(installed, runner, () => Platform.PrivateNetwork).List(lifetime.Token);
+            if (page != "Devices" || lifetime.IsCancellationRequested || drawer != null || model.InReceiver) return;
+            online.Clear();
+            foreach (var d in detected.Where(d => d.Authorized)) online.Add(d.LocalId);
+            if (online.Count > 0) Refresh();
+        }
+        catch { /* The casting page explains tool and permission failures. */ }
     }
 
     private async Task Probe()
@@ -112,6 +169,7 @@ public sealed partial class Shell : Window
 
     private void Go(string target)
     {
+        if (session != null || busy || discovery?.Temporary == true) { Notify("Busy"); return; }
         page = target;
         scroller.Offset = default;
         Refresh();
@@ -123,10 +181,12 @@ public sealed partial class Shell : Window
         {
             ThemePreference.Dark => ThemeVariant.Dark, ThemePreference.Light => ThemeVariant.Light, _ => ThemeVariant.Default
         };
+        poll.Stop();
+        ++generation;
         root.Children.Clear();
         drawer = null;
         Background = Bg;
-        root.RowDefinitions = new(Platform.CustomTitleBar ? "44,*" : "0,*");
+        root.RowDefinitions = new(Platform.CustomTitleBar ? "40,*" : "0,*");
         if (Platform.CustomTitleBar) root.Children.Add(TitleBar());
         var side = new DockPanel { Background = Surface, LastChildFill = true, Margin = new(0, 0, 1, 0) };
         var perf = PerformanceFlyout();
@@ -134,11 +194,12 @@ public sealed partial class Shell : Window
         side.Children.Add(perf);
         var nav = Stack();
         nav.Margin = new(12, 20);
-        foreach (var key in new[] { "Devices", "History", "Settings" })
+        foreach (var key in new[] { "Devices", "VR", "History", "Settings" })
         {
             var entry = ActionButton(T(key), () => Go(key));
             entry.Content = Row(Icon(key), Label(T(key), Body, key == page));
-            entry.Background = key == page ? Selected : Brushes.Transparent;
+            if (key == "VR") ((StackPanel)entry.Content!).Children.Add(Label(T("Beta"), Caption, true, Purple));
+            entry.Background = key == page ? Design.Selected : Brushes.Transparent;
             entry.BorderThickness = new(0);
             entry.HorizontalAlignment = HorizontalAlignment.Stretch;
             entry.HorizontalContentAlignment = HorizontalAlignment.Left;
@@ -150,6 +211,8 @@ public sealed partial class Shell : Window
         message.IsVisible = false;
         var content = Stack(Label(T(page), TitleSize, true), message, page switch
         {
+            "VR" => Casting(true),
+            "Android" => Casting(false),
             "History" => HistoryPanel(),
             "Settings" => SettingsPanel(),
             _ => DevicesPanel()
@@ -163,24 +226,6 @@ public sealed partial class Shell : Window
         var layout = Split(side, scroller, "208,*");
         Grid.SetRow(layout, 1);
         root.Children.Add(layout);
-    }
-
-    private Control TitleBar()
-    {
-        var logo = Icon("App");
-        var title = Row(logo, Label(T("App"), Body, true));
-        title.Margin = new(16, 0);
-        var drag = new Border { Child = title, Background = Brushes.Transparent };
-        void Maximize() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-        drag.PointerPressed += (_, e) =>
-        {
-            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
-            if (e.ClickCount == 2) Maximize(); else BeginMoveDrag(e);
-        };
-        Button CaptionButton(string icon, string name, Action command) =>
-            Named(ActionButton(icon, command), T(name));
-        return Split(drag, Row(CaptionButton("−", "Minimize", () => WindowState = WindowState.Minimized),
-            CaptionButton("□", "Maximize", Maximize), CaptionButton("×", "Close", Close)));
     }
 
     private Border? drawer;

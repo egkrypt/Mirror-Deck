@@ -6,6 +6,8 @@
 
 - Added grouped device cards, a shared details drawer, theme and receiver preferences, a quick performance menu, history and remembered-device actions.
 
+- Updated the Windows title bar, added the VR Deck setup guide, 11 headset profiles, local capture controls, custom tool paths and Android pairing. Hardware validation is pending.
+
 ## 1.0.0-beta.1 · December 13, 2026
 
 First public Windows x64 testing build from Krypt Technologies.

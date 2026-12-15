@@ -1,0 +1,17 @@
+{
+  "id": "vision-pro",
+  "displayName": "Apple Vision Pro",
+  "vendor": "Apple",
+  "aliases": [],
+  "transport": "AirPlay",
+  "supportLevel": "Experimental",
+  "left": null,
+  "right": null,
+  "defaultPreset": "Balanced",
+  "steps": [
+    "VisionGuide"
+  ],
+  "knownIssues": [
+    "Protected"
+  ]
+}

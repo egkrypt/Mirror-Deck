@@ -1,0 +1,137 @@
+using Avalonia.Threading;
+
+namespace MirrorDeck.Desktop;
+
+public sealed partial class Shell
+{
+    private string MediaFile(string extension)
+    {
+        string directory = Path.Combine(Platform.DataPath, "Captures");
+        Directory.CreateDirectory(directory);
+        return Path.Combine(directory, "MirrorDeck-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + extension);
+    }
+
+    private async Task StartSession()
+    {
+        if (busy || session != null || model.InReceiver) return;
+        if (vr && Selected.Transport == "AirPlay")
+        {
+            Details(T("AirPlay"), Stack(Label(T("VisionGuide")), ActionButton(T("Receive"), () => _ = Receive(ReceiverAction.AirPlay), true)));
+            return;
+        }
+        if (Device is not { Authorized: true } device || engine == null || discovery == null) return;
+        bool controlling = !vr && control.IsChecked == true;
+        if (vr && eye.SelectedIndex > 0 && !Headset.ValidCrop(crop.Text))
+        {
+            Details(T("View"), Label(T("ManualCrop")));
+            return;
+        }
+        try
+        {
+            var request = CastRequest.From(Settings, device, vr) with
+            {
+                Streaming = vr && streaming.IsChecked == true,
+                Control = controlling, Pin = !vr && pin.IsChecked == true,
+                Audio = audio.IsVisible && audio.IsChecked == true && (!vr || Headset.Detect(device.Model)?.Vendor != "Meta"),
+                Auto = adapt.IsChecked == true,
+                Recording = record.IsChecked == true ? MediaFile(".mp4") : null,
+                Crop = vr && eye.SelectedIndex > 0 ? crop.Text : null
+            };
+            poll.Stop();
+            session = new CancellationTokenSource();
+            running = RunSession(request, session.Token);
+            await running;
+        }
+        catch (Exception e) { DisplayError(e); }
+    }
+
+    private async Task RunSession(CastRequest request, CancellationToken token)
+    {
+        active = request.Target;
+        var device = active;
+        var progress = Label(T("StartPending"));
+        var tip = Label("", Caption, false, Sub);
+        var status = Label(T(request.Control ? "Controlling" : "MirrorOnly"), Heading, true);
+        var stop = ActionButton(T("CastEnd"), () => session?.Cancel(), true);
+        var actions = Row(stop, ActionButton(T("Capture"), async () =>
+        {
+            try
+            {
+                var file = MediaFile(".png");
+                await ProcessRunner.Screenshot(tools!.Adb, device.Serial, file, token);
+                tip.Text = T("SavedMedia", file);
+            }
+            catch { tip.Text = T("Failed"); }
+        }));
+        sessionPanel.Children.Clear();
+        sessionPanel.Children.Add(Stack(status, progress, tip, actions));
+        if (request.Control)
+        {
+            var navigation = Row();
+            foreach (var (label, code) in new[] { ("BackKey","4"), ("HomeKey","3"), ("RecentKey","187") })
+            {
+                navigation.Children.Add(ActionButton(T(label), async () =>
+                {
+                    if (active != device || token.IsCancellationRequested) return;
+                    try
+                    {
+                        await discovery!.Require(device, token);
+                        var result = await runner.Run(tools!.Adb, ["-s", device.Serial, "shell", "input", "keyevent", code], token);
+                        if (result.Exit != 0) tip.Text = T("Failed");
+                    }
+                    catch { tip.Text = T("Failed"); }
+                }));
+            }
+            sessionPanel.Children.Add(navigation);
+        }
+        if (request.Recording != null) sessionPanel.Children.Add(Label(request.Recording, Caption, false, Sub));
+        form.IsVisible = false;
+        stop.Focus();
+        bool saved = false;
+        Exception? failure = null;
+        try
+        {
+            await engine!.Cast(request, sample => Dispatcher.UIThread.Post(() =>
+            {
+                if (token.IsCancellationRequested || active != device) return;
+                progress.Text = $"{sample.Fps?.ToString() ?? "—"} FPS · {sample.Mbps} Mbps";
+                if (sample.Reduced) tip.Text = T("Adapted");
+                if (!sample.Started || saved) return;
+                saved = true;
+                try
+                {
+                    Platform.Devices().TrustDevice(device.LocalId, "", device.Model, device.Mode);
+                    model.History.Add((vr ? "VR Deck" : "Android") + (device.Wireless ? " Wi-Fi" : " USB"));
+                }
+                catch { tip.Text = T("Failed"); }
+            }), token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception e) { failure = e; }
+        finally
+        {
+            active = null;
+            try { await discovery!.Restore(); }
+            catch (Exception e) { failure = e; }
+            session?.Dispose();
+            session = null;
+            sessionPanel.Children.Clear();
+            form.IsVisible = true;
+            usbButton.IsVisible = discovery?.Temporary == true;
+            if (failure != null) DisplayError(failure);
+            else Notify("Disconnected");
+            if (!shutdown) poll.Start();
+        }
+    }
+
+    private async Task StopSession()
+    {
+        session?.Cancel();
+        if (running != null) await running;
+        if (discovery?.Temporary == true)
+        {
+            try { await discovery.Restore(); }
+            catch (Exception e) { DisplayError(e); }
+        }
+    }
+}

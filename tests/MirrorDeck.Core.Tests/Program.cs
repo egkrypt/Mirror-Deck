@@ -22,3 +22,5 @@ try
 }
 finally { folder.Delete(true); }
 Console.WriteLine("Core migration, discovery, ordering and presets passed.");
+
+await CastTests.Run();

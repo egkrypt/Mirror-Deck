@@ -1,0 +1,84 @@
+using Avalonia.Automation;
+using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.Styling;
+
+namespace MirrorDeck.Desktop;
+
+public sealed partial class Shell
+{
+    private Button? maximize;
+    private const string Square = "M0 0H10V10H0Z M1 1V9H9V1Z";
+    private const string RestoreShape = "M2 0H10V8H8V10H0V2H2Z M1 3V9H7V3Z M3 1V2H8V7H9V1Z";
+
+    private void UpdateCaption()
+    {
+        if (maximize == null) return;
+        bool full = WindowState == WindowState.Maximized;
+        var caption = T(full ? "RestoreWindow" : "Maximize");
+        AutomationProperties.SetName(maximize, caption);
+        ToolTip.SetTip(maximize, caption);
+        maximize.Content = Symbol(full ? RestoreShape : Square);
+    }
+
+    private static PathIcon Symbol(string geometry) => new()
+    {
+        Width = 10, Height = geometry.StartsWith("M0 5") ? 1 : 10, Data = Geometry.Parse(geometry)
+    };
+
+    private static Button CaptionButton(string geometry, string key, Action action)
+    {
+        var button = Named(new Button
+        {
+            Content = Symbol(geometry), Width = 46, Height = 40,
+            Background = Brushes.Transparent, Foreground = TextColor,
+            Padding = new(0), CornerRadius = new(0), BorderThickness = new(0),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Template = new FuncControlTemplate<Button>((owner, _) =>
+                new Border
+                {
+                    [!Border.BackgroundProperty] = owner[!BackgroundProperty],
+                    Child = new ContentControl
+                    {
+                        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                        [!ContentControl.ContentProperty] = owner[!ContentProperty],
+                        [!ContentControl.ForegroundProperty] = owner[!ForegroundProperty]
+                    }
+                })
+        }, T(key));
+        void Paint(bool hover)
+        {
+            bool close = key == "Close";
+            button.Background = hover ? close ? Brush.Parse("#C42B1C") : Edge : Brushes.Transparent;
+            button.Foreground = hover && close ? Brushes.White : TextColor;
+        }
+        button.PointerEntered += (_, _) => Paint(true);
+        button.PointerExited += (_, _) => Paint(false);
+        button.Click += (_, _) => action();
+        ToolTip.SetTip(button, T(key));
+        return button;
+    }
+
+    private Control TitleBar()
+    {
+        var brand = Row(Icon("App"), Label(T("App"), Caption, true));
+        brand.Margin = new(16, 0);
+        var drag = new Border { Background = Bg, Child = brand };
+        void ToggleSize() => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        drag.PointerPressed += (_, e) =>
+        {
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+            if (e.ClickCount == 2) ToggleSize(); else BeginMoveDrag(e);
+            e.Handled = true;
+        };
+        maximize = CaptionButton(Square, "Maximize", ToggleSize);
+        UpdateCaption();
+        var commands = Row(
+            CaptionButton("M0 5H10V6H0Z", "Minimize", () => WindowState = WindowState.Minimized),
+            maximize,
+            CaptionButton("M0 1L1 0L5 4L9 0L10 1L6 5L10 9L9 10L5 6L1 10L0 9L4 5Z", "Close", Close));
+        commands.Spacing = 0;
+        return new Border { Background = Bg, BorderBrush = Edge, BorderThickness = new(0, 0, 0, 1), Child = Split(drag, commands) };
+    }
+}

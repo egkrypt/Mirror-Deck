@@ -1,0 +1,24 @@
+{
+  "id": "focus-3",
+  "displayName": "VIVE Focus 3",
+  "vendor": "HTC",
+  "aliases": [
+    "Focus 3"
+  ],
+  "transport": "ADB",
+  "supportLevel": "Experimental",
+  "left": null,
+  "right": null,
+  "defaultPreset": "Balanced",
+  "steps": [
+    "OtherDeveloper",
+    "VrApproval",
+    "VrWireless",
+    "VrTest"
+  ],
+  "knownIssues": [
+    "NoCalibration",
+    "OtherHeadset",
+    "ViveWindows"
+  ]
+}

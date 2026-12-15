@@ -21,7 +21,7 @@ public sealed class AndroidTools(string dataDirectory)
     {
         if (Installed) return;
         Directory.CreateDirectory(Tools);
-        var staging = Directory.CreateTempSubdirectory(); // Archive stays separate from executable files.
+        var staging = Directory.CreateDirectory(Path.Combine(Tools, Guid.NewGuid().ToString("N"))); // Archive stays separate from executable files.
         var archive = Path.Combine(staging.FullName, "tools.zip");
         var extracted = Directory.CreateDirectory(Path.Combine(Tools, Guid.NewGuid().ToString("N")));
         try

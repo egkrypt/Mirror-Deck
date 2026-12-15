@@ -20,6 +20,11 @@ public sealed class AppSettings
     public ScalingMode Scaling { get; set; } = ScalingMode.Bicubic;
     public bool ForceSoftwareDecode { get; set; }
     public WindowPlacement? ShellPlacement { get; set; }
+    public string AdbPath { get; set; } = "";
+    public string ScrcpyPath { get; set; } = "";
+    public int VideoMbps { get; set; } = 12;
+    public int VideoBufferMs { get; set; } = 50;
+    public bool BetaUpdates { get; set; }
     public int SettingsVersion { get; set; }
 
     // Audio
@@ -53,16 +58,16 @@ public sealed class AppSettings
         switch (preset)
         {
             case QualityPreset.Performance:
-                MaxWidth = 1280; MaxHeight = 720; MaxFps = 30; AllowH265 = false;
+                VideoMbps = 6; VideoBufferMs = 0; MaxWidth = 1280; MaxHeight = 720; MaxFps = 30; AllowH265 = false;
                 break;
             case QualityPreset.Balanced:
-                MaxWidth = 1920; MaxHeight = 1080; MaxFps = 60; AllowH265 = false;
+                VideoMbps = 12; VideoBufferMs = 50; MaxWidth = 1920; MaxHeight = 1080; MaxFps = 60; AllowH265 = false;
                 break;
             case QualityPreset.Quality:
-                MaxWidth = 2560; MaxHeight = 1440; MaxFps = 60; AllowH265 = true;
+                VideoMbps = 24; VideoBufferMs = 90; MaxWidth = 2560; MaxHeight = 1440; MaxFps = 60; AllowH265 = true;
                 break;
             case QualityPreset.Ultra:
-                MaxWidth = 3840; MaxHeight = 2160; MaxFps = 60; AllowH265 = true;
+                VideoMbps = 40; VideoBufferMs = 120; MaxWidth = 3840; MaxHeight = 2160; MaxFps = 60; AllowH265 = true;
                 break;
             case QualityPreset.Custom:
                 break;

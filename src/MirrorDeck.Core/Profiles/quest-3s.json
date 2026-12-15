@@ -1,0 +1,23 @@
+{
+  "id": "quest-3s",
+  "displayName": "Quest 3S",
+  "vendor": "Meta",
+  "aliases": [
+    "panther"
+  ],
+  "transport": "ADB",
+  "supportLevel": "Experimental",
+  "left": null,
+  "right": null,
+  "defaultPreset": "Balanced",
+  "steps": [
+    "QuestDeveloper",
+    "VrApproval",
+    "VrWireless",
+    "VrTest"
+  ],
+  "knownIssues": [
+    "NoCalibration",
+    "QuestAudio"
+  ]
+}

@@ -35,11 +35,11 @@ public sealed partial class Shell
                 content.Children.Add(Split(apple, DeviceCard("Smart", "Off", "Receive", () => _ = Receive(ReceiverAction.SmartView)), "*,*"));
             else content.Children.Add(apple);
         }
-        var android = DeviceCard("Android", "Off", "Open", () => _ = Receive(ReceiverAction.Android));
+        var android = DeviceCard("Android", "Off", "Open", () => Go("Android"));
+        var vr = DeviceCard("VR", "Off", "Open", () => Go("VR"));
         content.Children.Add(Label(T("Connect"), Heading, true));
-        content.Children.Add(Platform.CanCapture
-            ? Split(android, DeviceCard("HDMI", "Ready", "Open", () => _ = Receive(ReceiverAction.Hdmi)), "*,*")
-            : android);
+        content.Children.Add(Split(android, vr, "*,*"));
+        if (Platform.CanCapture) content.Children.Add(DeviceCard("HDMI", "Off", "Open", () => _ = Receive(ReceiverAction.Hdmi)));
         if (!Platform.Available || smart != true)
         {
             var why = ActionButton(T("Why"), () => Details(T("UnavailableTitle"), Stack(
@@ -61,7 +61,7 @@ public sealed partial class Shell
 
     private void ConnectionGuide() => SetupWizard(T("Guide"), ["AndroidDetails", "AirPlayDetails", "HDMIDetails"], 0);
 
-    private void SetupWizard(string title, string[] steps, int step, Control? extra = null)
+    private void SetupWizard(string title, string[] steps, int step, Func<Control>? extra = null)
     {
         var actions = Row();
         if (step > 0) actions.Children.Add(ActionButton(T("Back"), () => SetupWizard(title, steps, step - 1, extra)));
@@ -71,8 +71,7 @@ public sealed partial class Shell
         var panel = Stack(Label($"{step + 1} / {steps.Length}", Body, true, Purple), Label(T(steps[step])), actions);
         if (extra != null)
         {
-            (extra.Parent as Panel)?.Children.Remove(extra);
-            panel.Children.Add(extra);
+            panel.Children.Add(extra());
         }
         Details(title, panel);
     }
@@ -113,13 +112,16 @@ public sealed partial class Shell
             Row(ActionButton(T("Reconnect"), () => Reconnect(device)), options)));
     }
 
-    private void Reconnect(TrustedDevice device) =>
-        _ = Receive(device.Mode switch
+    private void Reconnect(TrustedDevice device)
+    {
+        if (device.Mode is ReceiverMode.AndroidUsb or ReceiverMode.AndroidWifi)
         {
-            ReceiverMode.Miracast => ReceiverAction.SmartView,
-            ReceiverMode.AirPlay => ReceiverAction.AirPlay,
-            _ => ReceiverAction.Android
-        });
+            preferred = device.DeviceId;
+            Go(Headset.Detect(device.Name) != null ? "VR" : "Android");
+            return;
+        }
+        _ = Receive(device.Mode == ReceiverMode.Miracast ? ReceiverAction.SmartView : ReceiverAction.AirPlay);
+    }
 
     private Control HistoryPanel()
     {

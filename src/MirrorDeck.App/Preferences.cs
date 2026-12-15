@@ -6,15 +6,21 @@ public sealed partial class Shell
 {
     private void SelectPreset(QualityPreset preset)
     {
+        if (session != null || busy || discovery?.Temporary == true) { Notify("Busy"); return; }
         if (preset == QualityPreset.Custom)
         {
             var width = Field("Width", Settings.MaxWidth.ToString(), 4);
             var height = Field("Height", Settings.MaxHeight.ToString(), 4);
+            var mbps = Field("Bitrate", Settings.VideoMbps.ToString(), 3);
+            var buffer = Field("Buffer", Settings.VideoBufferMs.ToString(), 3);
+            var codec = Choice("Channels", ["H.264", "H.265"], Settings.AllowH265 ? 1 : 0);
             var fps = Field("FPS", Settings.MaxFps.ToString(), 2);
-            Details(T("Custom"), Stack(Label(T("Width")), width, Label(T("Height")), height, Label(T("FPS")), fps,
+            Details(T("Custom"), Stack(Label(T("Width")), width, Label(T("Height")), height, Label(T("FPS")), fps, Label(T("Bitrate")), mbps, Label(T("Buffer")), buffer, Label(T("Channels")), codec,
                 ActionButton(T("Save"), () =>
                 {
-                    if (!int.TryParse(width.Text, out int w) || w is < 640 or > 3840 ||
+                    if (!int.TryParse(mbps.Text, out int b) || b is < 1 or > 100 ||
+                        !int.TryParse(buffer.Text, out int ms) || ms is < 0 or > 500 ||
+                        !int.TryParse(width.Text, out int w) || w is < 640 or > 3840 ||
                         !int.TryParse(height.Text, out int h) || h is < 480 or > 2160 ||
                         !int.TryParse(fps.Text, out int f) || f is < 15 or > 60)
                     {
@@ -22,6 +28,7 @@ public sealed partial class Shell
                         ToolTip.SetIsOpen(width, true);
                         return;
                     }
+                    Settings.VideoMbps = b; Settings.VideoBufferMs = ms; Settings.AllowH265 = codec.SelectedIndex == 1;
                     Settings.MaxWidth = w; Settings.MaxHeight = h; Settings.MaxFps = f;
                     SetPerformance(preset);
                 }, true)));
@@ -72,6 +79,7 @@ public sealed partial class Shell
         if (Platform.Available)
             controls.Children.Add(Card(Stack(Label(T("Network"), Heading, true), Label(T(Platform.PrivateNetwork ? "Private" : "Public")),
                 Label(T("AdvancedHint")), ActionButton(T("Advanced"), () => _ = Receive(ReceiverAction.Advanced)))));
+        controls.Children.Add(ToolsPanel());
         controls.Children.Add(Card(Stack(Label(T("About"), Heading, true), Label(T("License")),
             ActionButton(T("AboutLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/blob/main/THIRD-PARTY-NOTICES.md")))));
         return controls;
