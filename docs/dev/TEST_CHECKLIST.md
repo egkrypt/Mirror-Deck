@@ -109,3 +109,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `ReceiverOptionsTests` verified `PowerAwakeGuard` state transitions, no-op duplicate updates, toggle-off release mid-session, `Dispose()` restoration, and `KeepAwakeDuringSessions` persistence.
 - [ ] Start an active AirPlay or Android mirroring session on Windows with short Windows screen/sleep timeouts, confirm the PC stays awake while **Keep PC awake during mirroring sessions** is enabled, and confirm normal sleep resumes when toggled off or disconnected.
+
+## R2
+
+- [x] `MirrorDeck.NativeTests.exe` verified `md_airplay_start` with `allow_mirroring = 0` & `allow_audio_only = 1` binds and stops cleanly; `ReceiverOptionsTests` verified `ToAirPlayStartDto` mirroring vs audio-only flag combinations.
+- [ ] Enable **Audio-only AirPlay speaker** on the Devices page (or tray menu) with Screen Mirroring turned off; verify an iPhone lists the PC under AirPlay audio speakers without Screen Mirroring and streams music cleanly. Also confirm toggling Mirroring on/off leaves the audio-only speaker active.

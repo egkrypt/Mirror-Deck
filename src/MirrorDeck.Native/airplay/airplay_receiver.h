@@ -92,6 +92,7 @@ private:
     std::atomic<uint16_t> bound_port_{0};
     std::atomic<bool> session_active_{false};
     std::atomic<bool> mirror_running_{false};
+    std::atomic<bool> allow_mirroring_{true};
     std::atomic<int> open_connections_{0};
     std::atomic<uint64_t> video_seq_{0};
 

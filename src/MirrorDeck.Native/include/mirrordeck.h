@@ -99,6 +99,7 @@ typedef struct md_airplay_config_s {
     md_video_settings_t video;
     int32_t pin_mode;             // md_pin_mode_t
     int32_t allow_audio_only;     // 1 = accept audio-only AirPlay
+    int32_t allow_mirroring;      // 1 = advertise and accept screen mirroring
     int32_t require_approval;     // 1 = ask before admitting untrusted clients (or every time)
     int32_t ask_every_time;       // 1 = require approval even for trusted clients
     int32_t loopback_only;        // 1 = bind 127.0.0.1 and suppress LAN mDNS (test mode)

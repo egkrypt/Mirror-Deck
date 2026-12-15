@@ -72,10 +72,10 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyMediaPreferences(screenshotsFolder, copyToClipboard, recordingsFolder));
     }
 
-    public async Task UpdateAudioOnly(bool allowAudioOnly)
+    public async Task UpdateAudioOnly(bool audioOnlyEnabled)
     {
         var window = await ready.Task;
-        await window.Dispatcher.InvokeAsync(() => window.UpdateAudioOnlyPreferenceAsync(allowAudioOnly)).Task.Unwrap();
+        await window.Dispatcher.InvokeAsync(() => window.UpdateAudioOnlyPreferenceAsync(audioOnlyEnabled)).Task.Unwrap();
     }
 
     public async Task TogglePlayerVisibility()
@@ -181,7 +181,7 @@ public partial class MainWindow
                 break;
             case "DiscoveryStatus":
                 discovering = ev.Active;
-                if (listening && settings.AirPlayEnabled)
+                if (listening && settings.IsAirPlayReceiverActive)
                 {
                     Publish(ev.Active ? "Ready" : "Error", ev.Active ? settings.DisplayName : "DiscoveryFailed");
                     response?.TrySetResult(ev.Active);
@@ -234,47 +234,27 @@ public partial class MainWindow
         {
             if (enable)
             {
-                if (activeMode == ReceiverMode.Miracast || receiversPaused)
-                {
-                    Publish("Error", "ReceiverBusy");
-                    return;
-                }
-                var config = settings.ToAirPlayStartDto(loopback, loopback);
-                if (!loopback)
-                {
-                    var lan = await Task.Run(() => NetworkDiagnostics.Inspect(false, false), token);
-                    token.ThrowIfCancellationRequested();
-                    if (!lan.HasActiveLan || lan.IsPublicNetworkProfile || !NetworkDiagnostics.CanReceive())
-                    {
-                        Publish("Error", "PrivateRequired");
-                        return;
-                    }
-                    config = config with { BindIpv4 = lan.Adapters.FirstOrDefault(a =>
-                        !a.IsVirtual && a.IPv4 == settings.PreferredLanIpv4)?.IPv4 ?? lan.PrimaryLanIpv4 };
-                }
-                await engineHost.SetDeviceNameAsync(settings.DisplayName);
-                await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
-                await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
-                token.ThrowIfCancellationRequested();
-                discovering = null;
                 settings.AirPlayEnabled = true;
-                await engineHost.StartAirPlayAsync(config);
+                if (!await StartEmbeddedAirPlayAsync(token)) return;
             }
             else
             {
                 settings.AirPlayEnabled = false;
                 activePinDialog?.Close();
                 if (activeMode == ReceiverMode.AirPlay) await DisconnectActiveSessionAsync();
-                await engineHost.StopAirPlayAsync();
+                if (settings.AirPlayAudioOnlyEnabled)
+                    await StartEmbeddedAirPlayAsync(token);
+                else
+                    await engineHost.StopAirPlayAsync();
             }
             var ok = await response.Task.WaitAsync(token);
-            settings.AirPlayEnabled = ok && enable;
-            if (!ok && listening) await engineHost.StopAirPlayAsync();
+            if (enable && !ok) settings.AirPlayEnabled = false;
+            if (!ok && listening && !settings.IsAirPlayReceiverActive) await engineHost.StopAirPlayAsync();
         }
         catch
         {
-            settings.AirPlayEnabled = false;
-            await engineHost.StopAirPlayAsync();
+            if (enable) settings.AirPlayEnabled = false;
+            if (!settings.AirPlayAudioOnlyEnabled) await engineHost.StopAirPlayAsync();
             throw;
         }
         finally
@@ -319,14 +299,64 @@ public partial class MainWindow
         settings.RecordingsFolder = recordingsFolder;
     }
 
-    internal async Task UpdateAudioOnlyPreferenceAsync(bool allowAudioOnly)
+    private async Task<bool> StartEmbeddedAirPlayAsync(CancellationToken token)
     {
-        if (settings.AirPlayAllowAudioOnly == allowAudioOnly) return;
-        settings.AirPlayAllowAudioOnly = allowAudioOnly;
-        AllowAudioOnlyToggle.IsChecked = allowAudioOnly;
+        if (activeMode == ReceiverMode.Miracast || receiversPaused)
+        {
+            Publish("Error", "ReceiverBusy");
+            return false;
+        }
+        var config = settings.ToAirPlayStartDto(loopback, loopback);
+        if (!loopback)
+        {
+            var lan = await Task.Run(() => NetworkDiagnostics.Inspect(false, false), token);
+            token.ThrowIfCancellationRequested();
+            if (!lan.HasActiveLan || lan.IsPublicNetworkProfile || !NetworkDiagnostics.CanReceive())
+            {
+                Publish("Error", "PrivateRequired");
+                return false;
+            }
+            config = config with { BindIpv4 = lan.Adapters.FirstOrDefault(a =>
+                !a.IsVirtual && a.IPv4 == settings.PreferredLanIpv4)?.IPv4 ?? lan.PrimaryLanIpv4 };
+        }
+        await engineHost.SetDeviceNameAsync(settings.DisplayName);
+        await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
+        await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
+        token.ThrowIfCancellationRequested();
+        discovering = null;
+        await engineHost.StartAirPlayAsync(config);
+        return true;
+    }
+
+    internal async Task UpdateAudioOnlyPreferenceAsync(bool audioOnlyEnabled)
+    {
+        settings.AirPlayAudioOnlyEnabled = audioOnlyEnabled;
+        if (audioOnlyEnabled) settings.AirPlayAllowAudioOnly = true;
+        AllowAudioOnlyToggle.IsChecked = settings.AirPlayAllowAudioOnly;
         settingsStore.Save(settings);
-        if (settings.AirPlayEnabled && startReceivers && !receiversPaused)
-            await StartAppleAsync();
+        if (closing || receiversPaused) return;
+        if (embedded)
+        {
+            if (!engineHost.IsConnected)
+            {
+                if (!await engineHost.StartAsync(settings.DisplayName, trustStore.GetAirPlayPublicKeys(), settings.ToAudioSettingsDto()))
+                    return;
+                await engineHost.RequestAudioDevicesAsync();
+            }
+            if (settings.IsAirPlayReceiverActive)
+                await StartEmbeddedAirPlayAsync(CancellationToken.None);
+            else
+            {
+                activePinDialog?.Close();
+                if (activeMode == ReceiverMode.AirPlay) await DisconnectActiveSessionAsync();
+                await engineHost.StopAirPlayAsync();
+            }
+        }
+        else if (startReceivers)
+        {
+            if (settings.IsAirPlayReceiverActive) await StartAppleAsync();
+            else await engineHost.StopAirPlayAsync();
+        }
     }
 
     internal void ToggleLivePlayerVisibility()

@@ -5,6 +5,7 @@ static class ReceiverOptionsTests
     public static void Run()
     {
         TestPowerAwakeGuard();
+        TestAudioOnlyAirPlay();
         Console.WriteLine("ReceiverOptions (R1+) tests passed.");
     }
 
@@ -56,6 +57,23 @@ static class ReceiverOptionsTests
             Check(!store.Load().KeepAwakeDuringSessions);
         }
         finally { dir.Delete(true); }
+    }
+
+    private static void TestAudioOnlyAirPlay()
+    {
+        var s = new AppSettings { AirPlayEnabled = false, AirPlayAudioOnlyEnabled = true };
+        var audioOnlyDto = s.ToAirPlayStartDto();
+        Check(!audioOnlyDto.AllowMirroring && audioOnlyDto.AllowAudioOnly && s.IsAirPlayReceiverActive);
+
+        s.AirPlayEnabled = true;
+        s.AirPlayAudioOnlyEnabled = false;
+        var mirrorDto = s.ToAirPlayStartDto();
+        Check(mirrorDto.AllowMirroring && mirrorDto.AllowAudioOnly && s.IsAirPlayReceiverActive);
+
+        s.AirPlayEnabled = true;
+        s.AirPlayAudioOnlyEnabled = true;
+        var bothDto = s.ToAirPlayStartDto();
+        Check(bothDto.AllowMirroring && bothDto.AllowAudioOnly);
     }
 
     private static void Check(bool condition)

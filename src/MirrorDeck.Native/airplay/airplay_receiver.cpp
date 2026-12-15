@@ -209,12 +209,17 @@ bool AirPlayReceiver::load_or_create_hw_addr(uint8_t out_mac[6], std::string& ou
 
 bool AirPlayReceiver::start(const md_airplay_config_t& config) {
     stop();
+    if (!config.allow_mirroring && !config.allow_audio_only) {
+        MD_LOGW("AirPlay start skipped: both mirroring and audio-only are disabled.");
+        return false;
+    }
 
     std::string device_name;
     std::string data_dir;
     {
         std::lock_guard lock(state_mutex_);
         config_ = config;
+        allow_mirroring_.store(config.allow_mirroring != 0, std::memory_order_release);
         device_name = device_name_;
         data_dir = data_dir_;
     }
@@ -310,14 +315,14 @@ bool AirPlayReceiver::start(const md_airplay_config_t& config) {
     // Configure AirPlay feature bits consistently between TXT records and /info
     dnssd_set_airplay_features(dnssd_, 0, 0);  // HLS video off in v1
     dnssd_set_airplay_features(dnssd_, 4, 0);
-    dnssd_set_airplay_features(dnssd_, 7, 1);  // Screen mirroring
+    dnssd_set_airplay_features(dnssd_, 7, config.allow_mirroring ? 1 : 0);  // Screen mirroring
     dnssd_set_airplay_features(dnssd_, 9, 1);  // Audio
     dnssd_set_airplay_features(dnssd_, 12, 1); // FairPlay
     dnssd_set_airplay_features(dnssd_, 14, 1);
     dnssd_set_airplay_features(dnssd_, 22, 1);
     dnssd_set_airplay_features(dnssd_, 27, 1); // Legacy pairing
     dnssd_set_airplay_features(dnssd_, 30, 1); // RAOP
-    dnssd_set_airplay_features(dnssd_, 42, config.video.allow_h265 ? 1 : 0); // H.265 / 4K
+    dnssd_set_airplay_features(dnssd_, 42, (config.allow_mirroring && config.video.allow_h265) ? 1 : 0); // H.265 / 4K
 
     raop_set_dnssd(raop_, dnssd_);
 
@@ -512,6 +517,9 @@ void AirPlayReceiver::handle_video_packet(bool is_h265, int nal_count, const uin
         return;
     }
 
+    if (!allow_mirroring_.load(std::memory_order_acquire) || !session_active_ || !running_ || !data || data_len <= 0) {
+        return;
+    }
     const uint64_t seq = video_seq_.fetch_add(1, std::memory_order_relaxed);
     if (seq == 0) {
         MD_LOGI("Received first AirPlay video packet (is_h265=%d, len=%d, nals=%d).",

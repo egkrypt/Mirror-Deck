@@ -54,6 +54,7 @@ public sealed partial class AppSettings
     public bool AirPlayEnabled { get; set; }
     public AirPlayPinMode AirPlayPinMode { get; set; } = AirPlayPinMode.FirstTime;
     public bool AirPlayAllowAudioOnly { get; set; } = true;
+    public bool AirPlayAudioOnlyEnabled { get; set; }
     public ushort AirPlayRaopPort { get; set; } = 7000;
     public ushort AirPlayMirrorPort { get; set; } = 7100;
     public string PreferredLanIpv4 { get; set; } = string.Empty;
@@ -112,10 +113,12 @@ public sealed partial class AppSettings
         Math.Clamp(AudioBalance, -1f, 1f),
         MonoAudio);
 
+    public bool IsAirPlayReceiverActive => AirPlayEnabled || AirPlayAudioOnlyEnabled;
+
     public AirPlayStartDto ToAirPlayStartDto(bool loopbackOnly = false, bool suppressDiscovery = false) => new(
         ToVideoSettingsDto(),
         AskEveryTime ? AirPlayPinMode.EveryTime : AirPlayPinMode == AirPlayPinMode.Off ? AirPlayPinMode.FirstTime : AirPlayPinMode,
-        AirPlayAllowAudioOnly,
+        AirPlayAudioOnlyEnabled || AirPlayAllowAudioOnly,
         true,
         AskEveryTime || AirPlayPinMode == AirPlayPinMode.EveryTime,
         loopbackOnly,
@@ -124,7 +127,8 @@ public sealed partial class AppSettings
         AirPlayMirrorPort,
         new ushort[] { 6000, 6001, 7011 },
         PreferredLanIpv4 ?? string.Empty,
-        false);
+        false,
+        AirPlayEnabled || !AirPlayAudioOnlyEnabled);
 }
 
 public sealed class SettingsStore : ISettingsStore

@@ -214,6 +214,8 @@ void test_airplay_loopback() {
     cfg.video.low_latency = 1;
     cfg.video.scaling = MD_SCALING_BICUBIC;
     cfg.pin_mode = MD_PIN_FIRST_TIME;
+    cfg.allow_audio_only = 1;
+    cfg.allow_mirroring = 1;
     cfg.require_approval = 1;
     cfg.loopback_only = 1;
     cfg.suppress_discovery = 1;
@@ -250,6 +252,13 @@ void test_airplay_loopback() {
 
     expect(md_airplay_stop() == MD_OK, "md_airplay_stop succeeds");
     expect(md_airplay_is_running() == 0, "AirPlay reports not running after stop");
+
+    // R2: Audio-only receiver mode (allow_mirroring = 0, allow_audio_only = 1) starts independently
+    cfg.allow_mirroring = 0;
+    cfg.allow_audio_only = 1;
+    expect(md_airplay_start(&cfg) == MD_OK, "md_airplay_start audio-only mode succeeds");
+    expect(md_airplay_get_port() != 0 && md_airplay_is_running() == 1, "Audio-only AirPlay binds port cleanly");
+    expect(md_airplay_stop() == MD_OK && md_airplay_is_running() == 0, "Audio-only AirPlay stops cleanly");
 }
 
 void test_dnssd_registration_both_backends() {

@@ -33,10 +33,13 @@ public sealed partial class Shell
         if (Platform.Available)
         {
             content.Children.Add(Label(T("Wireless"), Heading, true));
-            var apple = DeviceCard("AirPlay", appleState, AppleOn ? "StopReceiving" : "Receive", () => _ = Receive(ReceiverAction.AirPlay));
+            var apple = DeviceCard("AirPlay", appleState, Settings.AirPlayEnabled ? "StopReceiving" : "Receive", () => _ = Receive(ReceiverAction.AirPlay));
             if (smart == true)
                 content.Children.Add(Split(apple, DeviceCard("Smart", "Off", "Receive", () => _ = Receive(ReceiverAction.SmartView)), "*,*"));
             else content.Children.Add(apple);
+            var audioOnlyToggle = Toggle("AudioOnlyAirPlayToggle", Settings.AirPlayAudioOnlyEnabled);
+            audioOnlyToggle.IsCheckedChanged += (_, _) => _ = SetAudioOnlyAirPlayAsync(audioOnlyToggle.IsChecked == true);
+            content.Children.Add(Card(Split(Label(T("AudioOnlyAirPlayHint"), Caption, false, Sub), audioOnlyToggle)));
             if (appleDetail != null) content.Children.Add(Label(appleDetail));
             if (appleState == "Error") content.Children.Add(ActionButton(T("Fix"), () => FixConnection(false)));
             if (appleState == "Connected") content.Children.Add(ActionButton(T("ShowPlayer"), () => _ = Receive(ReceiverAction.ShowPlayer)));

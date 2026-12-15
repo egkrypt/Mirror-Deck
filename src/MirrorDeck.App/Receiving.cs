@@ -44,25 +44,19 @@ public sealed partial class Shell
             return;
         }
 #if WINDOWS
-        bool enable = !AppleOn;
+        bool enable = action == ReceiverAction.AirPlay ? !Settings.AirPlayEnabled : !AppleOn;
         if (action == ReceiverAction.AirPlay)
         {
             CloseDetails();
-            ReceiverState(enable ? "Starting" : "Stopping");
+            ReceiverState(enable || Settings.AirPlayAudioOnlyEnabled ? "Starting" : "Stopping");
         }
         busy = true;
         try
         {
-            if (receiver == null)
-            {
-                receiver = new(Settings, loopbackTest ? Path.Combine(Path.GetTempPath(), "md-test-" + Guid.NewGuid()) : Platform.ConfigPath,
-                    loopbackTest && !testDiscovery, loopbackTest ? null : Platform.Devices() as TrustStore, sessions);
-                receiver.Changed += (state, detail) => Dispatcher.UIThread.Post(() => ReceiverState(state, detail));
-                receiver.SessionsChanged += () => Dispatcher.UIThread.Post(RefreshTray);
-            }
+            EnsureReceiver();
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(9));
-            await receiver.Execute(action, enable, deadline.Token).WaitAsync(deadline.Token);
+            await receiver!.Execute(action, enable, deadline.Token).WaitAsync(deadline.Token);
         }
         catch (Exception ex)
         {

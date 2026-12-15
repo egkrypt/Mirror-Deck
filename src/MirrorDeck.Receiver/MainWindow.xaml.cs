@@ -235,7 +235,7 @@ public partial class MainWindow : Window
 
     private async Task StartAppleAsync()
     {
-        if (!startReceivers || closing || receiversPaused || !settings.AirPlayEnabled || activeMode == ReceiverMode.Miracast) return;
+        if (!startReceivers || closing || receiversPaused || !settings.IsAirPlayReceiverActive || activeMode == ReceiverMode.Miracast) return;
         if (!NetworkDiagnostics.CanReceive())
         {
             AirPlayCardStatus.Text = "Paused · private network required";
@@ -270,7 +270,7 @@ public partial class MainWindow : Window
 
         await engineHost.RequestAudioDevicesAsync();
 
-        if (settings.AirPlayEnabled && !receiversPaused)
+        if (settings.IsAirPlayReceiverActive && !receiversPaused)
         {
             await StartAppleAsync();
         }
@@ -614,7 +614,7 @@ public partial class MainWindow : Window
     private async Task OpenLivePlayerAsync(string deviceId, string deviceName, ReceiverMode mode)
     {
         if (closing || receiversPaused || !NetworkDiagnostics.CanReceive() ||
-            (mode == ReceiverMode.AirPlay && (!settings.AirPlayEnabled || activeMode == ReceiverMode.Miracast)) ||
+            (mode == ReceiverMode.AirPlay && (!settings.IsAirPlayReceiverActive || activeMode == ReceiverMode.Miracast)) ||
             (mode == ReceiverMode.Miracast && !settings.MiracastEnabled))
         {
             if (mode == ReceiverMode.AirPlay) await engineHost.DisconnectClientAsync();
@@ -1163,7 +1163,7 @@ public partial class MainWindow : Window
         await engineHost.UpdateVideoSettingsAsync(activePlayer?.VideoSettings(settings) ?? settings.ToVideoSettingsDto());
         await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
         miracast.UpdateSuggestedQuality(settings.ToVideoSettingsDto());
-        if (restartAirPlay && settings.AirPlayEnabled && startReceivers && !receiversPaused)
+        if (restartAirPlay && settings.IsAirPlayReceiverActive && startReceivers && !receiversPaused)
         {
             await StartAppleAsync();
         }
@@ -1175,9 +1175,10 @@ public partial class MainWindow : Window
         settings.AirPlayEnabled = AppleEnableToggle.IsChecked == true;
         settings.AllowH265 = AllowH265Toggle.IsChecked == true;
         settings.AirPlayAllowAudioOnly = AllowAudioOnlyToggle.IsChecked == true;
+        if (!embedded) settings.AirPlayAudioOnlyEnabled = settings.AirPlayAllowAudioOnly && !settings.AirPlayEnabled;
         AirPlayCardToggle.IsChecked = settings.AirPlayEnabled;
         settingsStore.Save(settings);
-        if (settings.AirPlayEnabled && startReceivers)
+        if (settings.IsAirPlayReceiverActive && startReceivers)
             await StartAppleAsync();
         else
             await engineHost.StopAirPlayAsync();
@@ -1190,7 +1191,7 @@ public partial class MainWindow : Window
         {
             settings.AirPlayPinMode = pin;
             settingsStore.Save(settings);
-            if (settings.AirPlayEnabled && startReceivers)
+            if (settings.IsAirPlayReceiverActive && startReceivers)
                 await StartAppleAsync();
         }
     }

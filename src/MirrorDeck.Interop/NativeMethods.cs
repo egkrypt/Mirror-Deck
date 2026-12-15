@@ -85,6 +85,7 @@ public unsafe struct MdAirPlayConfig
     public MdVideoSettings Video;
     public int PinMode;
     public int AllowAudioOnly;
+    public int AllowMirroring;
     public int RequireApproval;
     public int AskEveryTime;
     public int LoopbackOnly;
@@ -102,6 +103,7 @@ public unsafe struct MdAirPlayConfig
             Video = MdVideoSettings.FromDto(dto.Video),
             PinMode = (int)dto.PinMode,
             AllowAudioOnly = dto.AllowAudioOnly ? 1 : 0,
+            AllowMirroring = dto.AllowMirroring ? 1 : 0,
             RequireApproval = dto.RequireApproval ? 1 : 0,
             AskEveryTime = dto.AskEveryTime ? 1 : 0,
             LoopbackOnly = dto.LoopbackOnly ? 1 : 0,

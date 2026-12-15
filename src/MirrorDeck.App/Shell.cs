@@ -82,6 +82,7 @@ public sealed partial class Shell : Window
             if (Platform.Available) _ = MirrorDeck.App.TaskbarJumpList.Register(Environment.ProcessPath);
 #endif
             if (Platform.Available && Settings.AirPlayEnabled) await Receive(ReceiverAction.AirPlay);
+            else if (Platform.Available && Settings.AirPlayAudioOnlyEnabled) await SetAudioOnlyAirPlayAsync(true);
             if (minimized)
             {
                 if (Settings.CloseToTray) Hide();
@@ -417,7 +418,7 @@ public sealed partial class Shell : Window
             UpdateService.Current,
             Platform.Available,
             appleState,
-            Settings.AirPlayAllowAudioOnly,
+            Settings.AirPlayAudioOnlyEnabled,
             true,
             Settings.Theme,
             T("LayoutDefault"),
@@ -434,19 +435,37 @@ public sealed partial class Shell : Window
 
     internal void TrayToggleAirPlay() => _ = Receive(ReceiverAction.AirPlay);
 
-    internal async void TrayToggleAudioOnlyAirPlay()
+    private void EnsureReceiver()
     {
-        Settings.AirPlayAllowAudioOnly = !Settings.AirPlayAllowAudioOnly;
+#if WINDOWS
+        if (receiver != null) return;
+        receiver = new(Settings, loopbackTest ? Path.Combine(Path.GetTempPath(), "md-test-" + Guid.NewGuid()) : Platform.ConfigPath,
+            loopbackTest && !testDiscovery, loopbackTest ? null : Platform.Devices() as TrustStore, sessions);
+        receiver.Changed += (state, detail) => Avalonia.Threading.Dispatcher.UIThread.Post(() => ReceiverState(state, detail));
+        receiver.SessionsChanged += () => Avalonia.Threading.Dispatcher.UIThread.Post(RefreshTray);
+#endif
+    }
+
+    internal async Task SetAudioOnlyAirPlayAsync(bool enabled)
+    {
+        Settings.AirPlayAudioOnlyEnabled = enabled;
         TrySave();
 #if WINDOWS
-        if (receiver != null)
+        if (Platform.Available)
         {
-            try { await receiver.UpdateAudioOnly(Settings.AirPlayAllowAudioOnly); }
+            try
+            {
+                if (enabled) EnsureReceiver();
+                if (receiver != null) await receiver.UpdateAudioOnly(enabled);
+            }
             catch { Notify("Failed"); }
         }
 #endif
         RefreshTray();
+        if (page is "Devices" or "Settings" && drawer == null) Refresh();
     }
+
+    internal void TrayToggleAudioOnlyAirPlay() => _ = SetAudioOnlyAirPlayAsync(!Settings.AirPlayAudioOnlyEnabled);
 
     internal void TrayOpenAndroid() { ShowFromTray(); Go("Android"); }
     internal void TrayOpenFixConnection() { ShowFromTray(); FixConnection(false); }

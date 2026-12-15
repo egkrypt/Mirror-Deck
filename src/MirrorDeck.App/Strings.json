@@ -291,6 +291,8 @@
   "CopyScreenshots": "Copy screenshots to clipboard",
   "OpenFolder": "Open folder",
   "KeepAwake": "Keep PC awake during mirroring sessions",
+  "AudioOnlyAirPlayToggle": "Audio-only AirPlay speaker",
+  "AudioOnlyAirPlayHint": "Advertise an AirPlay speaker even when screen mirroring is off.",
   "CleanFeedMenu": "Clean feed window",
   "CleanFeedObs": "Clean feed mode (borderless for OBS)",
   "CleanFeedResolution": "Clean feed resolution",

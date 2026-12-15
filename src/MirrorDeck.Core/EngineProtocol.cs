@@ -83,7 +83,8 @@ public sealed record AirPlayStartDto(
     ushort MirrorPort,
     ushort[] UdpPorts,
     string BindIpv4,
-    bool PreferWindowsDnsSd);
+    bool PreferWindowsDnsSd,
+    bool AllowMirroring = true);
 
 public sealed record EngineStatsDto(
     int Width,
