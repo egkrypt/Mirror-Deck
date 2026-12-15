@@ -18,6 +18,7 @@ public sealed partial class Shell : Window
     private readonly CancellationTokenSource lifetime = new();
     private readonly ScrollViewer scroller = new();
     private TrayController? tray;
+    private readonly PowerAwakeGuard awakeGuard;
     private bool quitting;
     private AppSettings Settings => model.Settings;
     private IPlatform Platform => model.Platform;
@@ -25,6 +26,11 @@ public sealed partial class Shell : Window
     public Shell(ShellModel vm, bool smoke, bool minimized)
     {
         model = vm;
+        awakeGuard = new PowerAwakeGuard(active =>
+        {
+            if (OperatingSystem.IsWindows()) MirrorDeck.Platform.Windows.PowerAwakeWindows.SetKeepAwake(active);
+        });
+        awakeGuard.SetEnabled(vm.Settings.KeepAwakeDuringSessions);
         PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) UpdateCaption(); };
         if (Platform is MirrorDeck.Platform.Linux.LinuxPlatform)
         {
@@ -149,6 +155,7 @@ public sealed partial class Shell : Window
             }
             poll.Stop();
             lifetime.Cancel();
+            awakeGuard.Dispose();
             tray?.Dispose();
             tray = null;
             if (smoke) return;
@@ -417,7 +424,13 @@ public sealed partial class Shell : Window
             active);
     }
 
-    internal void RefreshTray() => tray?.Refresh();
+    private void UpdatePowerAwake() => awakeGuard.SetActiveSessions(sessions.Current != null ? 1 : 0);
+
+    internal void RefreshTray()
+    {
+        UpdatePowerAwake();
+        tray?.Refresh();
+    }
 
     internal void TrayToggleAirPlay() => _ = Receive(ReceiverAction.AirPlay);
 

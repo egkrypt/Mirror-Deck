@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 18:54 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: e7b7de4 feat(clean-feed): add borderless OBS clean feed window with chroma background
+Last updated: 2026-12-15 19:01 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 53165cd feat(presets): map Low latency, Balanced and Quality presets to full engine flags
 
 ## Resume here
-- Current task: R1 — keep PC awake during sessions — NOT STARTED
-- Exact next step: Add PowerAwakeGuard in MirrorDeck.Core/PowerAwake.cs, KeepAwakeDuringSessions in SettingsStore.cs, SetThreadExecutionState wrapper in MirrorDeck.Platform.Windows/PowerAwakeWindows.cs, wire into Shell.cs and Preferences.cs (Strings.json), and add ReceiverOptionsTests.cs in Core.Tests.
+- Current task: R2 — audio-only AirPlay receiver toggle — NOT STARTED
+- Exact next step: Add allow_mirroring to md_airplay_config_t in mirrordeck.h / NativeMethods.cs / Engine / EngineProtocol / airplay_receiver.cpp, add independent AirPlayAudioOnlyEnabled setting & receiver lifecycle in MainWindow.xaml.cs / DesktopReceiver.cs / Devices.cs / TrayController.cs, and add tests in native_tests.cpp and ReceiverOptionsTests.cs.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -65,7 +65,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | V3 | Recording | DONE (not tested on real device) | recorder.h/.cpp, audio_engine.h/.cpp, mirrordeck_api.cpp, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, AndroidViewer.cs, Sessions.cs, TrayMenuModel.cs. Real-device audio+video MP4 playback & disk-full check pending. |
 | V4 | Clean feed | DONE (not tested on real device) | ViewerTools.cs, SettingsStore.cs, Casting.cs, EngineProtocol.cs, SessionManager.cs, video_renderer.h/.cpp, mirrordeck_api.cpp, CleanFeedWindow.cs, MainWindow.xaml.cs, DesktopReceiver.cs, TrayController.cs, Shell.cs, Preferences.cs, ViewerToolsTests.cs, WindowTests. Real OBS capture & live resolution/chroma switch check pending. |
 | V5 | Quality presets | DONE (not tested on real device) | SettingsStore.cs, MainWindow.xaml/.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ViewerToolsTests.cs. Maps Performance (Low latency), Balanced, Quality (Presentation), and Ultra to bitrate, buffer, size, FPS, H.265, LowLatency, Scaling, and AirPlayAudioBufferMs with live receiver sync. Real-stream perceptual & scrcpy latency check pending. |
-| R1 | Keep awake | NOT STARTED | |
+| R1 | Keep awake | DONE (not tested on real device) | PowerAwake.cs, PowerAwakeWindows.cs, SettingsStore.cs, Shell.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Uses SetThreadExecutionState while sessions are active; real sleep/display timeout soak test pending. |
 | R2 | Audio-only AirPlay | NOT STARTED | |
 | R3 | Advertised size and refresh | NOT STARTED | |
 | R4 | Receiver name | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 19:01 — Gemini
+- Did: Implemented R1 keep-PC-awake guard (`PowerAwake.cs`, `PowerAwakeWindows.cs`, `SettingsStore.cs`, `Shell.cs`, `Preferences.cs`, `Strings.json`) using `SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)` while sessions are active and restoring normal sleep on end/toggle-off/exit. Added `PowerAwakeGuard` and setting round-trip tests in `ReceiverOptionsTests.cs`.
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `ReceiverOptionsTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Physical Windows idle-sleep/display-timeout soak test during an active AirPlay/Android session remains in `TEST_CHECKLIST.md`. Next task is R2.
 ### 2026-12-15 18:54 — Gemini
 - Did: Implemented V5 full Quality presets (`SettingsStore.cs`, `MainWindow.xaml/.cs`, `DesktopReceiver.cs`, `Preferences.cs`, `Strings.json`) mapping Low latency (gaming) / Balanced / Quality (presentation) / Ultra across all 9 parameters (`VideoMbps`, `VideoBufferMs`, `MaxWidth`, `MaxHeight`, `MaxFps`, `AllowH265`, `LowLatency`, `Scaling`, `AirPlayAudioBufferMs`) with live forwarding from Avalonia Settings to the Windows WPF receiver (`ApplyQualitySettings`) and full `SyncQualityUiFromSettings` refresh. Added comprehensive preset assertions to `ViewerToolsTests.cs`.
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including full `QualityPreset` tests), `App.Tests`, full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), and `linux-x64` cross-publish all passed.

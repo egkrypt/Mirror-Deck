@@ -31,6 +31,7 @@ TrayTests.Run();
 ConnectionDiagnosticsTests.Run();
 MediaPathsTests.Run();
 ViewerToolsTests.Run();
+ReceiverOptionsTests.Run();
 SessionTests.Run();
 await CastTests.Run();
 

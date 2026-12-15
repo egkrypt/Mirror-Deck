@@ -104,3 +104,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `ViewerToolsTests`, `CastTests`, and `MirrorDeck.Tests` verified `Performance` (Low latency: 6 Mbps, 0 ms video buffer, 720p30, Bilinear, 150 ms audio buffer), `Balanced` (12 Mbps, 50 ms, 1080p60, Bicubic, 220 ms), `Quality` (Presentation: 24 Mbps, 90 ms, 1440p60 H.265, Lanczos, 260 ms), and `Ultra` (40 Mbps, 120 ms, 4K60 H.265, Lanczos, 300 ms). Full `./scripts/run-all-tests.ps1` and `linux-x64` cross-publish passed.
 - [ ] Switch between **Low latency (gaming)**, **Balanced**, and **Quality (presentation)** during live Android USB/Wi-Fi and AirPlay sessions; confirm AirPlay receiver restarts cleanly when resolution/FPS/H.265 changes and latency/image sharpness reflect each preset.
+
+## R1
+
+- [x] `ReceiverOptionsTests` verified `PowerAwakeGuard` state transitions, no-op duplicate updates, toggle-off release mid-session, `Dispose()` restoration, and `KeepAwakeDuringSessions` persistence.
+- [ ] Start an active AirPlay or Android mirroring session on Windows with short Windows screen/sleep timeouts, confirm the PC stays awake while **Keep PC awake during mirroring sessions** is enabled, and confirm normal sleep resumes when toggled off or disconnected.

@@ -27,6 +27,7 @@ public sealed partial class AppSettings
     public int VideoBufferMs { get; set; } = 50;
     public bool FullscreenHover { get; set; } = true;
     public bool BetaUpdates { get; set; }
+    public bool KeepAwakeDuringSessions { get; set; } = true;
     public bool CloseToTray { get; set; } = true;
     public bool CloseToTrayNoticed { get; set; }
     public ToolbarPosition ToolbarPosition { get; set; } = ToolbarPosition.Bottom;
