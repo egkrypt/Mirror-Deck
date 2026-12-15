@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 19:15 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: bb6c925 feat(customize): add theme/layout import, export, hot-reload and schema fallback
+Last updated: 2026-12-15 19:22 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 5c5debc feat(customize): apply custom themes and layouts live across desktop, receiver and tray
 
 ## Resume here
-- Current task: M1 — Concurrent devices via A1 (`SessionManager`) & multi-AirPlay research — NOT STARTED
-- Exact next step: Upgrade `src/MirrorDeck.Core/SessionManager.cs` to track `IReadOnlyList<SessionInfo> Active` (multiple Android/VR serials + single AirPlay/Miracast receiver), pass per-session `onStarted` callback through `Processes.cs`/`Casting.cs`, update `Sessions.cs`/`Shell.cs`/`Receiving.cs`/`TrayController.cs` to run multiple Android/VR casts concurrently without blocking, write `docs/dev/research/multi-airplay.md`, extend `SessionTests.cs`, and verify.
+- Current task: M2 — Grid window with all sessions as tiles + optional separate window tiling — NOT STARTED
+- Exact next step: Add `src/MirrorDeck.Core/GridLayoutMath.cs` (tile rect computation for `auto`, `1x2`, `2x2`, `focusStrip`), `AndroidViewer.ApplyBounds(...)`, `src/MirrorDeck.App/SessionGridWindow.cs`, grid preset switcher + separate-window tiling + per-tile actions, entry points in `Devices.cs`/`Sessions.cs`/`TrayController.cs`, and `tests/MirrorDeck.Core.Tests/MultiDeviceTests.cs`.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -80,7 +80,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | C4 | Editor | DONE (not tested on real device) | SettingsStore.cs, CustomizeStore.cs, CustomizePage.cs, Design.cs, Shell.cs, Strings.json, CustomizeTests.cs. Customize page with Themes/Layouts tabs, live miniature Main + Device previews, swatch/hex color pickers, contrast warnings, and Undo/Reset/Save/Rename/Delete; interactive GUI walk pending. |
 | C5 | Import and reload | DONE (not tested on real device) | CustomizeStore.cs, CustomizePage.cs, Shell.cs, Strings.json, CustomizeTests.cs. Supports JSON Import/Export, Open folder, debounced FileSystemWatcher hot-reload, remote-URL/size guards, and Default fallback + diagnostics banner; GUI picker & external edit watch check pending. |
 | C6 | Live application | DONE (not tested on real device) | TrayMenuModel.cs, Design.cs, Shell.cs, Devices.cs, TrayController.cs, CustomizePage.cs, AndroidViewer.cs, ThemeManager.cs, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, DesktopReceiver.cs. Live switches themes/layouts across Avalonia main shell, tray menus, Android viewer, and WPF receiver + Win11 backdrop/compact header without restart; interactive multi-window visual check pending. |
-| M1 | Concurrent devices | NOT STARTED | |
+| M1 | Concurrent devices | DONE (not tested on real device) | SessionManager.cs, Processes.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Receiving.cs, CustomizePage.cs, Preferences.cs, TrayController.cs, SessionTests.cs, docs/dev/research/multi-airplay.md. Supports concurrent Android/VR serials alongside AirPlay/Miracast while rejecting duplicate DeviceId and AirPlay+Miracast conflicts; multi-AirPlay single-engine constraint documented; physical multi-phone hardware run pending. |
 | M2 | Grid | NOT STARTED | |
 | M3 | Per-session options | NOT STARTED | |
 | N1 | History and reconnect | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 19:22 — Gemini
+- Did: Implemented M1 concurrent multi-device support in `SessionManager` (`Active`, `Count`, `Get`, `FindByDevice`, `Changed`, duplicate serial rejection, AirPlay/Miracast mutual exclusion), added per-session `onStarted` callback through `IProcessRunner`/`ProcessRunner`/`ScrcpyCastEngine`, updated `Casting.cs`/`Sessions.cs`/`Shell.cs`/`Receiving.cs`/`Preferences.cs`/`TrayController.cs` to run and manage multiple Android/VR casts alongside AirPlay, wrote `docs/dev/research/multi-airplay.md`, and extended `SessionTests.cs`.
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including multi-session `SessionTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Casting 2+ real Android phones simultaneously (plus AirPlay) and verifying independent close/disconnect/tray submenus remains in `TEST_CHECKLIST.md`. Next task is M2.
 ### 2026-12-15 19:15 — Gemini
 - Did: Finished C6 live application of custom themes and layouts without restart across core snapshot (`TrayMenuModel.cs`), Avalonia shell (`Design.cs`, `Shell.cs`, `Devices.cs`, `TrayController.cs`, `CustomizePage.cs`, `AndroidViewer.cs`), and WPF receiver (`ThemeManager.ApplyCustomToApp`, `ApplyWindowBackdrop` Win11 Mica/Acrylic support, `PlayerOverlayWindow`, `PlayerWindow.ApplyAppearance`, `DesktopReceiver.ApplyCustomization`), keeping the 1-arg `ThemeManager.ApplyToApp` reflection contract intact for `WindowTests`.
 - Verified how: Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests`, `App.Tests`, `WindowTests`, and `linux-x64` cross-publish all passed (0 warnings, 0 errors). Phase P7 (`C1–C6`) is now complete.

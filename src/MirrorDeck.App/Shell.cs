@@ -138,13 +138,13 @@ public sealed partial class Shell : Window
                 Hide();
                 return;
             }
-            if (shutdown && (session != null || discovery?.Temporary == true)) { e.Cancel = true; return; }
-            if (!shutdown && (session != null || busy || discovery?.Temporary == true))
+            if (shutdown && (HasActiveCasts || discovery?.Temporary == true)) { e.Cancel = true; return; }
+            if (!shutdown && (HasActiveCasts || busy || discovery?.Temporary == true))
             {
                 e.Cancel = true;
                 if (busy) { Notify("Busy"); return; }
                 shutdown = true;
-                await StopSession();
+                await StopAllSessionsAsync();
                 if (discovery?.Temporary == true)
                 {
                     shutdown = false;
@@ -298,7 +298,7 @@ public sealed partial class Shell : Window
 
     private void Go(string target)
     {
-        if (session != null || busy || discovery?.Temporary == true) { Notify("Busy"); return; }
+        if (busy || discovery?.Temporary == true) { Notify("Busy"); return; }
         if (target != page)
         {
             serial = null;
@@ -473,7 +473,8 @@ public sealed partial class Shell : Window
         catch { Notify("Failed"); }
     }
 
-    internal bool HasEmbeddedAndroidViewer => session?.Window != null;
+    internal bool HasEmbeddedViewer(SessionInfo info) =>
+        activeCasts.TryGetValue(info.RunId, out var c) && c.Session.Window != null;
 
     internal void QuitApp()
     {
@@ -496,7 +497,7 @@ public sealed partial class Shell : Window
 
     internal TraySnapshot BuildTraySnapshot()
     {
-        var active = sessions.Current is { } current ? new[] { current } : Array.Empty<SessionInfo>();
+        var active = sessions.Active;
         var themes = customize.LoadAllThemes().Select(t => (t.Id, t.Name)).ToList();
         var layouts = customize.LoadAllLayouts().Select(l => (l.Id, l.Name)).ToList();
         var activeLayoutDoc = customize.ResolveActiveLayout(Settings.ActiveLayoutId);
@@ -515,7 +516,7 @@ public sealed partial class Shell : Window
             activeLayoutDoc.Id);
     }
 
-    private void UpdatePowerAwake() => awakeGuard.SetActiveSessions(sessions.Current != null ? 1 : 0);
+    private void UpdatePowerAwake() => awakeGuard.SetActiveSessions(sessions.Count);
 
     internal void RefreshTray()
     {
@@ -619,7 +620,7 @@ public sealed partial class Shell : Window
             if (receiver != null) await receiver.TogglePlayerVisibility();
 #endif
         }
-        else if (session?.Window is { } viewer)
+        else if (activeCasts.TryGetValue(info.RunId, out var entry) && entry.Session.Window is { } viewer)
         {
             if (viewer.IsVisible) viewer.Hide();
             else viewer.Restore();
@@ -635,7 +636,7 @@ public sealed partial class Shell : Window
             if (receiver != null) await receiver.TogglePlayerFullscreen();
 #endif
         }
-        else if (session?.Window is { } viewer)
+        else if (activeCasts.TryGetValue(info.RunId, out var entry) && entry.Session.Window is { } viewer)
         {
             viewer.Restore();
             viewer.ToggleFull();
@@ -650,14 +651,14 @@ public sealed partial class Shell : Window
             if (receiver != null) await receiver.TriggerPlayerScreenshot();
 #endif
         }
-        else if (session != null && tools != null)
+        else if (activeCasts.TryGetValue(info.RunId, out var entry) && tools != null)
         {
-            try
+            if (await CaptureSessionScreenshotAsync(entry) is { } file)
             {
-                var file = MediaFile(".png");
-                await runner.Screenshot(tools.Adb, info.DeviceId, file, session.Token);
+                entry.TipText = T("SavedMedia", Path.GetFileName(file));
+                entry.RefreshCard?.Invoke();
             }
-            catch { Notify("Failed"); }
+            else Notify("Failed");
         }
     }
 
@@ -727,9 +728,9 @@ public sealed partial class Shell : Window
             if (receiver != null) await receiver.DisconnectActive();
 #endif
         }
-        else if (session != null)
+        else if (activeCasts.ContainsKey(info.RunId))
         {
-            await StopSession();
+            await StopCastAsync(info.RunId);
         }
         RefreshTray();
     }

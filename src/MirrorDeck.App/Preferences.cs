@@ -6,7 +6,7 @@ public sealed partial class Shell
 {
     private void SelectPreset(QualityPreset preset)
     {
-        if (session != null || busy || discovery?.Temporary == true) { Notify("Busy"); return; }
+        if (busy || discovery?.Temporary == true) { Notify("Busy"); return; }
         if (preset == QualityPreset.Custom)
         {
             var width = Field("Width", Settings.MaxWidth.ToString(), 4);

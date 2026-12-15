@@ -15,6 +15,10 @@ public interface IProcessRunner
 {
     Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
         string? input = null, Action<string>? line = null, string? adb = null);
+
+    Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
+        string? input, Action<string>? line, string? adb, Action<Process>? onStarted) =>
+        Run(path, args, token, input, line, adb);
 }
 
 public sealed class ProcessRunner(Action<Process> requestStop, Func<Process, bool>? launch = null) : IProcessRunner
@@ -33,8 +37,12 @@ public sealed class ProcessRunner(Action<Process> requestStop, Func<Process, boo
         return start;
     }
 
+    public Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
+        string? input = null, Action<string>? line = null, string? adb = null) =>
+        Run(path, args, token, input, line, adb, null);
+
     public async Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
-        string? input = null, Action<string>? line = null, string? adb = null)
+        string? input, Action<string>? line, string? adb, Action<Process>? onStarted)
     {
         token.ThrowIfCancellationRequested();
         var start = Command(path, args);
@@ -64,7 +72,7 @@ public sealed class ProcessRunner(Action<Process> requestStop, Func<Process, boo
         if (line == null) timeout.CancelAfter(TimeSpan.FromSeconds(9));
         try
         {
-            if (line != null) ViewerStarted?.Invoke(process);
+            if (line != null) (onStarted ?? ViewerStarted)?.Invoke(process);
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             if (input != null)

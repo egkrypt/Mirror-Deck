@@ -179,3 +179,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests`, `App.Tests`, `WindowTests`, and `linux-x64` cross-publish passed after wiring live custom themes, layouts, compact device headers, and Windows 11 Mica/Acrylic backdrops without restart.
 - [ ] Switch themes & layouts from both **Customize** and the system tray **Appearance** submenus while **Fix connection**, an active AirPlay stream, and an embedded Android viewer are open; verify sidebar left/right/hidden, device section ordering, Mica/Acrylic backdrop, compact header, and header badge toggle apply immediately without restarting.
+
+## M1
+
+- [x] `SessionTests` verified concurrent `SessionManager` state tracking across multiple Android serials + 1 AirPlay session, duplicate `DeviceId` rejection (including same serial across Android/VR tabs), AirPlay/Miracast mutual exclusion, and late-event teardown isolation; documented single-instance UxPlay constraints in [multi-airplay research](research/multi-airplay.md). Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- [ ] Plug in or pair two Android devices simultaneously and start casting both (plus optionally an iPhone via AirPlay); confirm both scrcpy sessions, tray submenus, and individual **Disconnect** actions operate cleanly with zero orphaned processes on quit.

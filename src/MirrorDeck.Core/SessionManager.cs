@@ -10,31 +10,82 @@ public sealed record SessionOptions(bool Control = false, bool Muted = false, fl
 public sealed record SessionInfo(Guid RunId, string DeviceId, SessionKind Kind, string Name,
     SessionState State, SessionOptions Options, RecordingState Recording);
 
-// One foreground cast until the receivers can route events to multiple clients.
-// UI objects stay on their owning dispatcher. Other threads may read the snapshot.
+// Concurrent session registry: allows multiple Android/VR casts plus a single
+// AirPlay/Miracast receiver session. UI objects stay on their owning dispatcher.
 public sealed class SessionManager
 {
     private readonly Lock gate = new();
-    private SessionInfo? current;
-    public SessionInfo? Current { get { lock (gate) return current; } }
+    private readonly List<SessionInfo> active = [];
+
+    public event Action? Changed;
+
+    public SessionInfo? Current
+    {
+        get { lock (gate) return active.Count > 0 ? active[^1] : null; }
+    }
+
+    public IReadOnlyList<SessionInfo> Active
+    {
+        get { lock (gate) return active.ToArray(); }
+    }
+
+    public int Count
+    {
+        get { lock (gate) return active.Count; }
+    }
+
+    public SessionInfo? Get(Guid runId)
+    {
+        lock (gate)
+            return active.FirstOrDefault(s => s.RunId == runId);
+    }
+
+    public SessionInfo? FindByDevice(string deviceId)
+    {
+        lock (gate)
+            return active.FirstOrDefault(s => string.Equals(s.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase));
+    }
 
     public Session<TWindow>? TryStart<TWindow>(string deviceId, SessionKind kind, string name,
         SessionOptions options, bool record = false) where TWindow : class
     {
+        SessionInfo created;
         lock (gate)
         {
-            if (current != null) return null;
-            current = new(Guid.NewGuid(), deviceId, kind, name, SessionState.Starting, options,
+            if (kind is SessionKind.AirPlay or SessionKind.Miracast &&
+                active.Any(s => s.Kind is SessionKind.AirPlay or SessionKind.Miracast))
+                return null;
+
+            if (active.Any(s =>
+                string.Equals(s.DeviceId, deviceId, StringComparison.OrdinalIgnoreCase) &&
+                (s.Kind == kind || (IsAdbKind(s.Kind) && IsAdbKind(kind)))))
+                return null;
+
+            created = new(Guid.NewGuid(), deviceId, kind, name, SessionState.Starting, options,
                 record ? RecordingState.Requested : RecordingState.Off);
-            return new Session<TWindow>(this, current.RunId);
+            active.Add(created);
         }
+        Changed?.Invoke();
+        return new Session<TWindow>(this, created.RunId);
     }
 
     internal void Update(Guid runId, Func<SessionInfo, SessionInfo?> change)
     {
+        bool changed = false;
         lock (gate)
-            if (current?.RunId == runId) current = change(current);
+        {
+            int idx = active.FindIndex(s => s.RunId == runId);
+            if (idx < 0) return;
+            var next = change(active[idx]);
+            if (next == null) active.RemoveAt(idx);
+            else active[idx] = next;
+            changed = true;
+        }
+        if (changed) Changed?.Invoke();
     }
+
+    private static bool IsAdbKind(SessionKind kind) =>
+        kind is SessionKind.Android or SessionKind.Headset;
 }
 
 public sealed class Session<TWindow> : IDisposable where TWindow : class
@@ -50,9 +101,11 @@ public sealed class Session<TWindow> : IDisposable where TWindow : class
         Token = stop.Token;
     }
 
+    public Guid RunId => runId;
     public CancellationToken Token { get; }
     public TWindow? Window { get; set; }
-    public bool IsCurrent => owner.Current is { State: SessionState.Starting or SessionState.Connected } s && s.RunId == runId;
+    public SessionInfo? Info => owner.Get(runId);
+    public bool IsCurrent => owner.Get(runId) is { State: SessionState.Starting or SessionState.Connected };
 
     public void Connected() => owner.Update(runId, s =>
         s.State == SessionState.Starting ? s with { State = SessionState.Connected } : s);

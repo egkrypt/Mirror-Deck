@@ -15,8 +15,23 @@ public sealed partial class Shell
     private string? preferred;
     private string? serial;
     private readonly SessionManager sessions = new();
-    private Session<AndroidViewer>? session;
-    private Task? running;
+    private sealed class ActiveCast
+    {
+        public required Session<AndroidViewer> Session { get; init; }
+        public required CastRequest Request { get; set; }
+        public required Task Running { get; set; }
+        public bool Headset { get; init; }
+        public int? LastFps { get; set; }
+        public int CurrentMbps { get; set; }
+        public bool Adapted { get; set; }
+        public bool Saved { get; set; }
+        public DateTime? RecordingStartedUtc { get; set; }
+        public string StatusText { get; set; } = "";
+        public string TipText { get; set; } = "";
+        public Action? RefreshCard { get; set; }
+    }
+    private readonly Dictionary<Guid, ActiveCast> activeCasts = new();
+    private bool HasActiveCasts => activeCasts.Count > 0;
     private ComboBox devices = new(), profile = new(), eye = new(), audioMode = new();
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();
     private CheckBox customViewer = new(), cleanFeed = new();
@@ -57,7 +72,7 @@ public sealed partial class Shell
 
     private async Task Operation(Func<Task> work)
     {
-        if (busy || session != null || scanning) { Notify("Busy"); return; }
+        if (busy || scanning) { Notify("Busy"); return; }
         busy = true;
         try { await work(); }
         catch (Exception ex) { CloseDetails(); DisplayError(ex); }
@@ -244,6 +259,7 @@ public sealed partial class Shell
         });
         panel.Children.Add(form);
         panel.Children.Add(sessionPanel);
+        RebuildActiveSessionsPanel();
         UpdateSelection();
         if (installed)
         {
@@ -286,7 +302,7 @@ public sealed partial class Shell
     private async Task Scan(bool explicitRequest = false)
     {
         if (vr && Selected.Transport == "AirPlay") return;
-        if (scanning || (busy && !explicitRequest) || session != null || discovery == null ||
+        if (scanning || (busy && !explicitRequest) || discovery == null ||
             page is not ("VR" or "Android") || lifetime.IsCancellationRequested) return;
         int current = generation;
         scanning = true;

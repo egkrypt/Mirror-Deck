@@ -1,19 +1,15 @@
+using System.Diagnostics;
 using Avalonia.Threading;
 
 namespace MirrorDeck.Desktop;
 
 public sealed partial class Shell
 {
-    private string MediaFile(string extension)
-    {
-        string directory = Path.Combine(Platform.DataPath, "Captures");
-        Directory.CreateDirectory(directory);
-        return Path.Combine(directory, "MirrorDeck-" + DateTime.Now.ToString("yyyyMMdd-HHmmss-fff") + extension);
-    }
+    private DispatcherTimer? castRecTimer;
 
     private async Task StartSession()
     {
-        if (busy || session != null) return;
+        if (busy) return;
         if (vr && Selected.Transport == "AirPlay")
         {
             Details(T("AirPlay"), Stack(Label(T("VisionGuide")), ActionButton(T("Receive"), () => _ = Receive(ReceiverAction.AirPlay), true)));
@@ -46,72 +42,41 @@ public sealed partial class Shell
                 WindowX = winX,
                 WindowY = winY
             };
-            using var cast = sessions.TryStart<AndroidViewer>(device.LocalId,
+            var cast = sessions.TryStart<AndroidViewer>(device.LocalId,
                 vr ? SessionKind.Headset : SessionKind.Android, device.Model,
                 new SessionOptions(request.Control, !request.Audio, Streaming: request.Streaming), request.Recording != null);
             if (cast == null) { Notify("Busy"); return; }
             model.Log.Info("cast", "start", ("kind", vr ? "headset" : "android"), ("mode", request.Control ? "control" : "view"));
+            var entry = new ActiveCast
+            {
+                Session = cast,
+                Request = request,
+                Running = Task.CompletedTask,
+                Headset = vr,
+                CurrentMbps = request.Mbps,
+                StatusText = $"{device.Model} · {T(request.Control ? "Controlling" : "MirrorOnly")}",
+                TipText = T("StartPending")
+            };
+            activeCasts[cast.RunId] = entry;
+            entry.Running = RunCastEntryAsync(entry);
+            RebuildActiveSessionsPanel();
             RefreshTray();
-            poll.Stop();
-            session = cast;
-            try
-            {
-                running = RunSession(request, cast);
-                await running;
-            }
-            finally
-            {
-                runner.ViewerStarted = null;
-                cast.Window?.Finish();
-                session = null;
-                running = null;
-                RefreshTray();
-                if (!shutdown) poll.Start();
-            }
+            await entry.Running;
         }
         catch (Exception e) { DisplayError(e); }
     }
 
-    private async Task RunSession(CastRequest request, Session<AndroidViewer> cast)
+    private async Task RunCastEntryAsync(ActiveCast entry)
     {
+        var cast = entry.Session;
+        var request = entry.Request;
         var token = cast.Token;
         var device = request.Target;
-        var progress = Label(T("StartPending"));
-        var tip = Label("", Caption, false, Sub);
-        var status = Label(T(request.Control ? "Controlling" : "MirrorOnly"), Heading, true);
-        var openShotFolder = ActionButton(T("OpenFolder"), TrayOpenScreenshotsFolder);
-        openShotFolder.IsVisible = false;
-        var stop = ActionButton(T("CastEnd"), () => { cast.Window?.Finish(); cast.Stop(); }, true);
-        var actions = Row(stop, ActionButton(T("Capture"), async () =>
-        {
-            try
-            {
-                var file = MediaPaths.ScreenshotFile(Settings.ScreenshotsFolder, Platform.DataPath, device.Model);
-                await runner.Screenshot(tools!.Adb, device.Serial, file, token);
-                if (Settings.CopyScreenshotsToClipboard && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-                {
-                    try
-                    {
-                        using var bmp = new Avalonia.Media.Imaging.Bitmap(file);
-                        await Avalonia.Input.Platform.ClipboardExtensions.SetBitmapAsync(clipboard, bmp);
-                    }
-                    catch { }
-                }
-                tip.Text = T("SavedMedia", Path.GetFileName(file));
-                openShotFolder.IsVisible = true;
-            }
-            catch { tip.Text = T("Failed"); }
-        }), openShotFolder);
-        sessionPanel.Children.Clear();
-        sessionPanel.Children.Add(Stack(status, progress, tip, actions));
+
+        Action<Process>? onStarted = null;
         if (Platform.CustomTitleBar && !request.Headset && customViewer.IsChecked == true)
         {
-            var restore = ActionButton(T("ShowPlayer"), () => cast.Window?.Restore());
-            var fullscreen = ActionButton(T("Fullscreen"), () => { cast.Window?.Restore(); cast.Window?.ToggleFull(); });
-            var buttons = Row(restore, fullscreen);
-            buttons.IsVisible = false;
-            sessionPanel.Children.Add(buttons);
-            runner.ViewerStarted = async process =>
+            onStarted = async process =>
             {
                 try
                 {
@@ -126,12 +91,11 @@ public sealed partial class Shell
                             if (!cast.IsCurrent) return;
                             cast.Window?.Finish();
                             cast.Window = null;
-                            buttons.IsVisible = false;
                             var store = (TrustStore)Platform.Devices();
                             var viewer = new AndroidViewer(request, store.GetWindowPlacement(device.LocalId), placement =>
                             {
                                 try { store.SaveWindowPlacement(device.LocalId, placement); }
-                                catch { tip.Text = T("Failed"); }
+                                catch { entry.TipText = T("Failed"); entry.RefreshCard?.Invoke(); }
                             }, cast.Stop, new HotkeyRegistry(Settings.Hotkeys));
                             bool attached;
                             try { attached = viewer.TryAttach(process); }
@@ -139,109 +103,233 @@ public sealed partial class Shell
                             if (attached)
                             {
                                 cast.Window = viewer;
-                                buttons.IsVisible = true;
+                                entry.RefreshCard?.Invoke();
                             }
-                            else tip.Text = T("ViewerFallback");
+                            else
+                            {
+                                entry.TipText = T("ViewerFallback");
+                                entry.RefreshCard?.Invoke();
+                            }
                         });
                         return;
                     }
-                    Dispatcher.UIThread.Post(() => tip.Text = T("ViewerFallback"));
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        entry.TipText = T("ViewerFallback");
+                        entry.RefreshCard?.Invoke();
+                    });
                 }
                 catch (OperationCanceledException) { }
-                catch { Dispatcher.UIThread.Post(() => tip.Text = T("ViewerFallback")); }
+                catch
+                {
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        entry.TipText = T("ViewerFallback");
+                        entry.RefreshCard?.Invoke();
+                    });
+                }
             };
         }
-        if (request.Control)
-        {
-            var navigation = Row();
-            foreach (var (label, code) in new[] { ("BackKey","4"), ("HomeKey","3"), ("RecentKey","187") })
-            {
-                navigation.Children.Add(ActionButton(T(label), async () =>
-                {
-                    if (!cast.IsCurrent) return;
-                    try
-                    {
-                        await discovery!.Require(device, token);
-                        var result = await runner.Run(tools!.Adb, ["-s", device.Serial, "shell", "input", "keyevent", code], token);
-                        if (result.Exit != 0) tip.Text = T("Failed");
-                    }
-                    catch { tip.Text = T("Failed"); }
-                }));
-            }
-            sessionPanel.Children.Add(navigation);
-        }
-        DispatcherTimer? recTimer = null;
-        if (request.Recording != null)
-        {
-            var recLabel = Label("", Caption, true, DangerBrush);
-            var recStarted = DateTime.UtcNow;
-            void TickRec()
-            {
-                var d = DateTime.UtcNow - recStarted;
-                recLabel.Text = "● REC " + (d.TotalHours >= 1 ? d.ToString(@"hh\:mm\:ss") : d.ToString(@"mm\:ss"));
-            }
-            TickRec();
-            recTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            recTimer.Tick += (_, _) => TickRec();
-            recTimer.Start();
-            sessionPanel.Children.Add(Row(recLabel, Label(Path.GetFileName(request.Recording), Caption, false, Sub),
-                ActionButton(T("OpenFolder"), TrayOpenRecordingsFolder)));
-        }
-        form.IsVisible = false;
-        stop.Focus();
-        bool saved = false;
+
         Exception? failure = null;
         try
         {
             await engine!.Cast(request, sample => Dispatcher.UIThread.Post(() =>
             {
                 if (!cast.IsCurrent) return;
-                progress.Text = $"{sample.Fps?.ToString() ?? "—"} FPS · {sample.Mbps} Mbps";
-                if (sample.Reduced) tip.Text = T("Adapted");
-                if (!sample.Started || saved) return;
-                cast.Connected();
-                if (request.Recording != null) cast.RecordingChanged(true);
-                RefreshTray();
-                saved = true;
-                status.Text = T("ConnectedName", device.Model) + " · " + T(request.Control ? "Controlling" : "MirrorOnly");
-                try
+                entry.LastFps = sample.Fps;
+                entry.CurrentMbps = sample.Mbps;
+                if (sample.Reduced) entry.Adapted = true;
+                if (sample.Started && !entry.Saved)
                 {
-                    Platform.Devices().TrustDevice(device.LocalId, "", device.Model, device.Mode);
-                    model.History.Add((vr ? "VR Deck" : "Android") + (device.Wireless ? " Wi-Fi" : " USB"));
+                    entry.Saved = true;
+                    cast.Connected();
+                    if (request.Recording != null)
+                    {
+                        entry.RecordingStartedUtc ??= DateTime.UtcNow;
+                        cast.RecordingChanged(true);
+                    }
+                    entry.StatusText = T("ConnectedName", device.Model) + " · " + T(request.Control ? "Controlling" : "MirrorOnly");
+                    RefreshTray();
+                    try
+                    {
+                        Platform.Devices().TrustDevice(device.LocalId, "", device.Model, device.Mode);
+                        model.History.Add((entry.Headset ? "VR Deck" : "Android") + (device.Wireless ? " Wi-Fi" : " USB"));
+                    }
+                    catch { entry.TipText = T("Failed"); }
                 }
-                catch { tip.Text = T("Failed"); }
-            }), token);
+                entry.RefreshCard?.Invoke();
+            }), token, onStarted);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception e) { failure = e; }
         finally
         {
-            recTimer?.Stop();
             cast.Window?.Finish();
             cast.Stop();
-            try { await discovery!.Restore(); }
-            catch (Exception e) { failure = e; }
-            sessionPanel.Children.Clear();
-            form.IsVisible = true;
+            cast.Dispose();
+            activeCasts.Remove(cast.RunId);
+            if (!HasActiveCasts && discovery?.Temporary == true)
+            {
+                try { await discovery.Restore(); }
+                catch (Exception e) { failure ??= e; }
+            }
+            RebuildActiveSessionsPanel();
+            RefreshTray();
             usbButton.IsVisible = discovery?.Temporary == true;
             if (failure != null)
             {
-                model.Log.Warn("cast", "end", ("kind", vr ? "headset" : "android"), ("result", "error"));
+                model.Log.Warn("cast", "end", ("kind", entry.Headset ? "headset" : "android"), ("result", "error"));
                 DisplayError(failure);
             }
             else
             {
-                model.Log.Info("cast", "end", ("kind", vr ? "headset" : "android"), ("result", "ok"));
+                model.Log.Info("cast", "end", ("kind", entry.Headset ? "headset" : "android"), ("result", "ok"));
                 Notify("Disconnected");
             }
         }
     }
 
-    private async Task StopSession()
+    private void RebuildActiveSessionsPanel()
     {
-        session?.Window?.Finish();
-        session?.Stop();
-        if (running != null) await running;
+        sessionPanel.Children.Clear();
+        castRecTimer?.Stop();
+        castRecTimer = null;
+        if (activeCasts.Count == 0) return;
+
+        var recTickActions = new List<Action>();
+        foreach (var entry in activeCasts.Values)
+        {
+            var cast = entry.Session;
+            var request = entry.Request;
+            var device = request.Target;
+            var status = Label(entry.StatusText, Heading, true);
+            var progress = Label("", Body);
+            var tip = Label(entry.TipText, Caption, false, Sub);
+            var openShotFolder = ActionButton(T("OpenFolder"), TrayOpenScreenshotsFolder);
+            openShotFolder.IsVisible = false;
+            var showBtn = ActionButton(T("ShowPlayer"), () => cast.Window?.Restore());
+            var fullBtn = ActionButton(T("Fullscreen"), () => { cast.Window?.Restore(); cast.Window?.ToggleFull(); });
+
+            void SyncDynamicLabels()
+            {
+                status.Text = entry.StatusText;
+                progress.Text = $"{entry.LastFps?.ToString() ?? "—"} FPS · {entry.CurrentMbps} Mbps";
+                tip.Text = entry.Adapted && string.IsNullOrEmpty(entry.TipText) ? T("Adapted") : entry.TipText;
+                bool hasWin = cast.Window != null;
+                showBtn.IsVisible = hasWin;
+                fullBtn.IsVisible = hasWin;
+            }
+            entry.RefreshCard = SyncDynamicLabels;
+            SyncDynamicLabels();
+
+            var stop = ActionButton(T("CastEnd"), () => { cast.Window?.Finish(); cast.Stop(); }, true);
+            var shotBtn = ActionButton(T("Capture"), async () =>
+            {
+                var file = await CaptureSessionScreenshotAsync(entry);
+                if (file != null)
+                {
+                    entry.TipText = T("SavedMedia", Path.GetFileName(file));
+                    openShotFolder.IsVisible = true;
+                }
+                else entry.TipText = T("Failed");
+                SyncDynamicLabels();
+            });
+            var actions = Row(stop, shotBtn, openShotFolder, showBtn, fullBtn);
+            var cardStack = Stack(status, progress, tip, actions);
+
+            if (request.Control)
+            {
+                var navigation = Row();
+                foreach (var (label, code) in new[] { ("BackKey", "4"), ("HomeKey", "3"), ("RecentKey", "187") })
+                {
+                    navigation.Children.Add(ActionButton(T(label), async () =>
+                    {
+                        if (!cast.IsCurrent) return;
+                        try
+                        {
+                            await discovery!.Require(device, cast.Token);
+                            var result = await runner.Run(tools!.Adb, ["-s", device.Serial, "shell", "input", "keyevent", code], cast.Token);
+                            if (result.Exit != 0) entry.TipText = T("Failed");
+                        }
+                        catch { entry.TipText = T("Failed"); }
+                        SyncDynamicLabels();
+                    }));
+                }
+                cardStack.Children.Add(navigation);
+            }
+
+            if (request.Recording != null)
+            {
+                var recLabel = Label("", Caption, true, DangerBrush);
+                void TickRec()
+                {
+                    var d = DateTime.UtcNow - (entry.RecordingStartedUtc ?? DateTime.UtcNow);
+                    recLabel.Text = "● REC " + (d.TotalHours >= 1 ? d.ToString(@"hh\:mm\:ss") : d.ToString(@"mm\:ss"));
+                }
+                TickRec();
+                recTickActions.Add(TickRec);
+                cardStack.Children.Add(Row(recLabel, Label(Path.GetFileName(request.Recording), Caption, false, Sub),
+                    ActionButton(T("OpenFolder"), TrayOpenRecordingsFolder)));
+            }
+
+            sessionPanel.Children.Add(Card(cardStack));
+        }
+
+        if (recTickActions.Count > 0)
+        {
+            castRecTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            castRecTimer.Tick += (_, _) =>
+            {
+                foreach (var tick in recTickActions) tick();
+            };
+            castRecTimer.Start();
+        }
+    }
+
+    private async Task<string?> CaptureSessionScreenshotAsync(ActiveCast entry)
+    {
+        if (tools == null) return null;
+        try
+        {
+            var file = MediaPaths.ScreenshotFile(Settings.ScreenshotsFolder, Platform.DataPath, entry.Request.Target.Model);
+            await runner.Screenshot(tools.Adb, entry.Request.Target.Serial, file, entry.Session.Token);
+            if (Settings.CopyScreenshotsToClipboard && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+            {
+                try
+                {
+                    using var bmp = new Avalonia.Media.Imaging.Bitmap(file);
+                    await Avalonia.Input.Platform.ClipboardExtensions.SetBitmapAsync(clipboard, bmp);
+                }
+                catch { }
+            }
+            return file;
+        }
+        catch { return null; }
+    }
+
+    private async Task StopCastAsync(Guid runId)
+    {
+        if (!activeCasts.TryGetValue(runId, out var entry)) return;
+        entry.Session.Window?.Finish();
+        entry.Session.Stop();
+        try { await entry.Running; }
+        catch { }
+    }
+
+    private async Task StopAllSessionsAsync()
+    {
+        var snapshot = activeCasts.Values.ToArray();
+        foreach (var entry in snapshot)
+        {
+            entry.Session.Window?.Finish();
+            entry.Session.Stop();
+        }
+        if (snapshot.Length > 0)
+        {
+            try { await Task.WhenAll(snapshot.Select(c => c.Running)); }
+            catch { }
+        }
         if (discovery?.Temporary == true)
         {
             try { await discovery.Restore(); }

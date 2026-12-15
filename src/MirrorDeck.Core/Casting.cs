@@ -69,7 +69,11 @@ public sealed class ScrcpyCastEngine(Tools tools, IProcessRunner runner, Discove
         help = result.Text;
     }
 
-    public async Task Cast(CastRequest request, Action<Readout> progress, CancellationToken token)
+    public Task Cast(CastRequest request, Action<Readout> progress, CancellationToken token) =>
+        Cast(request, progress, token, null);
+
+    public async Task Cast(CastRequest request, Action<Readout> progress, CancellationToken token,
+        Action<System.Diagnostics.Process>? onStarted)
     {
         if (help == null) await Verify(token);
         bool reduced = false;
@@ -101,7 +105,7 @@ public sealed class ScrcpyCastEngine(Tools tools, IProcessRunner runner, Discove
 
             try
             {
-                var result = await runner.Run(tools.Scrcpy, args, cycle.Token, line: Line, adb: tools.Adb);
+                var result = await runner.Run(tools.Scrcpy, args, cycle.Token, null, Line, tools.Adb, onStarted);
                 if (result.Exit == 0) return;
                 var error = Discovery.Error(result.Text, result.Exit);
                 if (error is not (CastError.Offline or CastError.Busy or CastError.Failed) ||

@@ -38,7 +38,7 @@ public sealed partial class Shell
     private async Task Receive(ReceiverAction action)
     {
         if (!Platform.Available) { Notify("Missing"); return; }
-        if (busy || session != null || stoppingReceiver || appleState is "Starting" or "Stopping")
+        if (busy || stoppingReceiver || appleState is "Starting" or "Stopping")
         {
             Notify("Busy");
             return;

@@ -188,7 +188,7 @@ internal sealed class TrayController : IDisposable
 
         var fullscreen = new NativeMenuItem(T("Fullscreen"))
         {
-            IsEnabled = isReceiverPlayer || shell.HasEmbeddedAndroidViewer
+            IsEnabled = isReceiverPlayer || shell.HasEmbeddedViewer(session)
         };
         fullscreen.Click += (_, _) => shell.TrayToggleSessionFullscreen(session);
         sub.Items.Add(fullscreen);

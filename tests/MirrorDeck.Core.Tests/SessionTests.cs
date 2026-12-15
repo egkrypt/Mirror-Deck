@@ -23,7 +23,21 @@ internal static class SessionTests
         first.RecordingChanged(true);
         Check(manager.Current is { State: SessionState.Connected, Recording: RecordingState.Active,
             Options: { Control: true, Muted: true, Volume: .4f, Rotation: 90 } }, "Session state lost");
-        Check(manager.TryStart<object>("different", SessionKind.Hdmi, "Test", new()) == null, "Two casts");
+        Check(manager.TryStart<object>("same-id", SessionKind.Android, "Dup", new()) == null, "Duplicate device accepted");
+        Check(manager.TryStart<object>("same-id", SessionKind.Headset, "DupVR", new()) == null, "Same ADB serial opened in Android and VR");
+
+        using (var secondAndroid = manager.TryStart<object>("second-android", SessionKind.Android, "Pixel", new())
+            ?? throw new InvalidOperationException("Concurrent Android rejected"))
+        using (var airplay = manager.TryStart<object>("airplay-1", SessionKind.AirPlay, "iPhone", new())
+            ?? throw new InvalidOperationException("Concurrent AirPlay rejected"))
+        {
+            Check(manager.Count == 3 && manager.Active.Count == 3, "Active session count mismatch");
+            Check(manager.TryStart<object>("miracast-1", SessionKind.Miracast, "Galaxy", new()) == null, "AirPlay and Miracast allowed simultaneously");
+            secondAndroid.Connected();
+            airplay.Connected();
+            Check(manager.Get(secondAndroid.RunId)?.State == SessionState.Connected, "Secondary session state missing");
+        }
+        Check(manager.Count == 1 && manager.Current?.RunId == firstId, "Concurrent teardown broke primary session");
         int stops = 0;
         using var registration = first.Token.Register(() => { stops++; first.Stop(); });
         first.Stop();

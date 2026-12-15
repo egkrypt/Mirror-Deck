@@ -16,7 +16,8 @@ public sealed partial class Shell
         var layout = customize.ResolveActiveLayout(Settings.ActiveLayoutId);
         var tokens = ResolveEffectiveThemeTokens();
         Refresh();
-        session?.Window?.RefreshTheme();
+        foreach (var c in activeCasts.Values)
+            c.Session.Window?.RefreshTheme();
         RefreshTray();
 #if WINDOWS
         if (receiver != null)
