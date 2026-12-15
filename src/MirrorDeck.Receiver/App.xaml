@@ -49,7 +49,7 @@
         <Thickness x:Key="CardInset">16</Thickness>
         <Thickness x:Key="ActionInset">16,8</Thickness>
         <FontFamily x:Key="AppFont">Segoe UI</FontFamily>
-        <BitmapImage x:Key="Concept" UriSource="/MirrorDeck.App;component/Resources/Logo.png"/>
+        <BitmapImage x:Key="Concept" UriSource="/MirrorDeck.Receiver;component/Resources/Logo.png"/>
         <CroppedBitmap x:Key="Brand" Source="{StaticResource Concept}" SourceRect="400,160,640,640"/>
         <Style TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap"/>

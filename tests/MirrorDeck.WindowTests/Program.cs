@@ -20,12 +20,12 @@ class Check
 
         // Load the shared resources without running production startup or touching user settings.
         var app = new Application();
-        var source = File.ReadAllText("src/MirrorDeck.App/App.xaml");
+        var source = File.ReadAllText("src/MirrorDeck.Receiver/App.xaml");
         var resources = source.Split("<Application.Resources>")[1].Split("</Application.Resources>")[0];
         app.Resources = (ResourceDictionary)System.Windows.Markup.XamlReader.Parse(
             "<ResourceDictionary xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" " +
             "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">" + resources + "</ResourceDictionary>");
-        Directory.CreateDirectory("artifacts");
+        Directory.CreateDirectory("artifacts/1.1/windows");
         app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
         string root = Directory.CreateTempSubdirectory().FullName;
         var st = new SettingsStore(root);
@@ -122,7 +122,7 @@ class Check
                    image.Render(overlay);
                    var png = new PngBitmapEncoder();
                    png.Frames.Add(BitmapFrame.Create(image));
-                   using var output = File.Create("artifacts/" + name + ".png");
+                   using var output = File.Create("artifacts/1.1/windows/" + name + ".png");
                    png.Save(output);
                }
                Shot("home");

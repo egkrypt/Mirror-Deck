@@ -13,6 +13,13 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        if (e.Args is ["--smart-view-probe"])
+        {
+            var cap = MirrorDeck.Miracast.MiracastController.InspectCapability();
+            Shutdown(cap.IsSupported && !cap.HasExternalConflict ? 0 : 1);
+            return;
+        }
+
         if (e.Args is ["--miracast-status", var reportPath])
         {
             File.WriteAllText(reportPath, MiracastProbe.Read().Report);
@@ -32,11 +39,15 @@ public partial class App : Application
 
         var settingsStore = new SettingsStore();
         var settings = settingsStore.Load();
+        if (e.Args is ["--receive-airplay"]) settings.AirPlayEnabled = true;
+        if (e.Args is ["--receive-smart"]) settings.MiracastEnabled = true;
         ThemeManager.ApplyToApp(settings.Theme);
 
         bool headlessTest = e.Args.Length > 0 && e.Args[0] is "--smoke" or "--play-test";
         var window = new MainWindow(settingsStore, settings, startReceivers: !headlessTest);
 
+        if (e.Args is ["--android"]) window.ContentRendered += (_, _) => window.OpenAndroidPanel();
+        if (e.Args is ["--capture"]) window.ContentRendered += (_, _) => window.OpenCapture();
         if (e.Args is ["--smoke"])
         {
             window.ContentRendered += (_, _) => Shutdown();

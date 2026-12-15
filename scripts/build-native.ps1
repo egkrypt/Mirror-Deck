@@ -69,7 +69,7 @@ try {
 
     if (!$SkipStage) {
         $targets = @(
-            (Join-Path $root "src\MirrorDeck.App\bin\$Configuration\net10.0-windows10.0.19041.0\win-x64"),
+            (Join-Path $root "src\MirrorDeck.Receiver\bin\$Configuration\net10.0-windows10.0.19041.0\win-x64"),
             (Join-Path $root "src\MirrorDeck.Engine\bin\$Configuration\net10.0-windows10.0.19041.0\win-x64")
         )
         foreach ($dest in $targets) {

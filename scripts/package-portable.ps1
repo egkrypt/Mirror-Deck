@@ -8,7 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $appDir = if ($AppDirectory) { (Resolve-Path -LiteralPath $AppDirectory).Path } else {
-    Join-Path $root "src\MirrorDeck.App\bin\$Configuration\net10.0-windows10.0.19041.0\win-x64"
+    Join-Path $root "src\MirrorDeck.Receiver\bin\$Configuration\net10.0-windows10.0.19041.0\win-x64"
 }
 $nativeDll = Join-Path $appDir 'MirrorDeck.Native.dll'
 

@@ -3,11 +3,16 @@ $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
     Write-Output "=== 1. Build x64 & ARM64 .NET projects ==="
-    & .\.dotnet\dotnet.exe build .\src\MirrorDeck.App\MirrorDeck.App.csproj -c Release -a x64
+    & .\.dotnet\dotnet.exe build .\src\MirrorDeck.Receiver\MirrorDeck.Receiver.csproj -c Release -a x64
     if ($LASTEXITCODE) { throw "x64 .NET build failed" }
-    & .\.dotnet\dotnet.exe build .\src\MirrorDeck.App\MirrorDeck.App.csproj -c Release -a arm64
+    & .\.dotnet\dotnet.exe build .\src\MirrorDeck.Receiver\MirrorDeck.Receiver.csproj -c Release -a arm64
     if ($LASTEXITCODE) { throw "ARM64 .NET build failed" }
 
+    foreach ($project in 'src/MirrorDeck.App','tests/MirrorDeck.Core.Tests','tests/MirrorDeck.App.Tests') {
+        if ($project.StartsWith('src')) { & .\.dotnet\dotnet.exe build $project -c Release -r win-x64 }
+        else { & .\.dotnet\dotnet.exe run --project $project -c Release }
+        if ($LASTEXITCODE) { throw "Failed $project" }
+    }
     Write-Output "=== 2. Build & stage MirrorDeck.Native (x64) ==="
     .\scripts\build-native.ps1
 
@@ -28,7 +33,7 @@ try {
     & .\artifacts\native-x64\MirrorDeck.FuzzSmoke.exe
     if ($LASTEXITCODE) { throw "Fuzz smoke failed" }
 
-    $app = Join-Path $root 'src\MirrorDeck.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\MirrorDeck.App.exe'
+    $app = Join-Path $root 'src\MirrorDeck.Receiver\bin\Release\net10.0-windows10.0.19041.0\win-x64\MirrorDeck.Receiver.exe'
     Write-Output "=== 6. WPF Smoke Test ==="
     $p = Start-Process -FilePath $app -ArgumentList '--smoke' -PassThru
     if (!$p.WaitForExit(15000) -or $p.ExitCode -ne 0) { throw "WPF smoke failed" }

@@ -30,7 +30,7 @@ internal static class StartupManager
             if (key is null) return false;
             if (enable)
             {
-                string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "MirrorDeck.App.exe");
+                string exe = Path.Combine(AppContext.BaseDirectory, "MirrorDeck.App.exe");
                 key.SetValue(ValueName, $"\"{exe}\" --minimized");
             }
             else

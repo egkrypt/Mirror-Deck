@@ -1,0 +1,17 @@
+# Developer preview only. The release workflow creates distribution artifacts.
+param([switch]$SkipNative)
+. "$PSScriptRoot/dev-env.ps1"
+Push-Location $repoRoot
+try {
+    $dest = "artifacts/1.1/preview"
+    foreach ($project in 'Engine','Receiver','App') {
+        dotnet publish "src/MirrorDeck.$project" -r win-x64 --no-self-contained -c Release -o $dest
+        if ($LASTEXITCODE) { throw "Publish failed for $project" }
+    }
+    if (!$SkipNative) { & ./scripts/build-native.ps1 -SkipStage }
+    foreach ($file in 'MirrorDeck.Native','avcodec-61','avformat-61','avutil-59','swresample-5','libcrypto-3-x64','libssl-3-x64','libplist-2.0','libgcc_s_seh-1','libstdc++-6','libwinpthread-1') {
+        Copy-Item -LiteralPath "artifacts/native-x64/$file.dll" -Destination $dest -Force
+    }
+    Copy-Item -LiteralPath 'scripts/configure-firewall.ps1' -Destination $dest
+    Write-Output "Preview staged in $dest"
+} finally { Pop-Location }

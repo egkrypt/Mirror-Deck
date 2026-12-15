@@ -8,7 +8,7 @@ public sealed class AppSettings
     public string DisplayName { get; set; } = Environment.MachineName;
     public bool GuideDismissed { get; set; }
     public bool StartWithWindows { get; set; }
-    public ThemePreference Theme { get; set; } = ThemePreference.Light;
+    public ThemePreference Theme { get; set; } = ThemePreference.Dark;
 
     // Quality
     public QualityPreset Preset { get; set; } = QualityPreset.Balanced;
@@ -104,7 +104,7 @@ public sealed class AppSettings
         false);
 }
 
-public sealed class SettingsStore
+public sealed class SettingsStore : ISettingsStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

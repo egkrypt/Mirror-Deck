@@ -1174,7 +1174,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void OpenAndroid(object sender, RoutedEventArgs e) => await OpenAndroidAsync(null);
+    private void OpenAndroid(object sender, RoutedEventArgs e) => OpenAndroidPanel();
+    internal async void OpenAndroidPanel() => await OpenAndroidAsync(null);
 
     private async Task OpenAndroidAsync(string? preferredId)
     {
@@ -1195,7 +1196,9 @@ public partial class MainWindow : Window
         android.Show();
     }
 
-    private async void OnOpenWiredCapture(object sender, RoutedEventArgs e)
+    private void OnOpenWiredCapture(object sender, RoutedEventArgs e) => OpenCapture();
+
+    internal async void OpenCapture()
     {
         android?.Close();
         await DisconnectActiveSessionAsync();

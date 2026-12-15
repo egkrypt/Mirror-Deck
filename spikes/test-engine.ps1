@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 if (!$ArtifactsDirectory) { $ArtifactsDirectory = Join-Path $root 'artifacts\phase0' }
 $fixtures = (Resolve-Path -LiteralPath $ArtifactsDirectory).Path
-if (!$AppPath) { $AppPath = Join-Path $root 'src\MirrorDeck.App\bin\Release\net10.0-windows10.0.19041.0\win-x64\MirrorDeck.App.exe' }
+if (!$AppPath) { $AppPath = Join-Path $root 'src\MirrorDeck.Receiver\bin\Release\net10.0-windows10.0.19041.0\win-x64\MirrorDeck.Receiver.exe' }
 $app = (Resolve-Path -LiteralPath $AppPath).Path
 $output = (New-Item -ItemType Directory -Force -Path (Join-Path $root 'artifacts\engine')).FullName
 
