@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly AppSettings settings;
     private readonly TrustStore trustStore;
     private readonly EngineHost engineHost;
+    private readonly AppLog log;
     private readonly MiracastController miracast = new();
     private readonly bool startReceivers;
 
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
     public MainWindow(SettingsStore settingsStore, AppSettings settings, bool startReceivers, bool embedded = false, TrustStore? sharedTrust = null, SessionManager? sharedSessions = null)
     {
         this.settingsStore = settingsStore;
+        log = new AppLog(settingsStore.DataDirectory);
         sessions = sharedSessions ?? new();
         history = new SessionHistory(settingsStore.DataDirectory);
         this.settings = settings;
@@ -697,21 +699,7 @@ public partial class MainWindow : Window
         trayIcon?.UpdateState(true, receiversPaused, $"Mirroring {deviceName}");
     }
 
-    private void AppendLogLine(string line)
-    {
-        try
-        {
-            string logDir = Path.Combine(settingsStore.DataDirectory, "logs");
-            Directory.CreateDirectory(logDir);
-            string logPath = Path.Combine(logDir, "mirrordeck.log");
-            if (File.Exists(logPath) && new FileInfo(logPath).Length >= 1_048_576)
-                File.Move(logPath, logPath + ".previous", true);
-            File.AppendAllText(logPath, $"{DateTime.Now:HH:mm:ss.fff} {line}{Environment.NewLine}");
-        }
-        catch
-        {
-        }
-    }
+    private void AppendLogLine(string line) => log.WriteSafe("INF", "receiver", line);
 
     private void CloseLivePlayer()
     {

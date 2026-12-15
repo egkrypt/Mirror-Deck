@@ -25,6 +25,7 @@ Console.WriteLine("Core migration, discovery, ordering and presets passed.");
 
 SettingsTests.Run();
 ThemeTests.Run();
+LogTests.Run();
 SessionTests.Run();
 await CastTests.Run();
 

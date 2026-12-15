@@ -71,6 +71,7 @@ public sealed partial class Shell : Window
             }
             if (Platform.Available && Settings.AirPlayEnabled) await Receive(ReceiverAction.AirPlay);
             if (minimized) WindowState = WindowState.Minimized;
+            if (!model.Testing) model.Log.Info("app", "started", ("os", Environment.OSVersion.Platform), ("arch", System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture));
             await Probe();
             await KnownDevices();
         };
@@ -220,7 +221,7 @@ public sealed partial class Shell : Window
     {
         if (Settings.SettingsVersion > SettingsStore.CurrentVersion) { Notify("SettingsNewer"); return false; }
         try { model.Save(); return true; }
-        catch { Notify("Failed"); return false; }
+        catch { model.Log.Warn("settings", "save", ("result", "failed")); Notify("Failed"); return false; }
     }
 
     private void Notify(string key)

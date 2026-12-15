@@ -57,3 +57,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] Automated screenshot parity: Avalonia Dark/Light captures showed 0% pixel diff; WPF Light/Dark and device header bar visually verified via `MirrorDeck.WindowTests`.
 - [ ] Enable Windows High Contrast and verify both Avalonia and WPF receiver windows remain legible. Switch Dark/Light/System in Settings while a Windows receiver player is open and verify live update.
+
+## A4
+
+- [x] `LogTests` verified 1 MiB-style archive rotation, directory-collision and file-lock write failures without throwing, and redaction of IPv4, IPv6, MAC, 64-hex hashes, user paths, emails, newline injection, and non-allowlisted fields.
+- [ ] In Settings, click **Open logs folder** and inspect `mirrordeck.log` after AirPlay and Android sessions to confirm no device names, serials, PINs, or IP addresses are recorded.

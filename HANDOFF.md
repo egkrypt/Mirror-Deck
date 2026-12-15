@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 17:58 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 9ec4a1b docs: log session start on dev/1.2-beta
+Last updated: 2026-12-15 18:02 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: add58f6 feat(theme): unify shared theme tokens across desktop and receiver
 
 ## Resume here
-- Current task: A4 — private logs — NOT STARTED
-- Exact next step: Create src/MirrorDeck.Core/AppLog.cs (1 MiB rotation, bounded archives, privacy redaction, allowlisted fields), wire it into Receiver MainWindow.xaml.cs (AppendLogLine) and Avalonia ShellModel/Shell/Preferences ("Open logs folder"), and add LogTests.cs.
+- Current task: A5 — shortcut registry — NOT STARTED
+- Exact next step: Implement src/MirrorDeck.Core/HotkeyManager.cs (HotkeyAction, KeyChord, HotkeyRegistry with conflict detection and control-mode guard), persist Hotkeys in AppSettings, wire PlayerWindow/AndroidWindow/AndroidViewer and Settings rebinding UI, and add HotkeyTests.cs + WindowTests shortcut coverage.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -56,7 +56,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | A1 | Session manager | PARTIAL | Shared lifetime, cancellation, window and state wired. Native event attribution, future recorder, clean feed and toolbar integration remain. |
 | A2 | Settings migration | DONE (not tested on real device) | Version 2 preserves global fields and saves hashed per-device views. See SettingsStore.cs, DeviceSettings.cs and SettingsTests.cs. |
 | A3 | Theme tokens | DONE (not tested on real device) | ThemeTokens.cs, Design.cs, WindowChrome.cs, AndroidViewer.cs, ThemeManager.cs, App.xaml, PlayerOverlayWindow.xaml, ThemeTests.cs. OS High Contrast & live receiver theme switch pending manual check. |
-| A4 | Private logs | NOT STARTED | |
+| A4 | Private logs | DONE (not tested on real device) | AppLog.cs, MainWindow.xaml.cs, ShellModel.cs, Shell.cs, Receiving.cs, Sessions.cs, Preferences.cs, LogTests.cs. Manual "Open logs folder" & live receiver log review pending. |
 | A5 | Shortcut registry | NOT STARTED | |
 | T1 | Tray and jump list | NOT STARTED | |
 | F1 | Fix connection | PARTIAL | ConnectionHelp.cs provides troubleshooting and retry. Detailed individual checks and redacted export pending. |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 18:02 — Gemini
+- Did: Implemented A4 rotating privacy-filtered logger in `src/MirrorDeck.Core/AppLog.cs` (1 MiB rotation, up to 3 archives, IPv4/IPv6/MAC/hex-hash/user-path/email/control-char scrubbing, allowlisted field keys, non-throwing I/O failure tracking). Wired into `MirrorDeck.Receiver/MainWindow.xaml.cs` (`AppendLogLine`), `MirrorDeck.App/ShellModel.cs`, `Shell.cs`, `Receiving.cs`, `Sessions.cs`, and added "Open logs folder" in `Preferences.cs` (`Strings.json`). Added `tests/MirrorDeck.Core.Tests/LogTests.cs`.
+- Verified how: Release solution built with 0 warnings/errors. `Core.Tests` (including `LogTests` rotation, directory-collision and file-lock failure handling, and redaction), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
+- Not done / left: Manual "Open logs folder" click and live session log inspection remain in `TEST_CHECKLIST.md`. Next task is A5.
 ### 2026-12-15 17:58 — Gemini
 - Did: Implemented A3 unified theme tokens in `src/MirrorDeck.Core/ThemeTokens.cs` (`ThemeCatalog.DefaultDark` and `DefaultLight`, WCAG contrast helper) and wired both Avalonia (`Design.cs`, `WindowChrome.cs`, `AndroidViewer.cs`, `Shell.cs`, `Devices.cs`, `Casting.cs`, `Preferences.cs`) and WPF (`ThemeManager.cs`, `App.xaml`, `PlayerOverlayWindow.xaml`, `PlayerWindow.cs`, `MainWindow.xaml.cs`, `DesktopReceiver.cs`, dialog XAMLs). Added live theme forwarding to `DesktopReceiver` and `ThemeTests.cs`.
 - Verified how: Release solution built with 0 warnings/errors. `Core.Tests` (including `ThemeTests`), `App.Tests`, `MirrorDeck.Tests`, `MirrorDeck.WindowTests`, preview staging, `--smoke`, and `linux-x64` cross-publish passed. Pixel comparison of pre/post A3 screenshots showed 0% diff on all 6 Avalonia captures and expected 0.4%–2.4% unified secondary/success/accent alignment on WPF captures (visually inspected `home.png`, `dark.png`, `device-bar.png`).

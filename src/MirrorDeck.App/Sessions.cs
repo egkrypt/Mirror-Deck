@@ -41,6 +41,7 @@ public sealed partial class Shell
                 vr ? SessionKind.Headset : SessionKind.Android, device.Model,
                 new SessionOptions(request.Control, !request.Audio, Streaming: request.Streaming), request.Recording != null);
             if (cast == null) { Notify("Busy"); return; }
+            model.Log.Info("cast", "start", ("kind", vr ? "headset" : "android"), ("mode", request.Control ? "control" : "view"));
             poll.Stop();
             session = cast;
             try
@@ -181,8 +182,16 @@ public sealed partial class Shell
             sessionPanel.Children.Clear();
             form.IsVisible = true;
             usbButton.IsVisible = discovery?.Temporary == true;
-            if (failure != null) DisplayError(failure);
-            else Notify("Disconnected");
+            if (failure != null)
+            {
+                model.Log.Warn("cast", "end", ("kind", vr ? "headset" : "android"), ("result", "error"));
+                DisplayError(failure);
+            }
+            else
+            {
+                model.Log.Info("cast", "end", ("kind", vr ? "headset" : "android"), ("result", "ok"));
+                Notify("Disconnected");
+            }
         }
     }
 

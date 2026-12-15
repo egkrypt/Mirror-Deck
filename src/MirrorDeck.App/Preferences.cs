@@ -117,6 +117,12 @@ public sealed partial class Shell
         }
         controls.Children.Add(UpdatePanel());
         controls.Children.Add(ToolsPanel());
+        controls.Children.Add(Card(Stack(Label(T("Logs"), Heading, true), Label(T("LogsHint"), Body, false, Sub),
+            ActionButton(T("OpenLogs"), () =>
+            {
+                try { Directory.CreateDirectory(model.Log.LogsDirectory); Link(model.Log.LogsDirectory); }
+                catch { Notify("Failed"); }
+            }))));
         controls.Children.Add(Card(Stack(Label(T("About"), Heading, true), Label(T("License")),
             ActionButton(T("AboutLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/blob/main/THIRD-PARTY-NOTICES.md")))));
         return controls;

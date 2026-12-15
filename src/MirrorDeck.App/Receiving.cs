@@ -22,6 +22,8 @@ public sealed partial class Shell
     {
         if (lifetime.IsCancellationRequested || state == "Off" && appleState == "Error") return;
         appleState = state;
+        if (!model.Testing)
+            model.Log.Info("airplay", "state", ("state", state), ("reason", state == "Error" ? detail ?? "AirPlayError" : "ok"));
         appleDetail = state switch
         {
             "Error" => T(detail ?? "AirPlayError"),

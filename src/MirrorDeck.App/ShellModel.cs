@@ -7,6 +7,7 @@ public sealed class ShellModel(IPlatform platform, string? testPath = null)
     public bool Testing => testPath != null;
     public IReadOnlyList<TrustedDevice> Saved => Testing ? [] : platform.Devices().GetAll();
     public SessionHistory History { get; } = new(testPath ?? platform.DataPath);
+    public AppLog Log { get; } = new(testPath ?? platform.DataPath);
     public AppSettings Settings { get; private set; } = new SettingsStore(testPath ?? platform.ConfigPath).Load();
     // Once a target is chosen we wait for that exact connection, even across empty polls.
     public static AndroidTarget? SelectTarget(IReadOnlyList<AndroidTarget> list, bool vr, string? preferredId, string? serial)

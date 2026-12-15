@@ -236,5 +236,8 @@
   "HideViewer": "Hide window",
   "Fullscreen": "Fullscreen",
   "SettingsNewer": "A newer version saved your settings. Changes here are temporary. Open the newer version to save them.",
-  "ViewerFallback": "The viewer could not be attached. Use the scrcpy window instead."
+  "ViewerFallback": "The viewer could not be attached. Use the scrcpy window instead.",
+  "Logs": "Diagnostic logs",
+  "LogsHint": "Rotating local logs stay on this PC and omit names, IP addresses and device IDs.",
+  "OpenLogs": "Open logs folder"
 }
