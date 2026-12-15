@@ -35,6 +35,7 @@ ViewerToolsTests.Run();
 ReceiverOptionsTests.Run();
 SessionTests.Run();
 MultiDeviceTests.Run();
+AndroidExtrasTests.Run();
 await CastTests.Run();
 
 Release[] releases = [

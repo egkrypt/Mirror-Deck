@@ -2,8 +2,8 @@ using System.Text.Json;
 
 namespace MirrorDeck.Core;
 
-// Store only time and method, never addresses, names, keys or previews.
-public sealed record SessionEntry(DateTimeOffset Started, string Method);
+// Store only time, method, and sanitized model label — never IP addresses or keys.
+public sealed record SessionEntry(DateTimeOffset Started, string Method, string? DeviceName = null);
 public sealed class SessionHistory(string directory)
 {
     private string FilePath => Path.Combine(directory, "history.json");
@@ -18,10 +18,15 @@ public sealed class SessionHistory(string directory)
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return []; }
     }
 
-    public void Add(string method)
+    public void Add(string method, string? deviceName = null)
     {
+        string? safeName = string.IsNullOrWhiteSpace(deviceName)
+            ? null
+            : new string(deviceName.Trim().Where(c => !char.IsControl(c)).Take(64).ToArray());
+        if (string.IsNullOrWhiteSpace(safeName)) safeName = null;
+
         Directory.CreateDirectory(directory);
-        var records = Read().Prepend(new SessionEntry(DateTimeOffset.UtcNow, method)).Take(50);
+        var records = Read().Prepend(new SessionEntry(DateTimeOffset.UtcNow, method, safeName)).Take(50);
         File.WriteAllText(FilePath + ".tmp", JsonSerializer.Serialize(records));
         File.Move(FilePath + ".tmp", FilePath, true);
     }

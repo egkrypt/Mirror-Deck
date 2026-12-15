@@ -36,7 +36,8 @@ public sealed partial class Shell
     private bool HasActiveCasts => activeCasts.Count > 0;
     private ComboBox devices = new(), profile = new(), eye = new(), audioMode = new(), sessionQuality = new(), sessionRotation = new();
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();
-    private CheckBox customViewer = new(), cleanFeed = new();
+    private CheckBox customViewer = new(), cleanFeed = new(), autoReconnectBox = new();
+    private readonly AutoReconnectTracker autoReconnectTracker = new();
     private TextBox crop = new();
     private TextBlock state = new(), issues = new(), wizardState = new();
     private StackPanel adbOptions = new();
@@ -229,6 +230,14 @@ public sealed partial class Shell
             adbOptions.Children.Add(cleanFeed);
             customViewer = Toggle("CustomViewer", false);
             if (Platform.CustomTitleBar) adbOptions.Children.Add(customViewer);
+            autoReconnectBox = Toggle("AutoReconnectAndroid", Settings.AutoReconnectKnownAndroid);
+            autoReconnectBox.IsCheckedChanged += (_, _) =>
+            {
+                Settings.AutoReconnectKnownAndroid = autoReconnectBox.IsChecked == true;
+                if (!Settings.AutoReconnectKnownAndroid) autoReconnectTracker.Reset();
+                TrySave();
+            };
+            adbOptions.Children.Add(autoReconnectBox);
             if (Platform.Available)
                 adbOptions.Children.Add(ActionButton(T("NativeSetup"), () => _ = Receive(ReceiverAction.Android)));
         }
@@ -343,6 +352,11 @@ public sealed partial class Shell
             UpdateTargets(list);
             serial = selected?.Serial ?? serial;
             UpdateSelection();
+            if (Settings.AutoReconnectKnownAndroid && !vr && !busy && !model.Testing)
+            {
+                foreach (var autoTarget in autoReconnectTracker.SelectCandidates(list, model.Saved, sessions.Active))
+                    _ = StartSessionForTargetAsync(autoTarget, headset: false);
+            }
             var status = selected?.State switch
             {
                 "device" => T("DeviceReady") + " · " + T(selected.Wireless ? "Wifi" : "USB"),

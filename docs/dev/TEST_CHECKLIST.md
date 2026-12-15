@@ -194,3 +194,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `MultiDeviceTests` verified `CastRequest.FromPreset` independence, `--display-orientation` validation/generation, distinct per-device MP4 recording filenames, and isolated `SessionOptions` updates across simultaneous sessions. Full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), `Core.Tests`, `App.Tests`, and `linux-x64` cross-publish passed.
 - [ ] Launch two simultaneous Android/VR casts with different quality presets and orientations; toggle per-session **Rotate 90°**, **Mute/Unmute**, **Quality**, and **Record** on one device (from Android cards, Session Grid, or Tray) and verify the second device keeps running unaffected with independent MP4 files.
+
+## N1
+
+- [x] `AndroidExtrasTests` verified `AutoReconnectKnownAndroid` default-false persistence, sanitized `SessionEntry.DeviceName` recording, non-blocked/authorized filtering in `AutoReconnectTracker`, loop prevention while plugged in, and clean re-arming after disconnect. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- [ ] Trust an Android phone, enable **Auto-reconnect known Android devices**, unplug and re-plug USB (or toggle Wireless Debugging), and confirm casting starts once automatically and does not immediately re-trigger after manual **Disconnect**.

@@ -411,5 +411,7 @@
   "MuteSessionBtn": "Mute",
   "UnmuteSessionBtn": "Unmute",
   "CycleQualityBtn": "Quality",
-  "PerSessionRestartHint": "Per-session quality, mute, rotation, and recording apply to this device only (Android briefly reconnects to apply new flags)."
+  "PerSessionRestartHint": "Per-session quality, mute, rotation, and recording apply to this device only (Android briefly reconnects to apply new flags).",
+  "AutoReconnectAndroid": "Auto-reconnect known Android devices when detected",
+  "OpenAndroidPage": "Open Android"
 }

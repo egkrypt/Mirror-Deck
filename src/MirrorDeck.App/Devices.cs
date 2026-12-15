@@ -253,14 +253,23 @@ public sealed partial class Shell
     private Control HistoryPanel()
     {
         var entries = model.History.Read();
-        if (entries.Count == 0) return Card(Label(T("Empty")));
-        var history = Stack(ActionButton(T("Clear"), () =>
-        {
-            try { model.History.Clear(); Refresh(); }
-            catch { Notify("Failed"); }
-        }));
+        var headerRow = Split(
+            ActionButton(T("OpenAndroidPage"), () => Go("Android")),
+            ActionButton(T("Clear"), () =>
+            {
+                try { model.History.Clear(); Refresh(); }
+                catch { Notify("Failed"); }
+            }));
+        if (entries.Count == 0)
+            return Stack(Card(Label(T("Empty"))), ActionButton(T("OpenAndroidPage"), () => Go("Android")));
+        var history = Stack(headerRow);
         foreach (var entry in entries)
-            history.Children.Add(Card(Split(Label(entry.Method), Label(entry.Started.LocalDateTime.ToString("g"), Caption, false, Sub))));
+        {
+            string title = string.IsNullOrWhiteSpace(entry.DeviceName)
+                ? entry.Method
+                : $"{entry.DeviceName} · {entry.Method}";
+            history.Children.Add(Card(Split(Label(title, Body, true), Label(entry.Started.LocalDateTime.ToString("g"), Caption, false, Sub))));
+        }
         return history;
     }
 }

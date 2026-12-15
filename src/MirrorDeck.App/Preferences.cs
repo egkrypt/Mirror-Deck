@@ -161,8 +161,14 @@ public sealed partial class Shell
             if (receiver != null) _ = receiver.ApplyToolbarPosition(Settings.ToolbarPosition);
 #endif
         };
+        var autoReconnectAndroid = Toggle("AutoReconnectAndroid", Settings.AutoReconnectKnownAndroid);
+        autoReconnectAndroid.IsCheckedChanged += (_, _) =>
+        {
+            Settings.AutoReconnectKnownAndroid = autoReconnectAndroid.IsChecked == true;
+            TrySave();
+        };
         var settingsCardControls = Stack(Label(T("Name"), Heading, true), Label(T("SettingsHint"), Body, false, Sub),
-            name, Label(T("Display")), theme, Label(T("ToolbarPosition")), toolbarPos, Label(T("CloseBehavior")), closeBehavior, hover, keepAwake, matchDisplay);
+            name, Label(T("Display")), theme, Label(T("ToolbarPosition")), toolbarPos, Label(T("CloseBehavior")), closeBehavior, hover, keepAwake, matchDisplay, autoReconnectAndroid);
         if (Platform.Available)
         {
             settingsCardControls.Children.Add(Label(T("TargetMonitor")));

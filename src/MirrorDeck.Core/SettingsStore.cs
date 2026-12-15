@@ -81,6 +81,7 @@ public sealed partial class AppSettings
     public bool AirPlayAllowAudioOnly { get; set; } = true;
     public bool AirPlayAudioOnlyEnabled { get; set; }
     public bool AutoAdvertisedDisplay { get; set; } = true;
+    public bool AutoReconnectKnownAndroid { get; set; }
     public ushort AirPlayRaopPort { get; set; } = 7000;
     public ushort AirPlayMirrorPort { get; set; } = 7100;
     public string PreferredLanIpv4 { get; set; } = string.Empty;

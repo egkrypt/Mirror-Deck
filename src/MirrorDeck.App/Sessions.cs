@@ -16,8 +16,13 @@ public sealed partial class Shell
             return;
         }
         if (Device is not { Authorized: true } device || engine == null || discovery == null) return;
-        bool controlling = !vr && control.IsChecked == true;
-        if (vr && eye.SelectedIndex > 0 && !Headset.ValidCrop(crop.Text))
+        await StartSessionForTargetAsync(device, vr);
+    }
+
+    private async Task StartSessionForTargetAsync(AndroidTarget device, bool headset)
+    {
+        bool controlling = !headset && control.IsChecked == true;
+        if (headset && eye.SelectedIndex > 0 && !Headset.ValidCrop(crop.Text))
         {
             Details(T("View"), Label(T("ManualCrop")));
             return;
@@ -25,7 +30,7 @@ public sealed partial class Shell
         try
         {
             int? winX = null, winY = null;
-            if (OperatingSystem.IsWindows() && !string.IsNullOrEmpty(Settings.TargetMonitor) && !(customViewer.IsChecked == true && !vr))
+            if (OperatingSystem.IsWindows() && !string.IsNullOrEmpty(Settings.TargetMonitor) && !(customViewer.IsChecked == true && !headset))
             {
                 if (MirrorDeck.Platform.Windows.MonitorEnumerator.FindOrPrimary(Settings.TargetMonitor) is { } mon)
                     (winX, winY) = DisplayProfile.ComputeWindowOrigin(mon, 960, 600);
@@ -39,20 +44,20 @@ public sealed partial class Shell
                 _ => Settings.Preset
             };
             int rot = Math.Clamp(sessionRotation.SelectedIndex, 0, 3) * 90;
-            var request = CastRequest.FromPreset(Settings, chosenPreset, device, vr) with
+            var request = CastRequest.FromPreset(Settings, chosenPreset, device, headset) with
             {
-                Streaming = vr ? streaming.IsChecked == true : cleanFeed.IsChecked == true,
-                Control = controlling, Pin = !vr && pin.IsChecked == true,
-                Audio = audio.IsVisible && audio.IsChecked == true && (!vr || Headset.Detect(device.Model)?.Vendor != "Meta"),
+                Streaming = headset ? streaming.IsChecked == true : cleanFeed.IsChecked == true,
+                Control = controlling, Pin = !headset && pin.IsChecked == true,
+                Audio = audio.IsVisible && audio.IsChecked == true && (!headset || Headset.Detect(device.Model)?.Vendor != "Meta"),
                 AudioMode = audio.IsChecked == true ? (AndroidAudioMode)Math.Clamp(audioMode.SelectedIndex, 0, 2) : AndroidAudioMode.DeviceOutput,
                 Auto = adapt.IsChecked == true,
                 Recording = record.IsChecked == true ? MediaPaths.RecordingFile(Settings.RecordingsFolder, Platform.DataPath, device.Model) : null,
-                Crop = vr && eye.SelectedIndex > 0 ? crop.Text : null,
+                Crop = headset && eye.SelectedIndex > 0 ? crop.Text : null,
                 WindowX = winX,
                 WindowY = winY,
                 Rotation = rot
             };
-            await LaunchCastAsync(device, vr, request, chosenPreset);
+            await LaunchCastAsync(device, headset, request, chosenPreset);
         }
         catch (Exception e) { DisplayError(e); }
     }
@@ -187,7 +192,7 @@ public sealed partial class Shell
                     {
                         Platform.Devices().TrustDevice(device.LocalId, "", device.Model, device.Mode);
                         if (!entry.SuppressEndNotice)
-                            model.History.Add((entry.Headset ? "VR Deck" : "Android") + (device.Wireless ? " Wi-Fi" : " USB"));
+                            model.History.Add((entry.Headset ? "VR Deck" : "Android") + (device.Wireless ? " Wi-Fi" : " USB"), device.Model);
                     }
                     catch { entry.TipText = T("Failed"); }
                 }
