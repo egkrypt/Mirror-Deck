@@ -124,3 +124,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `ReceiverOptionsTests` verified `AppSettings.NormalizeDisplayName` whitespace trimming, control-character stripping, 63-char truncation, and fallback.
 - [ ] While AirPlay is Ready, change **Receiver name (shown on iPhone / AirPlay)** in Settings and click **Save**; confirm an iPhone sees the updated receiver name without restarting Mirror Deck.
+
+## R5
+
+- [x] `MirrorDeck.NativeTests.exe` verified `MD_PIN_PASSWORD` binds cleanly. `ReceiverOptionsTests` verified `AccessPolicy` decisions (blocked, allow-list denial, remembered auto-allow, ask-every-time prompt). `MirrorDeck.Tests` verified DPAPI `airplay-password.bin` encryption, `SetBlocked` exclusion from `IsTrusted` and `GetAirPlayPublicKeys`, and unblock.
+- [ ] Configure a fixed password in Settings → **Access control**, connect an iPhone, and confirm iOS prompts for the password. Test **Block** in an approval popup (and Unblock in Settings/Devices) and test **Only allow remembered devices** with an unknown device.

@@ -91,8 +91,10 @@ public sealed partial class Shell
     {
         var key = device.Mode switch { ReceiverMode.AirPlay => "AirPlay", ReceiverMode.Miracast => "Smart", _ => "Android" };
         int days = DeviceList.DaysSince(device.LastSeenUtc, DateTimeOffset.UtcNow);
-        var time = Label(online.Contains(device.DeviceId) ? T("Ready") : days switch
-            { 0 => T("Today"), 1 => T("Yesterday"), _ => T("Days", days) }, Caption, false, Sub);
+        string statusText = device.Blocked
+            ? T("BlockedTag")
+            : online.Contains(device.DeviceId) ? T("Ready") : days switch { 0 => T("Today"), 1 => T("Yesterday"), _ => T("Days", days) };
+        var time = Label(statusText, Caption, false, device.Blocked ? WarningBrush : Sub);
         ToolTip.SetTip(time, device.LastSeenUtc.LocalDateTime.ToString("F"));
         var name = Label(device.Name, Body, true);
         name.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -127,8 +129,24 @@ public sealed partial class Shell
             }, true));
             Details(T(remove ? "Remove" : "Rename"), body);
         }
-        options.Flyout = new Flyout { Content = Stack(ActionButton(T("Rename"), () => { options.Flyout?.Hide(); Change(false); }),
-            ActionButton(T("Remove"), () => { options.Flyout?.Hide(); Change(true); })) };
+        options.Flyout = new Flyout
+        {
+            Content = Stack(
+                ActionButton(T("Rename"), () => { options.Flyout?.Hide(); Change(false); }),
+                ActionButton(T(device.Blocked ? "UnblockDevice" : "BlockDevice"), async () =>
+                {
+                    options.Flyout?.Hide();
+                    bool target = !device.Blocked;
+                    Platform.Devices().SetBlocked(device.DeviceId, device.Name, device.Mode, target);
+#if WINDOWS
+                    if (receiver != null) await receiver.SetDeviceBlocked(device, target);
+#else
+                    await Task.CompletedTask;
+#endif
+                    Refresh();
+                }),
+                ActionButton(T("Remove"), () => { options.Flyout?.Hide(); Change(true); }))
+        };
         return Card(Split(Split(Icon(key), Stack(name, time), "Auto,*"),
             Row(ActionButton(T("Reconnect"), () => Reconnect(device)), options)));
     }

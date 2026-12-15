@@ -95,6 +95,7 @@ public unsafe struct MdAirPlayConfig
     public fixed ushort UdpPorts[3];
     public fixed byte BindIpv4[64];
     public int PreferWindowsDnsSd;
+    public fixed byte Password[64];
 
     public static MdAirPlayConfig FromDto(AirPlayStartDto dto)
     {
@@ -119,6 +120,7 @@ public unsafe struct MdAirPlayConfig
             native.UdpPorts[2] = dto.UdpPorts[2];
         }
         MdAudioSettings.WriteUtf8Fixed(dto.BindIpv4, native.BindIpv4, 64);
+        MdAudioSettings.WriteUtf8Fixed(dto.Password, native.Password, 64);
         return native;
     }
 }

@@ -35,7 +35,8 @@ typedef enum md_scaling_e {
 typedef enum md_pin_mode_e {
     MD_PIN_OFF        = 0,
     MD_PIN_FIRST_TIME = 1,
-    MD_PIN_EVERY_TIME = 2
+    MD_PIN_EVERY_TIME = 2,
+    MD_PIN_PASSWORD   = 3
 } md_pin_mode_t;
 
 typedef enum md_log_level_e {
@@ -109,6 +110,7 @@ typedef struct md_airplay_config_s {
     uint16_t udp_ports[3];        // Default {6000, 6001, 7011} (0 = ephemeral)
     char     bind_ipv4[64];       // Optional explicit LAN IPv4 bind address; empty = LAN-filtered bind
     int32_t  prefer_windows_dnssd;// 1 = force Windows DNS-SD API instead of Bonjour (for testing)
+    char     password[64];        // UTF-8 fixed access password when pin_mode == MD_PIN_PASSWORD
 } md_airplay_config_t;
 
 typedef struct md_stats_s {

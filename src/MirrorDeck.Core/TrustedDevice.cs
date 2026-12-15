@@ -9,6 +9,7 @@ public sealed class TrustedDevice
     public bool Renamed { get; set; }
     public string Name { get; set; } = "Unknown Device";
     public ReceiverMode Mode { get; set; } = ReceiverMode.AirPlay;
+    public bool Blocked { get; set; }
     public DateTimeOffset FirstSeenUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset LastSeenUtc { get; set; } = DateTimeOffset.UtcNow;
     public WindowPlacement? Placement { get; set; }

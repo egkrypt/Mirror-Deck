@@ -282,6 +282,7 @@
                                 <ComboBoxItem Content="PIN required for new devices" Tag="Off" IsEnabled="False" />
                                 <ComboBoxItem Content="PIN on first connection" Tag="FirstTime" />
                                 <ComboBoxItem Content="Show new PIN every connection" Tag="EveryTime" />
+                                <ComboBoxItem Content="Require fixed access password" Tag="FixedPassword" />
                             </ComboBox>
                             <CheckBox x:Name="AllowH265Toggle" Content="Advertise H.265 / HEVC (required for 4K AirPlay mirroring)"
                                       Style="{DynamicResource ToggleSwitch}" Margin="0,4,0,12" Click="OnAppleSettingsChanged" />

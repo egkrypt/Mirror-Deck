@@ -132,6 +132,18 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyDisplayNamePreferenceAsync(displayName)).Task.Unwrap();
     }
 
+    public async Task ApplyAccessControl(AirPlayPinMode pinMode, string? password, bool allowListOnly)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyAccessControlPreferenceAsync(pinMode, password, allowListOnly)).Task.Unwrap();
+    }
+
+    public async Task SetDeviceBlocked(TrustedDevice device, bool blocked)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.SetDeviceBlockedAsync(device, blocked)).Task.Unwrap();
+    }
+
     public async Task DisconnectActive()
     {
         var window = await ready.Task;
@@ -415,6 +427,33 @@ public partial class MainWindow
         CustomQualityRow.Visibility = settings.Preset == QualityPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
         ShowMix();
         loadingUi = false;
+    }
+
+    internal async Task ApplyAccessControlPreferenceAsync(AirPlayPinMode pinMode, string? password, bool allowListOnly)
+    {
+        settings.AirPlayPinMode = pinMode == AirPlayPinMode.Off ? AirPlayPinMode.FirstTime : pinMode;
+        settings.AllowListOnly = allowListOnly;
+        settings.AskEveryTime = settings.AirPlayPinMode == AirPlayPinMode.EveryTime;
+        if (password is not null) trustStore.SetAirPlayPassword(password);
+        settingsStore.Save(settings);
+        loadingUi = true;
+        SelectComboByTag(PinModeCombo, settings.AirPlayPinMode.ToString());
+        AskEveryTimeToggle.IsChecked = settings.AskEveryTime;
+        loadingUi = false;
+        if (closing || receiversPaused || !settings.IsAirPlayReceiverActive) return;
+        if (embedded && engineHost.IsConnected)
+            await StartEmbeddedAirPlayAsync(CancellationToken.None);
+        else if (startReceivers)
+            await StartAppleAsync();
+    }
+
+    internal async Task SetDeviceBlockedAsync(TrustedDevice device, bool blocked)
+    {
+        trustStore.SetBlocked(device.DeviceId, device.Name, device.Mode, blocked);
+        RefreshTrustedDevicesList();
+        await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
+        if (blocked && activeMode == device.Mode && string.Equals(activeId, device.DeviceId, StringComparison.OrdinalIgnoreCase))
+            await DisconnectActiveSessionAsync();
     }
 
     internal async Task ApplyDisplayNamePreferenceAsync(string displayName)

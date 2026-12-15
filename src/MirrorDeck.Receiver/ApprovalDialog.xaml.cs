@@ -6,6 +6,7 @@ public partial class ApprovalDialog : Window
 {
     public bool Allowed { get; private set; }
     public bool Remember { get; private set; }
+    public bool Blocked { get; private set; }
 
     public ApprovalDialog(string deviceName, string model, string modeLabel, string? pin = null, bool pinOnly = false)
     {
@@ -62,6 +63,16 @@ public partial class ApprovalDialog : Window
     {
         Allowed = false;
         Remember = false;
+        Blocked = false;
+        DialogResult = false;
+        Close();
+    }
+
+    private void OnBlock(object sender, RoutedEventArgs e)
+    {
+        Allowed = false;
+        Remember = false;
+        Blocked = true;
         DialogResult = false;
         Close();
     }

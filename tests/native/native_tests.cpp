@@ -259,6 +259,14 @@ void test_airplay_loopback() {
     expect(md_airplay_start(&cfg) == MD_OK, "md_airplay_start audio-only mode succeeds");
     expect(md_airplay_get_port() != 0 && md_airplay_is_running() == 1, "Audio-only AirPlay binds port cleanly");
     expect(md_airplay_stop() == MD_OK && md_airplay_is_running() == 0, "Audio-only AirPlay stops cleanly");
+
+    // R5: Fixed password mode (MD_PIN_PASSWORD) starts and binds cleanly
+    cfg.allow_mirroring = 1;
+    cfg.pin_mode = MD_PIN_PASSWORD;
+    std::snprintf(cfg.password, sizeof(cfg.password), "%s", "2468");
+    expect(md_airplay_start(&cfg) == MD_OK, "md_airplay_start fixed password mode succeeds");
+    expect(md_airplay_get_port() != 0 && md_airplay_is_running() == 1, "Fixed password AirPlay binds port cleanly");
+    expect(md_airplay_stop() == MD_OK && md_airplay_is_running() == 0, "Fixed password AirPlay stops cleanly");
 }
 
 void test_dnssd_registration_both_backends() {

@@ -220,6 +220,9 @@ bool AirPlayReceiver::start(const md_airplay_config_t& config) {
         std::lock_guard lock(state_mutex_);
         config_ = config;
         allow_mirroring_.store(config.allow_mirroring != 0, std::memory_order_release);
+        char pw_buf[65]{};
+        std::memcpy(pw_buf, config.password, 64);
+        access_password_ = pw_buf;
         device_name = device_name_;
         data_dir = data_dir_;
     }
@@ -269,9 +272,14 @@ bool AirPlayReceiver::start(const md_airplay_config_t& config) {
     cbs.on_video_acquire_playback_info = cb_on_video_acquire_playback_info;
     cbs.on_video_playlist_remove = cb_on_video_playlist_remove;
     cbs.report_client_request = cb_report_client_request;
-    // UxPlay distinguishes a random per-session password from first-time pairing.
+    const bool use_password = (config.pin_mode == MD_PIN_PASSWORD && !access_password_.empty());
+    // UxPlay distinguishes a random per-session password from a fixed password and first-time pairing.
     if (config.pin_mode == MD_PIN_EVERY_TIME) {
         cbs.passwd = [](void*, int* length) -> const char* { *length = -1; return nullptr; };
+    } else if (use_password) {
+        cbs.passwd = [](void* cls, int* length) -> const char* {
+            return static_cast<AirPlayReceiver*>(cls)->handle_password(length);
+        };
     }
     cbs.display_pin = cb_display_pin;
     cbs.register_client = cb_register_client;
@@ -299,8 +307,9 @@ bool AirPlayReceiver::start(const md_airplay_config_t& config) {
     }
 
     unsigned char pin_pw = 0;
-    if (config.pin_mode == MD_PIN_FIRST_TIME) pin_pw = 1;
+    if (use_password) pin_pw = 2;
     else if (config.pin_mode == MD_PIN_EVERY_TIME) pin_pw = 3;
+    else if (config.pin_mode == MD_PIN_FIRST_TIME || config.pin_mode == MD_PIN_PASSWORD) pin_pw = 1;
 
     int dnssd_err = 0;
     dnssd_ = dnssd_init(device_name.c_str(), static_cast<int>(device_name.size()),
@@ -713,6 +722,11 @@ bool AirPlayReceiver::handle_check_register(const char* pk_str) {
         return false;
     }
     return trusted_keys_.find(pk_str) != trusted_keys_.end();
+}
+
+const char* AirPlayReceiver::handle_password(int* length) const {
+    if (length) *length = static_cast<int>(access_password_.size());
+    return access_password_.empty() ? nullptr : access_password_.c_str();
 }
 
 void AirPlayReceiver::handle_display_pin(const char* pin) {

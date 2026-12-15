@@ -256,6 +256,11 @@ public partial class MainWindow : Window
 
     private AirPlayStartDto ApplyAdvertisedDisplay(AirPlayStartDto config)
     {
+        if (!config.LoopbackOnly && settings.AirPlayPinMode == AirPlayPinMode.FixedPassword)
+        {
+            string pw = trustStore.GetAirPlayPassword();
+            config = config with { Password = string.IsNullOrEmpty(pw) ? null : pw };
+        }
         if (config.LoopbackOnly || !settings.AutoAdvertisedDisplay) return config;
         MonitorDescriptor? mon = null;
         if (activePlayer != null)
@@ -467,10 +472,28 @@ public partial class MainWindow : Window
                     activePinDialog = null;
                     string devId = ev.DeviceId ?? string.Empty;
                     string devName = string.IsNullOrWhiteSpace(ev.DeviceName) ? "Apple Device" : ev.DeviceName;
+                    var decision = AccessPolicy.Evaluate(
+                        trustStore.IsBlocked(devId, ReceiverMode.AirPlay),
+                        trustStore.IsTrusted(devId, ReceiverMode.AirPlay),
+                        settings.AllowListOnly,
+                        settings.AskEveryTime);
+                    if (decision is AccessDecision.DenyBlocked or AccessDecision.DenyNotAllowed)
+                    {
+                        AppendLogLine(decision == AccessDecision.DenyBlocked ? "blocked_device_denied" : "allowlist_denied");
+                        await engineHost.RespondConnectionAsync(devId, false, false);
+                        break;
+                    }
                     pendingRememberId = null;
                     var dialog = new ApprovalDialog(devName, ev.Model ?? string.Empty, "AirPlay");
                     dialog.ShowDialog();
-                    if (dialog.Allowed && dialog.Remember)
+                    if (dialog.Blocked)
+                    {
+                        trustStore.SetBlocked(devId, devName, ReceiverMode.AirPlay, true);
+                        await engineHost.SetTrustedKeysAsync(trustStore.GetAirPlayPublicKeys());
+                        RefreshTrustedDevicesList();
+                        NotifySessionsChanged();
+                    }
+                    else if (dialog.Allowed && dialog.Remember)
                     {
                         pendingRememberId = devId;
                     }
@@ -582,9 +605,26 @@ public partial class MainWindow : Window
     {
         Dispatcher.Invoke(() =>
         {
+            var decision = AccessPolicy.Evaluate(
+                trustStore.IsBlocked(prompt.DeviceId, ReceiverMode.Miracast),
+                trustStore.IsTrusted(prompt.DeviceId, ReceiverMode.Miracast),
+                settings.AllowListOnly,
+                settings.AskEveryTime);
+            if (decision is AccessDecision.DenyBlocked or AccessDecision.DenyNotAllowed)
+            {
+                AppendLogLine(decision == AccessDecision.DenyBlocked ? "blocked_device_denied" : "allowlist_denied");
+                prompt.Decision.TrySetResult((false, false));
+                return;
+            }
             var dialog = new ApprovalDialog(prompt.DeviceName, "Miracast Sender", "Android Cast",
                 string.IsNullOrEmpty(prompt.Pin) ? null : prompt.Pin);
             dialog.ShowDialog();
+            if (dialog.Blocked)
+            {
+                trustStore.SetBlocked(prompt.DeviceId, prompt.DeviceName, ReceiverMode.Miracast, true);
+                RefreshTrustedDevicesList();
+                NotifySessionsChanged();
+            }
             prompt.Decision.TrySetResult((dialog.Allowed, dialog.Remember));
             if (dialog.Allowed && dialog.Remember)
             {

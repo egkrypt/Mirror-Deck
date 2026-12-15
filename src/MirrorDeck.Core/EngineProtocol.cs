@@ -24,7 +24,8 @@ public enum AirPlayPinMode
 {
     Off = 0,
     FirstTime = 1,
-    EveryTime = 2
+    EveryTime = 2,
+    FixedPassword = 3
 }
 
 public enum AirPlayAudioRoute
@@ -84,7 +85,8 @@ public sealed record AirPlayStartDto(
     ushort[] UdpPorts,
     string BindIpv4,
     bool PreferWindowsDnsSd,
-    bool AllowMirroring = true);
+    bool AllowMirroring = true,
+    string? Password = null);
 
 public sealed record EngineStatsDto(
     int Width,

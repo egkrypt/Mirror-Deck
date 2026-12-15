@@ -141,8 +141,11 @@ public sealed partial class Shell
         if (Settings.SettingsVersion > SettingsStore.CurrentVersion)
             controls.Children.Insert(0, Card(Label(T("SettingsNewer"))));
         if (Platform.Available)
+        {
             controls.Children.Add(Card(Stack(Label(T("Network"), Heading, true), Label(T(Platform.PrivateNetwork ? "Private" : "Public")),
                 Label(T("AdvancedHint")), ActionButton(T("Advanced"), () => _ = Receive(ReceiverAction.Advanced)))));
+            controls.Children.Add(AccessControlPanel());
+        }
         controls.Children.Add(ShortcutsPanel());
         if (Platform is MirrorDeck.Platform.Linux.LinuxPlatform linux)
         {
@@ -329,5 +332,96 @@ public sealed partial class Shell
                     Notify("Saved");
                 }
             }, true)));
+    }
+
+    private Control AccessControlPanel()
+    {
+        var modes = new[] { AirPlayPinMode.FirstTime, AirPlayPinMode.EveryTime, AirPlayPinMode.FixedPassword };
+        int modeIdx = Array.IndexOf(modes, Settings.AirPlayPinMode);
+        if (modeIdx < 0) modeIdx = 0;
+        var pinMode = Choice("PinModeLabel", [T("PinFirstTime"), T("PinEveryTime"), T("PinFixedPassword")], modeIdx);
+        string storedPw = OperatingSystem.IsWindows() && Platform.Devices() is TrustStore ts ? ts.GetAirPlayPassword() : string.Empty;
+        var pwBox = new TextBox
+        {
+            PasswordChar = '●',
+            MaxLength = 63,
+            Text = storedPw,
+            PlaceholderText = T("PasswordHint")
+        };
+        var pwRow = Stack(Label(T("AccessPassword")), pwBox);
+        pwRow.IsVisible = Settings.AirPlayPinMode == AirPlayPinMode.FixedPassword;
+        var allowList = Toggle("AllowListOnly", Settings.AllowListOnly);
+        var feedback = Label("", Caption, false, WarningBrush);
+        feedback.IsVisible = false;
+
+        async void ApplyAccess(string? password)
+        {
+            TrySave();
+#if WINDOWS
+            if (receiver != null) await receiver.ApplyAccessControl(Settings.AirPlayPinMode, password, Settings.AllowListOnly);
+            else if (Platform.Devices() is TrustStore store && password != null) store.SetAirPlayPassword(password);
+#else
+            await Task.CompletedTask;
+#endif
+        }
+
+        pinMode.SelectionChanged += (_, _) =>
+        {
+            feedback.IsVisible = false;
+            var chosen = modes[Math.Clamp(pinMode.SelectedIndex, 0, modes.Length - 1)];
+            pwRow.IsVisible = chosen == AirPlayPinMode.FixedPassword;
+            Settings.AirPlayPinMode = chosen;
+            if (chosen != AirPlayPinMode.FixedPassword || !string.IsNullOrEmpty(pwBox.Text))
+                ApplyAccess(null);
+            else TrySave();
+        };
+        allowList.IsCheckedChanged += (_, _) =>
+        {
+            Settings.AllowListOnly = allowList.IsChecked == true;
+            ApplyAccess(null);
+        };
+
+        var items = Stack(
+            Label(T("AccessControl"), Heading, true),
+            Label(T("AccessControlHint"), Body, false, Sub),
+            Label(T("PinModeLabel")),
+            pinMode,
+            pwRow,
+            allowList,
+            feedback,
+            ActionButton(T("SavePassword"), () =>
+            {
+                string raw = pwBox.Text?.Trim() ?? string.Empty;
+                if (Settings.AirPlayPinMode == AirPlayPinMode.FixedPassword && (raw.Length < 4 || raw.Any(char.IsControl)))
+                {
+                    feedback.Text = T("PasswordInvalid");
+                    feedback.IsVisible = true;
+                    return;
+                }
+                feedback.IsVisible = false;
+                ApplyAccess(raw);
+                Notify("Saved");
+            }));
+
+        var blocked = Platform.Devices().GetAll().Where(d => d.Blocked).ToList();
+        if (blocked.Count > 0)
+        {
+            items.Children.Add(Label(T("BlockedDevices"), Body, true));
+            foreach (var dev in blocked)
+            {
+                var d = dev;
+                items.Children.Add(Split(Label($"{d.Name} ({d.Mode})"), ActionButton(T("UnblockDevice"), async () =>
+                {
+                    Platform.Devices().SetBlocked(d.DeviceId, d.Name, d.Mode, false);
+#if WINDOWS
+                    if (receiver != null) await receiver.SetDeviceBlocked(d, false);
+#else
+                    await Task.CompletedTask;
+#endif
+                    Refresh();
+                })));
+            }
+        }
+        return Card(items);
     }
 }

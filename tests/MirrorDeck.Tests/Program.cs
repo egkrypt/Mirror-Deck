@@ -69,6 +69,12 @@ try
     var trustReloaded = new TrustStore(tempRoot);
     var savedDevice = trustReloaded.GetAll().Single(d => d.DeviceId == "AA:BB:CC:DD:EE:01");
     Expect(savedDevice.Name == "Work iPhone" && savedDevice.Placement is { Width: 1280, Height: 720 }, "TrustStore + placement persisted");
+    Expect(trustReloaded.SetBlocked("AA:BB:CC:DD:EE:01", "Work iPhone", ReceiverMode.AirPlay, true), "SetBlocked blocks device");
+    Expect(trustReloaded.IsBlocked("AA:BB:CC:DD:EE:01", ReceiverMode.AirPlay) && !trustReloaded.IsTrusted("AA:BB:CC:DD:EE:01", ReceiverMode.AirPlay), "Blocked device is no longer trusted");
+    Expect(trustReloaded.GetAirPlayPublicKeys().Length == 0, "Blocked device key excluded from AirPlay trusted keys");
+    Expect(trustReloaded.SetAirPlayPassword("2468") && trustReloaded.GetAirPlayPassword() == "2468", "DPAPI password round-trips");
+    Expect(!File.ReadAllText(Path.Combine(tempRoot, "airplay-password.bin")).Contains("2468"), "Password encrypted at rest");
+    Expect(trustReloaded.SetAirPlayPassword(null) && trustReloaded.GetAirPlayPassword() == "", "Clearing password removes ciphertext");
     Expect(trustReloaded.Remove("AA:BB:CC:DD:EE:01") && !trustReloaded.IsTrusted("AA:BB:CC:DD:EE:01", ReceiverMode.AirPlay), "Remove deletes device");
     trustReloaded.ClearAll();
     Expect(trustReloaded.GetAll().Count == 0, "ClearAll removes all pairings");

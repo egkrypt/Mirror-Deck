@@ -64,6 +64,7 @@ public:
     void handle_display_pin(const char* pin);
     void handle_register_client(const char* device_id, const char* pk_str, const char* name);
     bool handle_check_register(const char* pk_str);
+    const char* handle_password(int* length) const;
 
 private:
     bool load_or_create_hw_addr(uint8_t out_mac[6], std::string& out_device_id);
@@ -83,6 +84,7 @@ private:
     std::string data_dir_;
     md_callbacks_t callbacks_{};
     md_airplay_config_t config_{};
+    std::string access_password_;
     std::set<std::string> trusted_keys_;
 
     raop_s* raop_ = nullptr;

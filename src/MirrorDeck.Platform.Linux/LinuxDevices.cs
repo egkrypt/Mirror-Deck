@@ -59,4 +59,14 @@ internal sealed class LinuxDevices(string directory) : IDeviceStore
         Write(items);
         return true;
     }
+
+    public bool SetBlocked(string deviceId, string name, ReceiverMode mode, bool blocked)
+    {
+        var items = GetAll().ToList();
+        var device = items.Find(d => d.DeviceId == deviceId && d.Mode == mode);
+        if (device == null) return false;
+        device.Blocked = blocked;
+        Write(items);
+        return true;
+    }
 }

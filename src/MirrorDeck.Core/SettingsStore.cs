@@ -82,6 +82,7 @@ public sealed partial class AppSettings
     // Security
     public bool RequireApproval { get; set; } = true;
     public bool AskEveryTime { get; set; }
+    public bool AllowListOnly { get; set; }
 
     public void ApplyPreset(QualityPreset preset)
     {

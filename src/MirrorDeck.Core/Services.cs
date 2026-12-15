@@ -13,6 +13,7 @@ public interface IDeviceStore
     void TrustDevice(string deviceId, string publicKey, string name, ReceiverMode mode);
     bool Rename(string deviceId, string newName, ReceiverMode? mode = null);
     bool Remove(string deviceId, ReceiverMode? mode = null);
+    bool SetBlocked(string deviceId, string name, ReceiverMode mode, bool blocked);
 }
 
 public enum ReceiverAction { Advanced, AirPlay, Hdmi, ShowPlayer, Minimized, Android, SmartView }

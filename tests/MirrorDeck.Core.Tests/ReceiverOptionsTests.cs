@@ -8,6 +8,7 @@ static class ReceiverOptionsTests
         TestAudioOnlyAirPlay();
         TestDisplayProfile();
         TestDisplayNameNormalization();
+        TestAccessPolicy();
         Console.WriteLine("ReceiverOptions (R1+) tests passed.");
     }
 
@@ -114,6 +115,15 @@ static class ReceiverOptionsTests
         Check(AppSettings.NormalizeDisplayName("Desk\r\nName\t1", "Fallback") == "DeskName1");
         Check(AppSettings.NormalizeDisplayName("   ", "LivingRoom") == "LivingRoom");
         Check(AppSettings.NormalizeDisplayName(new string('A', 80), "Fallback").Length == 63);
+    }
+
+    private static void TestAccessPolicy()
+    {
+        Check(AccessPolicy.Evaluate(isBlocked: true, isTrusted: true, allowListOnly: false, askEveryTime: false) == AccessDecision.DenyBlocked);
+        Check(AccessPolicy.Evaluate(isBlocked: false, isTrusted: false, allowListOnly: true, askEveryTime: false) == AccessDecision.DenyNotAllowed);
+        Check(AccessPolicy.Evaluate(isBlocked: false, isTrusted: true, allowListOnly: true, askEveryTime: false) == AccessDecision.Allow);
+        Check(AccessPolicy.Evaluate(isBlocked: false, isTrusted: true, allowListOnly: true, askEveryTime: true) == AccessDecision.Prompt);
+        Check(AccessPolicy.Evaluate(isBlocked: false, isTrusted: false, allowListOnly: false, askEveryTime: false) == AccessDecision.Prompt);
     }
 
     private static void Check(bool condition)
