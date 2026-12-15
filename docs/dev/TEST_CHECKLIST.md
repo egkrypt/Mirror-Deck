@@ -209,3 +209,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `AndroidExtrasTests` verified `AndroidFileTransfer.Classify` separates `.apk` installs from `/sdcard/Download/` pushes, sanitizes unsafe filename characters, skips folders/missing files, and invokes `RunWithTimeout` (>= 60s). Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
 - [ ] During an active Android cast, drag & drop a file and an `.apk` onto the session card and onto an embedded viewer window (plus click **Send file / APK**); confirm live progress, `/sdcard/Download/` placement, and app installation.
+
+## N4
+
+- [x] `AndroidExtrasTests` verified `AndroidClipboardSync` default-true persistence, `--no-clipboard-autosync` emission only when disabled, safe single-quoted shell text escaping, and `PushClipboardTextAsync` via fake `IProcessRunner`. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
+- [ ] With an Android phone connected, copy text on Android and paste on PC (and vice versa), test toggling **Sync clipboard automatically both ways** off, and test **Send PC clipboard**.

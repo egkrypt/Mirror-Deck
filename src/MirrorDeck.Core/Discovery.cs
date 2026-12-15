@@ -119,6 +119,14 @@ public sealed class Discovery(Tools tools, IProcessRunner runner, Func<bool> pri
             throw new CastException(Error(result.Text, result.Exit));
     }
 
+    public async Task PushClipboardTextAsync(AndroidTarget target, string text, CancellationToken token)
+    {
+        string? quoted = AndroidClipboardHelper.BuildSingleQuotedShellArgument(text);
+        if (quoted == null) throw new CastException(CastError.Failed);
+        var result = await runner.Run(tools.Adb, ["-s", target.Serial, "shell", "cmd clipboard set-text " + quoted], token);
+        if (result.Exit != 0) throw new CastException(Error(result.Text, result.Exit));
+    }
+
     public async Task Restart(CancellationToken token)
     {
         if (temporary != null) await Restore();

@@ -743,7 +743,8 @@ public sealed partial class Shell : Window
                 AudioMode = e.Request.AudioMode,
                 WindowX = e.Request.WindowX,
                 WindowY = e.Request.WindowY,
-                Rotation = e.Request.Rotation
+                Rotation = e.Request.Rotation,
+                ClipboardSync = e.Request.ClipboardSync
             };
             return (nextReq, nextPreset);
         });

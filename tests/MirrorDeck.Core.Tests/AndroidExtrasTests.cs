@@ -12,7 +12,35 @@ internal static class AndroidExtrasTests
         TestHistoryAndAutoReconnect();
         TestQrCodeAndWirelessPairing().GetAwaiter().GetResult();
         TestFileTransferClassification().GetAwaiter().GetResult();
-        Console.WriteLine("AndroidExtrasTests (N1 history/reconnect, N2 QR pairing, N3 file/APK drop) passed.");
+        TestClipboardSyncAndPush().GetAwaiter().GetResult();
+        Console.WriteLine("AndroidExtrasTests (N1 history/reconnect, N2 QR pairing, N3 file/APK drop, N4 clipboard) passed.");
+    }
+
+    private static async Task TestClipboardSyncAndPush()
+    {
+        var dir = Directory.CreateTempSubdirectory("md-n4-clip-");
+        try
+        {
+            var store = new SettingsStore(dir.FullName);
+            Check(store.Load().AndroidClipboardSync, "AndroidClipboardSync should default true");
+
+            var target = new AndroidTarget("SER-1", "Pixel 8", "device", false);
+            var defaultArgs = CastRequest.From(new AppSettings(), target, false).Arguments();
+            Check(!defaultArgs.Contains("--no-clipboard-autosync"), "Default clipboard sync must not disable autosync");
+            var offArgs = (CastRequest.From(new AppSettings(), target, false) with { ClipboardSync = false }).Arguments();
+            Check(offArgs.Contains("--no-clipboard-autosync"), "ClipboardSync=false should emit --no-clipboard-autosync");
+
+            string? quoted = AndroidClipboardHelper.BuildSingleQuotedShellArgument("it's clean & ready");
+            Check(quoted == "'it'\\''s clean & ready'", $"Unexpected shell escaping: {quoted}");
+            Check(AndroidClipboardHelper.BuildSingleQuotedShellArgument("") == null, "Empty clipboard text should return null");
+
+            var fake = new FakeTransferRunner();
+            var discovery = new Discovery(new Tools("adb", "scrcpy"), fake, () => true);
+            await discovery.PushClipboardTextAsync(target, "hello phone", default);
+            Check(fake.LastArgs != null && fake.LastArgs.Any(a => a.Contains("cmd clipboard set-text 'hello phone'")),
+                "PushClipboardTextAsync did not invoke cmd clipboard set-text");
+        }
+        finally { dir.Delete(true); }
     }
 
     private static async Task TestFileTransferClassification()
@@ -49,10 +77,14 @@ internal static class AndroidExtrasTests
     {
         public bool PushCalled { get; private set; }
         public bool InstallCalled { get; private set; }
+        public IReadOnlyList<string>? LastArgs { get; private set; }
 
         public Task<Output> Run(string path, IReadOnlyList<string> args, CancellationToken token,
-            string? input = null, Action<string>? line = null, string? adb = null) =>
-            Task.FromResult(new Output(0, ""));
+            string? input = null, Action<string>? line = null, string? adb = null)
+        {
+            LastArgs = args;
+            return Task.FromResult(new Output(0, ""));
+        }
 
         public Task<Output> RunWithTimeout(string path, IReadOnlyList<string> args, TimeSpan timeout, CancellationToken token)
         {

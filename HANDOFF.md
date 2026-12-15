@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:03 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 7cc0273 feat(android): add Android 11+ QR and code wireless pairing
+Last updated: 2026-12-15 20:10 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: eda91df feat(android): add drag-and-drop file transfer and APK installation
 
 ## Resume here
-- Current task: N4 — Bidirectional clipboard sync (scrcpy sync toggle + manual PC clipboard push) — NOT STARTED
-- Exact next step: Add `AndroidClipboardSync` to `SettingsStore.cs`, `ClipboardSync` (`--no-clipboard-autosync`) to `CastRequest`, `PushClipboardTextAsync` to `Discovery.cs`, toggle in `Casting.cs` + **Send PC clipboard** button in `Sessions.cs` + `Strings.json`, extend `AndroidExtrasTests.cs`, and verify.
+- Current task: N5 — Turn phone screen off while mirroring; stay awake while plugged in — NOT STARTED
+- Exact next step: Add `AndroidTurnScreenOff` / `AndroidStayAwake` to `SettingsStore.cs`, `TurnScreenOff` (`--turn-screen-off`) / `StayAwake` (`--stay-awake`) to `CastRequest` (`Casting.cs`), toggles in `Casting.cs` + `Sessions.cs` + `Shell.cs` + `Strings.json`, extend `AndroidExtrasTests.cs`, and verify.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -86,7 +86,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | N1 | History and reconnect | DONE (not tested on real device) | SettingsStore.cs, SessionHistory.cs, AndroidExtras.cs, Devices.cs, Casting.cs, Sessions.cs, Preferences.cs, Strings.json, AndroidExtrasTests.cs. Connection history shows sanitized device model + quick Open Android action; opt-in `AutoReconnectKnownAndroid` re-arms only after disconnect/unplug via `AutoReconnectTracker`; real USB/Wi-Fi plug-in test pending. |
 | N2 | Wireless pairing and QR | DONE (not tested on real device) | QrCodeGenerator.cs, AndroidExtras.cs, Discovery.cs, Casting.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Generates ISO/IEC 18004 Version 4-M `WIFI:T:ADB;S:...;P:...;;` QR code alongside 6-digit code pairing, polls `adb mdns services` on private Wi-Fi, and pairs via stdin `adb pair`; physical Android 11+ camera scan check pending. |
 | N3 | Files and APKs | DONE (not tested on real device) | Processes.cs, AndroidExtras.cs, Discovery.cs, Sessions.cs, AndroidViewer.cs, Strings.json, AndroidExtrasTests.cs. Drag & drop or **Send file / APK** picker pushes regular files to `/sdcard/Download/` and installs `.apk`s (`adb install -r`) with live per-item progress/summary and 120s transfer timeout; physical device drop test pending. |
-| N4 | Clipboard | NOT STARTED | |
+| N4 | Clipboard | DONE (not tested on real device) | SettingsStore.cs, Casting.cs (Core + App), AndroidExtras.cs, Discovery.cs, Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Scrcpy bidirectional clipboard sync enabled by default (`--no-clipboard-autosync` when disabled) plus manual **Send PC clipboard** button via `adb shell cmd clipboard set-text`; real Android clipboard test pending. |
 | N5 | Screen and power | NOT STARTED | |
 | N6 | Virtual display | NOT STARTED | |
 | N7 | Key mapping | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:10 — Gemini
+- Did: Implemented N4 bidirectional clipboard sync (`AppSettings.AndroidClipboardSync` defaulting `true`, `CastRequest.ClipboardSync` emitting `--no-clipboard-autosync` only when disabled, `AndroidClipboardHelper.BuildSingleQuotedShellArgument`, `Discovery.PushClipboardTextAsync`, Android form toggle in `Casting.cs`, **Send PC clipboard** button in `Sessions.cs`, `Strings.json`, and `AndroidExtrasTests.cs`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Verifying bidirectional copy/paste during scrcpy control mode and **Send PC clipboard** against a real Android phone remains in `TEST_CHECKLIST.md`. Next task is N5.
 ### 2026-12-15 20:03 — Gemini
 - Did: Implemented N3 drag-and-drop file transfers to `/sdcard/Download/` and `.apk` installations (`IProcessRunner.RunWithTimeout` 120s, `AndroidFileTransfer.Classify`/`SanitizeRemoteFileName`, `Discovery.PushFileAsync`/`InstallApkAsync`, Avalonia `DragDrop.DropEvent` on active cards & `AndroidViewer` + **Send file / APK** file picker in `Sessions.cs`, `Strings.json`, and `AndroidExtrasTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including N3 classification & fake transfer tests), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.

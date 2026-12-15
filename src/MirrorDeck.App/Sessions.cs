@@ -57,7 +57,8 @@ public sealed partial class Shell
                 Crop = headset && eye.SelectedIndex > 0 ? crop.Text : null,
                 WindowX = winX,
                 WindowY = winY,
-                Rotation = rot
+                Rotation = rot,
+                ClipboardSync = Settings.AndroidClipboardSync
             };
             await LaunchCastAsync(device, headset, request, chosenPreset);
         }
@@ -304,6 +305,25 @@ public sealed partial class Shell
                 AddPerSessionBtn(ActionButton(T(request.Audio ? "MuteSessionBtn" : "UnmuteSessionBtn"), () => TrayToggleSessionMute(info)));
                 AddPerSessionBtn(ActionButton($"{T("CycleQualityBtn")}: {PresetName(entry.Preset)}", () => TrayCycleSessionQuality(info)));
                 AddPerSessionBtn(ActionButton(T(request.Recording != null ? "TrayStopRecording" : "TrayStartRecording"), () => TrayToggleSessionRecording(info)));
+                AddPerSessionBtn(ActionButton(T("SendClipboardBtn"), async () =>
+                {
+                    if (discovery == null || !cast.IsCurrent) return;
+                    var cb = TopLevel.GetTopLevel(this)?.Clipboard;
+                    string? txt = cb != null ? await Avalonia.Input.Platform.ClipboardExtensions.TryGetTextAsync(cb) : null;
+                    if (string.IsNullOrEmpty(txt))
+                    {
+                        entry.TipText = T("ClipboardEmpty");
+                        SyncDynamicLabels();
+                        return;
+                    }
+                    try
+                    {
+                        await discovery.PushClipboardTextAsync(device, txt, cast.Token);
+                        entry.TipText = T("ClipboardSent");
+                    }
+                    catch { entry.TipText = T("ClipboardPushFailed"); }
+                    SyncDynamicLabels();
+                }));
             }
 
             var cardStack = Stack(status, progress, sessionMeta, tip, actions, perSessionControls,

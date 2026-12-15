@@ -424,5 +424,10 @@
   "TransferNoneValid": "No valid files or APKs found (folders cannot be dropped).",
   "TransferProgress": "Sending {0}/{1}: {2}...",
   "InstallingApkProgress": "Installing APK {0}/{1}: {2}...",
-  "TransferDoneSummary": "Transfer finished · Sent {0} file(s), installed {1} APK(s), {2} failed/skipped."
+  "TransferDoneSummary": "Transfer finished · Sent {0} file(s), installed {1} APK(s), {2} failed/skipped.",
+  "ClipboardSyncToggle": "Sync clipboard automatically both ways",
+  "SendClipboardBtn": "Send PC clipboard",
+  "ClipboardSent": "PC clipboard sent to Android device.",
+  "ClipboardEmpty": "PC clipboard does not contain text.",
+  "ClipboardPushFailed": "Could not set Android clipboard directly (device firmware may restrict cmd clipboard)."
 }

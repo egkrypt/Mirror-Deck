@@ -156,3 +156,26 @@ public static class AndroidFileTransfer
         return new TransferBatch(files, apks, skipped);
     }
 }
+
+public static class AndroidClipboardHelper
+{
+    public const int MaxPushLength = 4096;
+
+    public static string? BuildSingleQuotedShellArgument(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return null;
+        var sb = new System.Text.StringBuilder(Math.Min(text.Length, MaxPushLength) + 4);
+        sb.Append('\'');
+        int count = 0;
+        foreach (char c in text)
+        {
+            if (count >= MaxPushLength) break;
+            if (c == '\r' || (char.IsControl(c) && c is not ('\n' or '\t'))) continue;
+            if (c == '\'') sb.Append("'\\''");
+            else sb.Append(c);
+            count++;
+        }
+        sb.Append('\'');
+        return count == 0 ? null : sb.ToString();
+    }
+}

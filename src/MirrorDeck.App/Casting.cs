@@ -36,7 +36,7 @@ public sealed partial class Shell
     private bool HasActiveCasts => activeCasts.Count > 0;
     private ComboBox devices = new(), profile = new(), eye = new(), audioMode = new(), sessionQuality = new(), sessionRotation = new();
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();
-    private CheckBox customViewer = new(), cleanFeed = new(), autoReconnectBox = new();
+    private CheckBox customViewer = new(), cleanFeed = new(), autoReconnectBox = new(), clipboardSyncBox = new();
     private readonly AutoReconnectTracker autoReconnectTracker = new();
     private TextBox crop = new();
     private TextBlock state = new(), issues = new(), wizardState = new();
@@ -228,6 +228,12 @@ public sealed partial class Shell
         sessionQuality = Choice("SessionQualityLabel",
             [T("SessionQualityFollowGlobal"), PresetName(QualityPreset.Performance), PresetName(QualityPreset.Balanced), PresetName(QualityPreset.Quality), PresetName(QualityPreset.Ultra)], 0);
         sessionRotation = Choice("InitialRotationLabel", ["0°", "90°", "180°", "270°"], 0);
+        clipboardSyncBox = Toggle("ClipboardSyncToggle", Settings.AndroidClipboardSync);
+        clipboardSyncBox.IsCheckedChanged += (_, _) =>
+        {
+            Settings.AndroidClipboardSync = clipboardSyncBox.IsChecked == true;
+            TrySave();
+        };
         record = Toggle("Record", false);
         streaming = Toggle("Streaming", false);
         pin = Toggle("Pin", false);
@@ -353,7 +359,7 @@ public sealed partial class Shell
         adbOptions.Children.Add(new Expander
         {
             Header = T("ShowMore"), HorizontalAlignment = HorizontalAlignment.Stretch,
-            Content = Stack(audio, audioMode,
+            Content = Stack(audio, audioMode, clipboardSyncBox,
                 Split(Label(T("SessionQualityLabel")), sessionQuality),
                 Split(Label(T("InitialRotationLabel")), sessionRotation),
                 record, adapt, Label(T("AutoHelp"), Caption, false, Sub))
