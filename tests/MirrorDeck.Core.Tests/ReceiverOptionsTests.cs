@@ -205,11 +205,14 @@ static class ReceiverOptionsTests
             var store = new SettingsStore(dir.FullName);
             var s = store.Load();
             Check(!s.AutoCheckUpdates && !s.UpdateCheckPrompted);
+            Check(string.IsNullOrEmpty(s.LastSeenWhatsNewVersion));
             s.UpdateCheckPrompted = true;
             s.AutoCheckUpdates = true;
+            s.LastSeenWhatsNewVersion = "1.2.0-beta.1";
             store.Save(s);
             var reloaded = store.Load();
-            Check(reloaded.UpdateCheckPrompted && reloaded.AutoCheckUpdates);
+            Check(reloaded.UpdateCheckPrompted && reloaded.AutoCheckUpdates &&
+                reloaded.LastSeenWhatsNewVersion == "1.2.0-beta.1");
         }
         finally { dir.Delete(true); }
     }

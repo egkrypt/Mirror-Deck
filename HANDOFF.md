@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 21:08 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 6b46d91 docs(research): document Android FLAG_SECURE behavior and no-DRM-bypass policy (Z3)
+Last updated: 2026-12-15 21:18 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: e24a848 docs(research): document PC audio and microphone to phone approaches (Z4)
 
 ## Resume here
-- Current task: D1 — Features list (README.md, FEATURES.md, What's new dialog, About → Features) — NOT STARTED
-- Exact next step: Update `README.md`, create `FEATURES.md`, add `LastSeenWhatsNewVersion` in `SettingsStore.cs`, wire "What's new in 1.2" & "Features" drawers in `Shell.cs`/`Preferences.cs`/`Strings.json`, extend `ReceiverOptionsTests.cs`, verify, commit & push.
+- Current task: D2 — Complete GitHub Wiki source (`docs/wiki/`) and `scripts/publish-wiki.ps1` — NOT STARTED
+- Exact next step: Write `_Sidebar.md`, `_Footer.md`, and all User/Customize/Developer wiki pages under `docs/wiki/`, add `scripts/publish-wiki.ps1` and run it (logging "Needs the user" in `HANDOFF.md` if the GitHub Wiki tab still needs its first page created), update `HANDOFF.md`, commit & push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -97,7 +97,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | Z2 | Miracast | DONE (not tested on real device) | src/MirrorDeck.Miracast/MiracastController.cs, docs/dev/research/miracast.md. Evaluated `Windows.Media.Miracast.MiracastReceiver` capability probe, Windows Wireless Display conflict detection, and `0x80073D54` package identity behavior; physical Miracast Wi-Fi hardware test pending. |
 | Z3 | Secure screens | DONE (not implemented) | docs/dev/research/android-secure-windows.md. Researched Android 12+ `SurfaceFlinger` `FLAG_SECURE` enforcement; intentionally not implemented to preserve banking/authenticator security and never defeat DRM. |
 | Z4 | Audio return research | DONE (research only) | docs/dev/research/pc-audio-to-phone.md. Evaluated ADB `AudioTrack` loopback, Bluetooth A2DP/HFP, and USB UAC/AOA; confirmed virtual microphone injection on stock non-rooted Android has no public API. |
-| D1 | Features | NOT STARTED | |
+| D1 | Features | DONE (not tested on real device) | README.md, FEATURES.md, SettingsStore.cs, Shell.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Updated README feature categories & security notes, created FEATURES.md status table, added first-launch "What's new in 1.2" drawer (`LastSeenWhatsNewVersion`), and About → Features summary; interactive first-run UI check pending. |
 | D2 | Wiki | NOT STARTED | |
 | D3 | Release | NOT STARTED | |
 
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 21:18 — Gemini
+- Did: Completed D1 feature documentation and in-app discovery (`README.md`, `FEATURES.md`, `AppSettings.LastSeenWhatsNewVersion`, `Shell.ShowWhatsNewDialog`/`ShowFeaturesDrawer`, Settings → About & Tray → About buttons in `Preferences.cs`/`Shell.cs`/`Strings.json`, and persistence test in `ReceiverOptionsTests.cs`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Launching with fresh settings to inspect the **What's new in Mirror Deck** dialog and **Settings → About → Features** drawer interactively remains in `TEST_CHECKLIST.md`. Next task is D2.
 ### 2026-12-15 21:08 — Gemini
 - Did: Completed Z4 research spike (`docs/dev/research/pc-audio-to-phone.md`) covering PC audio and microphone routing to Android phones (companion `AudioTrack` over `adb reverse`, Bluetooth A2DP/HFP limits, USB AOA deprecation, and why stock Android blocks virtual microphone injection).
 - Verified how: Protocol/platform review; no code changes required.

@@ -466,5 +466,21 @@
   "CameraSizeAuto": "Auto (camera default)",
   "VirtualCameraGuideBtn": "Use as webcam (Zoom / Teams / Discord)",
   "VirtualCameraGuideTitle": "Virtual camera & webcam setup",
-  "VirtualCameraGuideBody": "Supported via Clean Feed + OBS Virtual Camera on Windows 10 (19041+), Windows 11, and Linux (with v4l2loopback). Native Windows MFCreateVirtualCamera requires Windows 11 (22000+) with HKLM COM media source registration and is documented in docs/dev/research/virtual-camera.md.\n\n1. Enable Camera mode (Android 12+) or Clean feed mode.\n2. Open OBS Studio → Add Window Capture targeting 'Mirror Deck Clean Feed – <device>'.\n3. Click Start Virtual Camera in OBS, then pick 'OBS Virtual Camera' in Zoom, Teams, or Discord."
+  "VirtualCameraGuideBody": "Supported via Clean Feed + OBS Virtual Camera on Windows 10 (19041+), Windows 11, and Linux (with v4l2loopback). Native Windows MFCreateVirtualCamera requires Windows 11 (22000+) with HKLM COM media source registration and is documented in docs/dev/research/virtual-camera.md.\n\n1. Enable Camera mode (Android 12+) or Clean feed mode.\n2. Open OBS Studio → Add Window Capture targeting 'Mirror Deck Clean Feed – <device>'.\n3. Click Start Virtual Camera in OBS, then pick 'OBS Virtual Camera' in Zoom, Teams, or Discord.",
+  "WhatsNewBtn": "What's new in 1.2",
+  "WhatsNewTitle": "What's new in Mirror Deck {0}",
+  "WhatsNewBody": "• Customize page: create, import/export, and hot-reload custom Theme & Layout JSONs with zero-restart live preview.\n• Viewer & OBS: auto-hiding toolbar, PNG screenshots, MP4 recording (H.264 + AAC), and Clean Feed window for OBS/webcams.\n• Multi-device: concurrent Android/VR sessions + AirPlay, Session Grid (Auto, 1×2, 2×2, Focus+strip), window tiling, and per-session quality/rotation/recording.\n• Android 1.2: QR wireless pairing, drag-and-drop files & APKs, clipboard push, virtual display & app launch, camera mode, and Key Mapping (Beta).\n• Diagnostics & tray: interactive Fix Connection checks, live tray device menus, and zero-telemetry update consent.",
+  "AllFeaturesBtn": "Features",
+  "AllFeaturesTitle": "Mirror Deck features & status",
+  "OpenWikiLink": "Open GitHub Wiki",
+  "FeatCatAirPlay": "AirPlay & Miracast (Windows)",
+  "FeatCatAirPlayDesc": "Screen mirroring (D3D11VA), independent audio-only AirPlay, live name/display match, encrypted password/allow-list/block access control, and experimental Smart View.",
+  "FeatCatAndroid": "Android & VR Deck (Windows & Linux)",
+  "FeatCatAndroidDesc": "USB & Android 11+ QR/code wireless debugging, drag-and-drop /sdcard/Download & APK install, clipboard sync, --turn-screen-off, virtual display, Camera mode, 11 VR headsets, Key Mapping (Beta).",
+  "FeatCatViewer": "Viewer, Audio & Capture",
+  "FeatCatViewerDesc": "Rotate, zoom slider, Fit/Fill/1:1, screenshots with clipboard copy, per-device MP4 recording, Clean Feed window for OBS, WASAPI output picker, customizable global shortcuts.",
+  "FeatCatCustomize": "Customize (Themes & Layouts)",
+  "FeatCatCustomizeDesc": "5 built-in themes + 5 layouts, visual editor with contrast warnings, Mica/Acrylic support, JSON import/export, hot-reload.",
+  "FeatCatMultiTools": "Multi-Device & Tools",
+  "FeatCatMultiToolsDesc": "Concurrent Android/VR + AirPlay sessions, Session Grid window + tiling, per-session controls, Fix Connection diagnostics, system tray + jump list, Keep PC Awake."
 }

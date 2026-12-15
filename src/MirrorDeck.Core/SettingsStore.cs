@@ -87,6 +87,7 @@ public sealed partial class AppSettings
     public bool AndroidStayAwake { get; set; }
     public bool KeyMappingEnabled { get; set; }
     public string ActiveKeyMapId { get; set; } = string.Empty;
+    public string LastSeenWhatsNewVersion { get; set; } = string.Empty;
     public ushort AirPlayRaopPort { get; set; } = 7000;
     public ushort AirPlayMirrorPort { get; set; } = 7100;
     public string PreferredLanIpv4 { get; set; } = string.Empty;

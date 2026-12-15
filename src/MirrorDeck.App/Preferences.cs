@@ -231,7 +231,10 @@ public sealed partial class Shell
                 catch { Notify("Failed"); }
             }))));
         controls.Children.Add(Card(Stack(Label(T("About"), Heading, true), Label(T("License")),
-            ActionButton(T("AboutLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/blob/main/THIRD-PARTY-NOTICES.md")))));
+            Row(
+                ActionButton(T("WhatsNewBtn"), ShowWhatsNewDialog, true),
+                ActionButton(T("AllFeaturesBtn"), ShowFeaturesDrawer),
+                ActionButton(T("AboutLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/blob/main/THIRD-PARTY-NOTICES.md"))))));
         return controls;
     }
 

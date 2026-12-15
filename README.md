@@ -2,48 +2,82 @@
 
 Mirror a phone, tablet or headset to your PC. No Mirror Deck account, ads or telemetry.
 
-**1.1.0-beta.1 is a local development preview.** The new desktop uses Avalonia. Windows still uses the existing receiver for AirPlay, supported Smart View hardware, HDMI capture and advanced controls. Android and VR Deck use external adb and scrcpy tools. Linux x64 and all headset profiles are experimental. Physical-device, installation and Linux testing are outstanding.
+**1.2.0-beta.1** builds on the Avalonia desktop shell, embedded Windows AirPlay/Miracast receiver, and `adb` / `scrcpy` Android engine with full Theme & Layout customization, Clean Feed for OBS, MP4 recording, Fix Connection diagnostics, multi-device sessions + Grid view, and expanded Android controls.
 
-- [What's new and how to try it](docs/RELEASE-NOTES-1.1.0-beta.1.md) · [Test status](docs/TEST-REPORT-1.1.md) · [Build](docs/BUILD.md)
-- [Offline tools](docs/TOOLS.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Licenses](THIRD-PARTY-NOTICES.md)
+> **Hardware validation notice:** Real physical iPhone/iPad, Android, VR headset, Capture Card, and Linux runtime checks are tracked in [the hardware test checklist](docs/dev/TEST_CHECKLIST.md) and are pending owner testing.
+
+- [Features table](FEATURES.md) · [Changelog](CHANGELOG.md) · [Wiki](https://github.com/egkrypt/Mirror-Deck/wiki) · [Build from source](docs/BUILD.md)
+- [Offline tools](docs/TOOLS.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md) · [Third-party licenses](THIRD-PARTY-NOTICES.md)
 - [Published builds](https://github.com/egkrypt/Mirror-Deck/releases) · [Headset feedback](https://github.com/egkrypt/Mirror-Deck/issues/new?template=headset-report.yml)
 
-## Earlier Windows release
+---
 
-These screenshots and setup steps refer to 1.0.0-beta.1.
+## Previews
 
-> **In short** — Mirror your iPhone, iPad or Android phone on your Windows PC. Use AirPlay, Samsung Smart View, a USB data cable or an HDMI capture card. Android control is optional.
+![Mirror Deck main shell and devices view](docs/images/connect.png)
 
-[Download for Windows x64](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.0.0-beta.1) · [Tutorial](docs/TUTORIAL.md) · [What still needs testing](docs/TESTING.md)
+> *Additional 1.2 screenshot/GIF placeholders (pending owner capture on real devices):*
+> - `docs/images/customize-editor.png` — Live Theme & Layout editor with miniature Main + Device preview
+> - `docs/images/multi-device-grid.png` — Multi-device Session Grid with simultaneous Android + AirPlay tiles
+> - `docs/images/fix-connection.png` — Fix Connection diagnostics page with one-click Firewall & LAN checks
 
-I made Mirror Deck because I wanted to put my iPad on my PC, move the screen wherever I wanted and keep using my PC. If you try it, let me know what worked and what broke. Especially the audio.
+---
 
-![Mirror Deck with light navigation and the available connection methods](docs/images/connect.png)
+## Features
 
-## What can it do?
+### AirPlay & Wireless Display (Windows)
+- **AirPlay Screen Mirroring** — Receive iPhone, iPad, or Mac screen + AAC audio over your private LAN via UxPlay 1.74 & D3D11VA hardware decoding without hiding the desktop window.
+- **Audio-Only AirPlay Mode** — Stream music or podcasts from Apple devices independently without advertising screen mirroring.
+- **Live Display Name & Auto Display Profile** — Rename your receiver live and automatically advertise your chosen monitor's resolution/refresh rate (clamped to 4K/60).
+- **Access Control** — Require on-screen confirmation, one-time PIN, fixed encrypted password (Windows DPAPI), allow-list only, and per-device Block / Unblock.
+- **Miracast / Samsung Smart View (Experimental)** — Built-in `Windows.Media.Miracast` receiver on compatible Windows Wi-Fi adapters; conflicts with Windows *Project to this PC* are detected cleanly.
 
-| Device | How to connect | Control from the PC |
-|---|---|---|
-| iPhone, iPad or Mac | AirPlay over a trusted private LAN. Ethernet on the PC works. | View only |
-| Samsung or another Miracast sender | Smart View on a receiver-capable Windows Wi-Fi adapter | View only |
-| Android | USB debugging or paired Android 11+ wireless debugging through scrcpy | Optional mouse, keyboard and navigation |
-| Phone or tablet with video output | HDMI adapter → USB capture card → PC | View only |
+### Android & VR (Windows & Linux)
+- **USB & Android 11+ Wireless Mirroring** — Low-latency H.264/H.265 mirroring and optional mouse/keyboard control powered by `scrcpy 5.1` and `adb`.
+- **QR & Pairing-Code Wireless Setup** — Pair Android 11+ phones via pairing code or scannable ISO/IEC 18004 QR code (`adb mdns services` on private Wi-Fi).
+- **Drag & Drop Files & APKs** — Drop regular files onto an Android card or viewer window to push to `/sdcard/Download/`, or drop `.apk` files to install (`adb install -r`).
+- **Bidirectional Clipboard & Power Options** — Sync clipboards automatically or push PC text directly, turn the phone screen off while mirroring (`--turn-screen-off`), and keep awake while plugged in (`--stay-awake`).
+- **Virtual Display & App Launcher** — Launch any Android app inside an isolated virtual display (`--new-display`, `--start-app`).
+- **Camera Mode & VR Deck** — Mirror Android 12+ cameras (`--video-source=camera`) and crop left/right/both eyes for 11 VR headset profiles.
+- **Keyboard-to-Touch Key Mapping (Beta)** — Visual profile editor mapping keyboard keys to normalized screen taps (off by default, per-app JSON profiles).
 
-## How do I use it?
+### Viewer, Audio & Shortcuts
+- **Auto-Hiding In-Window Toolbar** — Rotate 90° left/right, 50%–400% zoom slider, Fit / Fill / Stretch / 1:1 scaling, Always on top, stats HUD (`Ctrl+I`), and configurable toolbar position.
+- **WASAPI Output Picker & Android Audio Modes** — Choose PC playback speaker, play audio on both phone & PC (`--audio-dup`), or route the phone mic (`--audio-source=mic`).
+- **Global & Customizable Shortcuts** — Rebind every viewer shortcut in Settings with conflict detection and control-mode safety guards.
 
-1. Get the **Setup EXE** or extract the **portable ZIP** and open **MirrorDeck.App.exe**. Both include the x64 .NET desktop runtime. Windows 10 22H2 or Windows 11 with Media Features is the target.
-2. Open **Devices** and switch on AirPlay or Smart View. For Android USB choose **Connect Android**. For a capture card pick **Open capture input**.
-3. Select the receiver on your phone and complete the prompts. Drag the picture to move it, drag the corner to resize it and scroll to zoom in or out.
+### Recording & Streaming
+- **H.264 + AAC MP4 Recording** — Record AirPlay (via Media Foundation) and Android sessions directly to configurable per-device `<Device>_YYYY-MM-DD_HH-mm-ss.mp4` files with header/tray timers.
+- **Clean Feed Window (OBS & Webcam)** — Dedicated borderless `Mirror Deck Clean Feed – <device>` video output with resolution & chroma-key options (also usable with OBS Virtual Camera for Zoom/Teams/Discord).
+- **Quality Presets** — Instant Low Latency (gaming), Balanced, Quality (presentation), Ultra, or Custom encoder parameters.
 
-## Having issues?
+### Customize
+- **Theme & Layout JSON Engine** — Schema-validated themes (`themes\`) and layouts (`layouts\`) with 5 built-in themes (Default, Light, OLED Black, High Contrast WCAG, Midnight Blue) and 5 built-in layouts.
+- **No-Restart Visual Editor** — Duplicate presets, tweak palettes/radii/Mica/Acrylic backdrop/sidebar/sections with WCAG contrast warnings, Import/Export JSON, hot-reload on edit, and safe Default fallback.
 
-- **Audio cutting out?** Try **Settings → Quality → AirPlay buffer → 350 ms**. Pick the correct output, then check the player volume. Apple decides whether its own speaker can stay on.
-- **Smart View unavailable?** A working Ethernet connection alone doesn't give the PC Miracast reception. Try Android USB.
-- **Can't see the receiver?** Use the same trusted LAN, disconnect guest or public networks and check the receiver switch. Keep Windows Firewall enabled.
-- **Black picture in one app?** Protected video can block mirroring. Try a local camera clip.
+### Multi-Device & Tools
+- **Concurrent Sessions & Session Grid** — Mirror multiple Android/VR devices alongside an AirPlay session, arrange tiles (`Auto`, `1×2`, `2×2`, `Focus + strip`), tile separate viewer windows, and control recording/mute/rotation per device.
+- **Fix Connection Tool** — Interactive checks for mDNS/Bonjour, Windows Firewall rules, Public vs Private network profile, VPN/virtual adapters, ADB state, and port conflicts with safe undoable fixes and redacted GitHub issue reports.
+- **Tray, Taskbar Jump List & Optional Updates** — Single-instance IPC, live system-tray device submenus, close-to-tray option, Keep PC Awake guard, Start with Windows/minimized, and opt-in GitHub update notifications (zero network calls until you consent).
 
-## Before you install
+---
 
-This is an **unsigned beta** from Krypt Technologies. Windows may show an unknown publisher warning. Compare the file hash with `SHA256SUMS.txt` on the release page. No need to turn off Defender. [Security and privacy](SECURITY.md) explains remaining risks, what stays on your PC and how to remove firewall rules.
+## Download & Quick Start
 
-No account. No telemetry. No cloud relay. Optional Android tools download from GitHub with a pinned checksum. [Build from source](docs/BUILD.md) · [GPL-3.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Milestones](https://github.com/egkrypt/Mirror-Deck/milestones)
+1. Get the **Setup EXE** (`MirrorDeck-<version>-Setup.exe`) or extract the **portable ZIP** from [Releases](https://github.com/egkrypt/Mirror-Deck/releases), then launch **MirrorDeck.App.exe** (Windows 10 20H1+ / Windows 11 x64). On Linux x64, extract the Linux package for Android & VR Deck.
+2. Open **Devices** and toggle **AirPlay** for iPhone/iPad/Mac, or open **Android** / **VR** for USB or paired Wi-Fi devices.
+3. Experiencing discovery issues? Click **Fix connection** for instant network, firewall, and ADB checks.
+
+---
+
+## Is it safe?
+
+- **Open source (`GPL-3.0`)**: Every line of C#, C++, and build script is in this repository.
+- **Unsigned beta builds**: Windows SmartScreen may show an unknown publisher prompt on new releases. **Do not disable Windows Defender.** Always verify the installer or archive SHA-256 hash against `SHA256SUMS.txt` published alongside the release.
+- **Zero telemetry**: Mirror Deck never phones home cleanly — even update checks stay off until you explicitly opt in on first run, and never auto-download files without consent. Logs automatically redact IPs, serials, MACs, and PINs. See [SECURITY.md](SECURITY.md) and [PRIVACY.md](PRIVACY.md).
+
+---
+
+## Build from Source
+
+See [docs/BUILD.md](docs/BUILD.md) and the developer section of the [Wiki](https://github.com/egkrypt/Mirror-Deck/wiki).

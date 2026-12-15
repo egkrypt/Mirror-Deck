@@ -101,9 +101,12 @@ public sealed partial class Shell : Window
                 {
                     PromptUpdateConsent();
                 }
-                else if (Settings.AutoCheckUpdates)
+                else
                 {
-                    _ = CheckForUpdateNoticeAsync();
+                    if (Settings.AutoCheckUpdates)
+                        _ = CheckForUpdateNoticeAsync();
+                    if (!string.Equals(Settings.LastSeenWhatsNewVersion, UpdateService.Current, StringComparison.Ordinal))
+                        ShowWhatsNewDialog();
                 }
             }
         };
@@ -580,7 +583,34 @@ public sealed partial class Shell : Window
             Label($"{T("App")} {UpdateService.Current}", Heading, true),
             Label(T("License")),
             Label(T("AboutFeaturesSummary"), Body, false, Sub),
+            Row(
+                ActionButton(T("WhatsNewBtn"), ShowWhatsNewDialog, true),
+                ActionButton(T("AllFeaturesBtn"), ShowFeaturesDrawer)),
             ActionButton(T("AboutLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/blob/main/THIRD-PARTY-NOTICES.md"))));
+    }
+
+    internal void ShowWhatsNewDialog()
+    {
+        Settings.LastSeenWhatsNewVersion = UpdateService.Current;
+        TrySave();
+        Details(T("WhatsNewTitle", UpdateService.Current), Stack(
+            Label(T("WhatsNewBody")),
+            Row(
+                ActionButton(T("AllFeaturesBtn"), ShowFeaturesDrawer),
+                ActionButton(T("Done"), CloseDetails, true))));
+    }
+
+    internal void ShowFeaturesDrawer()
+    {
+        Details(T("AllFeaturesTitle"), Stack(
+            Card(Stack(Label(T("FeatCatAirPlay"), Body, true), Label(T("FeatCatAirPlayDesc"), Caption, false, Sub))),
+            Card(Stack(Label(T("FeatCatAndroid"), Body, true), Label(T("FeatCatAndroidDesc"), Caption, false, Sub))),
+            Card(Stack(Label(T("FeatCatViewer"), Body, true), Label(T("FeatCatViewerDesc"), Caption, false, Sub))),
+            Card(Stack(Label(T("FeatCatCustomize"), Body, true), Label(T("FeatCatCustomizeDesc"), Caption, false, Sub))),
+            Card(Stack(Label(T("FeatCatMultiTools"), Body, true), Label(T("FeatCatMultiToolsDesc"), Caption, false, Sub))),
+            Row(
+                ActionButton(T("OpenWikiLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/wiki")),
+                ActionButton(T("Close"), CloseDetails, true))));
     }
 
     internal void TraySetTheme(ThemePreference pref)
@@ -774,6 +804,8 @@ public sealed partial class Shell : Window
                     CloseDetails();
                     if (page == "Settings") Refresh();
                     _ = CheckForUpdateNoticeAsync();
+                    if (!string.Equals(Settings.LastSeenWhatsNewVersion, UpdateService.Current, StringComparison.Ordinal))
+                        ShowWhatsNewDialog();
                 }, true),
                 ActionButton(T("KeepUpdatesOff"), () =>
                 {
@@ -782,6 +814,8 @@ public sealed partial class Shell : Window
                     TrySave();
                     CloseDetails();
                     if (page == "Settings") Refresh();
+                    if (!string.Equals(Settings.LastSeenWhatsNewVersion, UpdateService.Current, StringComparison.Ordinal))
+                        ShowWhatsNewDialog();
                 }))));
     }
 

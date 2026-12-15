@@ -239,3 +239,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] Documented Windows 11 `MFCreateVirtualCamera` vs OBS Virtual Camera + Clean Feed in [virtual-camera research](research/virtual-camera.md) and added the in-app webcam setup guide drawer (`Casting.cs`).
 - [ ] Capture an active `Mirror Deck Clean Feed – <device>` window in OBS Studio, click **Start Virtual Camera**, and verify it renders correctly in Zoom, Microsoft Teams, or Discord.
+
+## D1
+
+- [x] Release build (0 warnings), `Core.Tests` (`LastSeenWhatsNewVersion` persistence), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed; updated `README.md` and created `FEATURES.md`.
+- [ ] Launch the staged preview with a fresh settings directory to verify the **What's new** drawer triggers cleanly (after optional update consent) and doesn't repeat on next launch; inspect **Settings → About → Features** and **Tray → About**.
