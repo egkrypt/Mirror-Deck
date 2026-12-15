@@ -387,5 +387,10 @@
   "DeviceListStyleLabel": "Device list style",
   "DeviceHeaderStyleLabel": "Device window header style",
   "MultiDeviceGridLabel": "Multi-device grid preset",
-  "SectionsOrder": "Sections visibility & order"
+  "SectionsOrder": "Sections visibility & order",
+  "ImportJson": "Import JSON",
+  "ExportJson": "Export",
+  "CustomizeOpenFolder": "Open folder",
+  "CustomizeDiagnosticsTitle": "Theme / layout file validation",
+  "CustomizeFallbackNotice": "Your previously active theme or layout could not be loaded and fell back to Default."
 }

@@ -37,25 +37,43 @@ public sealed class CustomizeStore
         return items;
     }
 
-    public ThemeDocument ResolveActiveTheme(string? id)
+    public ThemeDocument ResolveActiveTheme(string? id) => ResolveActiveTheme(id, out _);
+
+    public ThemeDocument ResolveActiveTheme(string? id, out bool fellBackToDefault)
     {
         var all = LoadAllThemes();
         if (!string.IsNullOrWhiteSpace(id))
         {
             var match = all.FirstOrDefault(t => string.Equals(t.Id, id.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (match != null) return match;
+            if (match != null)
+            {
+                fellBackToDefault = false;
+                return match;
+            }
+            fellBackToDefault = !string.Equals(id.Trim(), "default", StringComparison.OrdinalIgnoreCase);
+            return CustomizePresets.BuiltInThemes[0];
         }
+        fellBackToDefault = false;
         return CustomizePresets.BuiltInThemes[0];
     }
 
-    public LayoutDocument ResolveActiveLayout(string? id)
+    public LayoutDocument ResolveActiveLayout(string? id) => ResolveActiveLayout(id, out _);
+
+    public LayoutDocument ResolveActiveLayout(string? id, out bool fellBackToDefault)
     {
         var all = LoadAllLayouts();
         if (!string.IsNullOrWhiteSpace(id))
         {
             var match = all.FirstOrDefault(l => string.Equals(l.Id, id.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (match != null) return match;
+            if (match != null)
+            {
+                fellBackToDefault = false;
+                return match;
+            }
+            fellBackToDefault = !string.Equals(id.Trim(), "default", StringComparison.OrdinalIgnoreCase);
+            return CustomizePresets.BuiltInLayouts[0];
         }
+        fellBackToDefault = false;
         return CustomizePresets.BuiltInLayouts[0];
     }
 
@@ -249,6 +267,152 @@ public sealed class CustomizeStore
                 .Where(d => !string.Equals(d.Kind, kind, StringComparison.Ordinal))
                 .Concat(fresh)
                 .ToList();
+        }
+    }
+
+    public (ThemeDocument? Imported, IReadOnlyList<string> Errors) ImportThemeFile(string sourcePath)
+    {
+        try
+        {
+            var info = new FileInfo(sourcePath);
+            if (!info.Exists) return (null, ["File does not exist."]);
+            if (info.Length > MaxFileBytes) return (null, [$"File exceeds {MaxFileBytes / 1024} KiB size limit."]);
+
+            var (doc, errs) = ThemeDocument.ParseAndValidate(File.ReadAllText(sourcePath));
+            if (doc == null) return (null, errs);
+
+            var taken = LoadAllThemes().Select(t => t.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            string id = CustomizePresets.IsBuiltInThemeId(doc.Id) || taken.Contains(doc.Id)
+                ? CustomizePresets.MakeUniqueId(doc.Id, taken)
+                : doc.Id;
+            var candidate = id == doc.Id ? doc : doc with { Id = id };
+            var (ok, saveErrs) = SaveTheme(candidate);
+            return ok ? (candidate, []) : (null, saveErrs);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (null, [$"Failed to read theme file: {ex.Message}"]);
+        }
+    }
+
+    public (LayoutDocument? Imported, IReadOnlyList<string> Errors) ImportLayoutFile(string sourcePath)
+    {
+        try
+        {
+            var info = new FileInfo(sourcePath);
+            if (!info.Exists) return (null, ["File does not exist."]);
+            if (info.Length > MaxFileBytes) return (null, [$"File exceeds {MaxFileBytes / 1024} KiB size limit."]);
+
+            var (doc, errs) = LayoutDocument.ParseAndValidate(File.ReadAllText(sourcePath));
+            if (doc == null) return (null, errs);
+
+            var taken = LoadAllLayouts().Select(l => l.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            string id = CustomizePresets.IsBuiltInLayoutId(doc.Id) || taken.Contains(doc.Id)
+                ? CustomizePresets.MakeUniqueId(doc.Id, taken)
+                : doc.Id;
+            var candidate = id == doc.Id ? doc : doc with { Id = id };
+            var (ok, saveErrs) = SaveLayout(candidate);
+            return ok ? (candidate, []) : (null, saveErrs);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (null, [$"Failed to read layout file: {ex.Message}"]);
+        }
+    }
+
+    public (bool Ok, string? Error) ExportThemeFile(string id, string destPath)
+    {
+        var theme = LoadAllThemes().FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (theme == null) return (false, "Theme not found.");
+        try
+        {
+            string? dir = Path.GetDirectoryName(destPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllText(destPath, theme.Serialize());
+            return (true, null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    public (bool Ok, string? Error) ExportLayoutFile(string id, string destPath)
+    {
+        var layout = LoadAllLayouts().FirstOrDefault(l => string.Equals(l.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (layout == null) return (false, "Layout not found.");
+        try
+        {
+            string? dir = Path.GetDirectoryName(destPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+            File.WriteAllText(destPath, layout.Serialize());
+            return (true, null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (false, ex.Message);
+        }
+    }
+
+    public IDisposable StartWatching(Action onFilesChanged, int debounceMs = 200)
+    {
+        Directory.CreateDirectory(ThemesDirectory);
+        Directory.CreateDirectory(LayoutsDirectory);
+        return new DebouncedWatcher([ThemesDirectory, LayoutsDirectory], onFilesChanged, Math.Max(50, debounceMs));
+    }
+
+    private sealed class DebouncedWatcher : IDisposable
+    {
+        private readonly List<FileSystemWatcher> watchers = [];
+        private readonly Timer timer;
+        private readonly Action callback;
+        private readonly int delayMs;
+        private int disposed;
+
+        public DebouncedWatcher(IEnumerable<string> folders, Action callback, int delayMs)
+        {
+            this.callback = callback;
+            this.delayMs = delayMs;
+            timer = new Timer(_ =>
+            {
+                if (Volatile.Read(ref disposed) == 0)
+                    callback();
+            }, null, Timeout.Infinite, Timeout.Infinite);
+
+            foreach (var folder in folders)
+            {
+                var w = new FileSystemWatcher(folder, "*.json")
+                {
+                    IncludeSubdirectories = false,
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
+                };
+                w.Changed += OnFsEvent;
+                w.Created += OnFsEvent;
+                w.Deleted += OnFsEvent;
+                w.Renamed += (_, _) => Bump();
+                w.EnableRaisingEvents = true;
+                watchers.Add(w);
+            }
+        }
+
+        private void OnFsEvent(object sender, FileSystemEventArgs e) => Bump();
+
+        private void Bump()
+        {
+            if (Volatile.Read(ref disposed) != 0) return;
+            try { timer.Change(delayMs, Timeout.Infinite); }
+            catch (ObjectDisposedException) { }
+        }
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+            foreach (var w in watchers)
+            {
+                w.EnableRaisingEvents = false;
+                w.Dispose();
+            }
+            timer.Dispose();
         }
     }
 }

@@ -169,3 +169,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `CustomizeTests` verified `CustomizeStore` CRUD, read-only built-in protection, duplicate/rename/delete, and resolution. Preview `--smoke` verified the **Customize** navigation tab and page render without errors.
 - [ ] In the **Customize** page, switch between **Themes** and **Layouts**, duplicate a preset, adjust colors/radii/sections, verify the live preview & WCAG contrast warnings update, and test **Undo**, **Reset**, **Rename**, and **Delete**.
+
+## C5
+
+- [x] `CustomizeTests` verified broken JSON falls back to Default while recording filename + exact field errors, rejects >256 KiB and remote-URL imports, exports/re-imports built-in presets with unique IDs, and triggers `FileSystemWatcher` hot-reload.
+- [ ] Click **Export** and **Import JSON** on the **Customize** page, click **Open folder** to drop an invalid `.json` file into `themes\`, and confirm the validation banner names the broken file and field cleanly.

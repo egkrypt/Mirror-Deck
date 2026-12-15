@@ -20,6 +20,7 @@ public sealed partial class Shell : Window
     private TrayController? tray;
     private readonly PowerAwakeGuard awakeGuard;
     private readonly CustomizeStore customize;
+    private IDisposable? customizeWatcher;
     private bool quitting;
     private AppSettings Settings => model.Settings;
     private IPlatform Platform => model.Platform;
@@ -80,6 +81,7 @@ public sealed partial class Shell : Window
                 return;
             }
             tray = new TrayController(this, Icon!);
+            customizeWatcher = customize.StartWatching(() => Avalonia.Threading.Dispatcher.UIThread.Post(ApplyCustomizationLive));
 #if WINDOWS
             if (Platform.Available) _ = MirrorDeck.App.TaskbarJumpList.Register(Environment.ProcessPath);
 #endif
@@ -170,6 +172,8 @@ public sealed partial class Shell : Window
             poll.Stop();
             lifetime.Cancel();
             awakeGuard.Dispose();
+            customizeWatcher?.Dispose();
+            customizeWatcher = null;
             tray?.Dispose();
             tray = null;
             if (smoke) return;

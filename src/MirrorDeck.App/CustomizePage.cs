@@ -1,4 +1,5 @@
 using Avalonia.Controls.Primitives;
+using Avalonia.Platform.Storage;
 
 namespace MirrorDeck.Desktop;
 
@@ -32,6 +33,19 @@ public sealed partial class Shell
         var rootStack = Stack(Row(themesTab, layoutsTab));
         rootStack.Spacing = CardPadding;
 
+        _ = customize.ResolveActiveTheme(Settings.ActiveThemeId, out bool themeFallback);
+        _ = customize.ResolveActiveLayout(Settings.ActiveLayoutId, out bool layoutFallback);
+        var diagnostics = customize.LastDiagnostics;
+        if (themeFallback || layoutFallback || diagnostics.Count > 0)
+        {
+            var warnStack = Stack(Label(T("CustomizeDiagnosticsTitle"), Body, true, WarningBrush));
+            if (themeFallback || layoutFallback)
+                warnStack.Children.Add(Label(T("CustomizeFallbackNotice"), Caption, false, WarningBrush));
+            foreach (var diag in diagnostics)
+                warnStack.Children.Add(Label($"{diag.Kind} '{diag.FileName}': {string.Join("; ", diag.Errors)}", Caption, false, Sub));
+            rootStack.Children.Add(Card(warnStack));
+        }
+
         if (customizeLayoutsTab)
         {
             if (draftLayout != null)
@@ -55,7 +69,15 @@ public sealed partial class Shell
         var all = customize.LoadAllThemes();
         var activeId = Settings.ActiveThemeId;
         var list = Stack();
-        list.Children.Add(Label(T("CustomizeThemesHint"), Body, false, Sub));
+        list.Children.Add(Split(
+            Label(T("CustomizeThemesHint"), Body, false, Sub),
+            Row(
+                ActionButton(T("ImportJson"), () => _ = ImportCustomizeAsync(isLayout: false)),
+                ActionButton(T("CustomizeOpenFolder"), () =>
+                {
+                    try { Directory.CreateDirectory(customize.ThemesDirectory); Link(customize.ThemesDirectory); }
+                    catch { Notify("Failed"); }
+                }))));
 
         foreach (var item in all)
         {
@@ -86,6 +108,8 @@ public sealed partial class Shell
                 themeUndo.Clear();
                 Refresh();
             }));
+
+            actions.Children.Add(ActionButton(T("ExportJson"), () => _ = ExportCustomizeAsync(theme.Id, isLayout: false)));
 
             if (!isBuiltIn)
             {
@@ -120,7 +144,15 @@ public sealed partial class Shell
         var all = customize.LoadAllLayouts();
         var activeId = Settings.ActiveLayoutId;
         var list = Stack();
-        list.Children.Add(Label(T("CustomizeLayoutsHint"), Body, false, Sub));
+        list.Children.Add(Split(
+            Label(T("CustomizeLayoutsHint"), Body, false, Sub),
+            Row(
+                ActionButton(T("ImportJson"), () => _ = ImportCustomizeAsync(isLayout: true)),
+                ActionButton(T("CustomizeOpenFolder"), () =>
+                {
+                    try { Directory.CreateDirectory(customize.LayoutsDirectory); Link(customize.LayoutsDirectory); }
+                    catch { Notify("Failed"); }
+                }))));
 
         foreach (var item in all)
         {
@@ -153,6 +185,8 @@ public sealed partial class Shell
                 Refresh();
             }));
 
+            actions.Children.Add(ActionButton(T("ExportJson"), () => _ = ExportCustomizeAsync(layout.Id, isLayout: true)));
+
             if (!isBuiltIn)
             {
                 actions.Children.Add(ActionButton(T("Edit"), () =>
@@ -179,6 +213,68 @@ public sealed partial class Shell
         }
 
         return list;
+    }
+
+    private async Task ImportCustomizeAsync(bool isLayout)
+    {
+        var sp = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (sp == null) return;
+        var files = await sp.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = T("ImportJson"),
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }]
+        });
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
+
+        IReadOnlyList<string> errors;
+        if (isLayout)
+        {
+            var (imported, errs) = customize.ImportLayoutFile(path);
+            errors = errs;
+            if (imported != null)
+            {
+                Settings.ActiveLayoutId = imported.Id;
+                Settings.ToolbarPosition = imported.ToToolbarPosition();
+                TrySave();
+                ApplyCustomizationLive();
+                Notify("Saved");
+                return;
+            }
+        }
+        else
+        {
+            var (imported, errs) = customize.ImportThemeFile(path);
+            errors = errs;
+            if (imported != null)
+            {
+                Settings.ActiveThemeId = imported.Id;
+                TrySave();
+                ApplyCustomizationLive();
+                Notify("Saved");
+                return;
+            }
+        }
+
+        Details(T("CustomizeDiagnosticsTitle"), Label(string.Join("\n", errors)));
+    }
+
+    private async Task ExportCustomizeAsync(string id, bool isLayout)
+    {
+        var sp = TopLevel.GetTopLevel(this)?.StorageProvider;
+        if (sp == null) return;
+        var file = await sp.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = T("ExportJson"),
+            SuggestedFileName = $"{id}.json",
+            DefaultExtension = "json",
+            FileTypeChoices = [new FilePickerFileType("JSON") { Patterns = ["*.json"] }]
+        });
+        if (file?.TryGetLocalPath() is not { } path) return;
+
+        var (ok, err) = isLayout ? customize.ExportLayoutFile(id, path) : customize.ExportThemeFile(id, path);
+        if (ok) Notify("Saved");
+        else Details(T("Failed"), Label(err ?? T("Failed")));
     }
 
     private void PromptRenameTheme(ThemeDocument theme)

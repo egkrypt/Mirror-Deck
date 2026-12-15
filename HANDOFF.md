@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:28 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: ed74a73 feat(customize): add 5 built-in themes and 5 built-in layouts
+Last updated: 2026-12-15 20:35 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: a831abf feat(customize): add visual Theme and Layout editor with live preview and undo
 
 ## Resume here
-- Current task: C5 — theme/layout import, export, hot-reload and schema fallback — NOT STARTED
-- Exact next step: Add ImportThemeFile/ExportThemeFile/ImportLayoutFile/ExportLayoutFile and StartWatching (debounced FileSystemWatcher) to CustomizeStore.cs, wire Import/Export/Open folder + broken-file diagnostics banner into CustomizePage.cs & Shell.cs, and add C5 fallback/watcher tests in CustomizeTests.cs.
+- Current task: C6 — live application of themes & layouts everywhere without restart — NOT STARTED
+- Exact next step: Wire Design.SetActive(tokens, layout), Shell.Refresh (sidebar left/right/hidden, optional valid BackgroundImage), DevicesPanel (section order, visibility, list/cards/grid), AndroidViewer, TrayController theme+layout submenus, ThemeManager.ApplyToApp custom tokens + Win11 Mica/Acrylic, PlayerOverlayWindow/PlayerWindow compact header + toolbar sync, and DesktopReceiver.ApplyCustomization; run full ./scripts/run-all-tests.ps1 and linux-x64 publish.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -78,7 +78,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | C2 | Layout schema | DONE (not tested on real device) | LayoutDocument.cs, docs/schemas/layout.schema.json, CustomizeTests.cs. Defines schemaVersion=1 layout JSON format, sidebar/sections/toolbar/grid validation, and ToToolbarPosition() mapping. |
 | C3 | Presets | DONE (not tested on real device) | CustomizePresets.cs, CustomizeTests.cs. Defines 5 built-in themes (Default, Light, OLED Black, High Contrast WCAG AAA, Midnight Blue), 5 built-in layouts (Default, Compact, Streamer, Presenter, Multi-device Grid), Duplicate(), and ComputeContrastWarnings(). |
 | C4 | Editor | DONE (not tested on real device) | SettingsStore.cs, CustomizeStore.cs, CustomizePage.cs, Design.cs, Shell.cs, Strings.json, CustomizeTests.cs. Customize page with Themes/Layouts tabs, live miniature Main + Device previews, swatch/hex color pickers, contrast warnings, and Undo/Reset/Save/Rename/Delete; interactive GUI walk pending. |
-| C5 | Import and reload | NOT STARTED | |
+| C5 | Import and reload | DONE (not tested on real device) | CustomizeStore.cs, CustomizePage.cs, Shell.cs, Strings.json, CustomizeTests.cs. Supports JSON Import/Export, Open folder, debounced FileSystemWatcher hot-reload, remote-URL/size guards, and Default fallback + diagnostics banner; GUI picker & external edit watch check pending. |
 | C6 | Live application | NOT STARTED | |
 | M1 | Concurrent devices | NOT STARTED | |
 | M2 | Grid | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:35 — Gemini
+- Did: Implemented C5 file sharing, hot-reload, and schema fallback (`CustomizeStore.ImportThemeFile`/`ExportThemeFile`/`ImportLayoutFile`/`ExportLayoutFile`, `ResolveActiveTheme`/`Layout` with fallback flag, debounced `FileSystemWatcher` via `StartWatching`, Avalonia `StorageProvider` Import/Export buttons + Open folder + broken-file diagnostics banner in `CustomizePage.cs` / `Shell.cs` / `Strings.json`, plus `TestCustomizeImportExportHotReloadAndFallback` in `CustomizeTests.cs`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `CustomizeTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Interactive file-picker Import/Export, external text-editor save triggering hot-reload, and inspecting a malformed `.json` warning banner in the live UI remain in `TEST_CHECKLIST.md`. Next task is C6.
 ### 2026-12-15 20:28 — Gemini
 - Did: Implemented C4 Customize page & visual Theme/Layout editor (`SettingsStore.ActiveThemeId`/`ActiveLayoutId`, `CustomizeStore.cs` CRUD + read-only built-in protection, `CustomizePage.cs`, `"Customize"` nav rail entry + icon in `Shell.cs` / `Design.cs` / `Strings.json`, plus `Shell.Smoke()` coverage). Includes separate Themes & Layouts tabs, **Duplicate & edit**, live miniature Main + Device window previews, hex/swatch color pickers, WCAG contrast warnings, sidebar/section reordering, Undo, Reset, Save, Rename, and Delete. Added `TestCustomizeStoreCrud()` in `CustomizeTests.cs`.
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `CustomizeTests`), `App.Tests`, `MirrorDeck.Tests`, staged preview `--smoke` (visiting `Customize`), and `linux-x64` cross-publish all passed.

@@ -8,6 +8,7 @@ static class CustomizeTests
         TestLayoutDocumentValidationAndMapping();
         TestBuiltInPresetsAndContrast();
         TestCustomizeStoreCrud();
+        TestCustomizeImportExportHotReloadAndFallback();
         Console.WriteLine("Customize (C1+) tests passed.");
     }
 
@@ -163,6 +164,54 @@ static class CustomizeTests
             var (renamedLayout, _) = store.RenameLayout("wide-cast", "Wide Cast Pro");
             Check(renamedLayout?.Name == "Wide Cast Pro");
             Check(store.DeleteLayout("wide-cast") && store.LoadAllLayouts().Count == 5);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    private static void TestCustomizeImportExportHotReloadAndFallback()
+    {
+        var dir = Directory.CreateTempSubdirectory("md-c5-");
+        try
+        {
+            var store = new CustomizeStore(dir.FullName);
+            Directory.CreateDirectory(store.ThemesDirectory);
+            Directory.CreateDirectory(store.LayoutsDirectory);
+
+            // Broken theme JSON -> falls back to Default and records exact filename + field error
+            File.WriteAllText(Path.Combine(store.ThemesDirectory, "broken.json"), """{"schemaVersion":1,"id":"broken","name":"Broken","author":"X","version":"1","base":"neon"}""");
+            var resolved = store.ResolveActiveTheme("broken", out bool fellBack);
+            Check(resolved.Id == "default" && fellBack);
+            Check(store.LastDiagnostics.Any(d => d.Kind == "theme" && d.FileName == "broken.json" &&
+                d.Errors.Any(e => e.Contains("base", StringComparison.OrdinalIgnoreCase))));
+
+            // Oversized file > 256 KiB rejected gracefully
+            File.WriteAllText(Path.Combine(store.LayoutsDirectory, "huge.json"), new string(' ', 300 * 1024));
+            var resolvedLayout = store.ResolveActiveLayout("huge", out bool layoutFallback);
+            Check(resolvedLayout.Id == "default" && layoutFallback);
+            Check(store.LastDiagnostics.Any(d => d.Kind == "layout" && d.FileName == "huge.json" &&
+                d.Errors.Any(e => e.Contains("size limit", StringComparison.OrdinalIgnoreCase))));
+
+            // Export built-in & re-import (auto-assigned unique non-built-in ID)
+            var exportPath = Path.Combine(dir.FullName, "exported-oled.json");
+            var (exOk, _) = store.ExportThemeFile("oled-black", exportPath);
+            Check(exOk && File.Exists(exportPath));
+            var (impTheme, impErrs) = store.ImportThemeFile(exportPath);
+            Check(impTheme != null && impErrs.Count == 0 && !CustomizePresets.IsBuiltInThemeId(impTheme!.Id));
+
+            // Import with remote URL rejected
+            var evilPath = Path.Combine(dir.FullName, "remote.json");
+            var evil = CustomizePresets.BuiltInThemes[0] with { Id = "evil-remote", BackgroundImage = "https://evil.example/bg.png" };
+            File.WriteAllText(evilPath, evil.Serialize());
+            var (evilImp, evilErrs) = store.ImportThemeFile(evilPath);
+            Check(evilImp == null && evilErrs.Any(e => e.Contains("backgroundImage", StringComparison.Ordinal)));
+
+            // FileSystemWatcher hot-reload triggers callback on new JSON file
+            using var signal = new ManualResetEventSlim(false);
+            using var watcher = store.StartWatching(signal.Set, debounceMs: 80);
+            var hotLayout = CustomizePresets.DuplicateLayout(CustomizePresets.BuiltInLayouts[1], "hot-layout", "Hot Layout");
+            File.WriteAllText(Path.Combine(store.LayoutsDirectory, "hot-layout.json"), hotLayout.Serialize());
+            Check(signal.Wait(TimeSpan.FromSeconds(3)));
+            Check(store.LoadAllLayouts().Any(l => l.Id == "hot-layout"));
         }
         finally { dir.Delete(true); }
     }
