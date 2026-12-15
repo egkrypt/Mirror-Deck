@@ -20,7 +20,10 @@ internal sealed partial class PlayerWindow : Window
     private readonly PlayerOverlayWindow overlay;
     private readonly TrustStore trustStore;
     private readonly string deviceId;
+    private readonly string deviceName;
     private readonly string modeLabel;
+    internal Func<string>? ScreenshotPathFactory { get; set; }
+    internal Func<string>? RecordingPathFactory { get; set; }
 
     private readonly PlayerPreferences preferences;
     private HotkeyRegistry hotkeys = new();
@@ -58,6 +61,7 @@ internal sealed partial class PlayerWindow : Window
         bool initialMuted)
     {
         this.deviceId = deviceId;
+        this.deviceName = deviceName;
         this.modeLabel = modeLabel;
         this.trustStore = trustStore;
         preferences = PlayerPreferences.Load(trustStore.PlayerPreferencesPath);
@@ -228,7 +232,7 @@ internal sealed partial class PlayerWindow : Window
 
     public void UpdateStats(EngineStatsDto stats) => overlay.UpdateStats(stats, modeLabel);
 
-    public void ShowToast(string text) => overlay.ShowToast(text);
+    public void ShowToast(string text, string? openFolderPath = null) => overlay.ShowToast(text, openFolderPath);
 
     public void SetAirPlayAudioRoute(AirPlayAudioRoute route) => overlay.SetAirPlayAudioRoute(route);
 
@@ -389,11 +393,16 @@ internal sealed partial class PlayerWindow : Window
 
     public void TriggerScreenshot()
     {
-        string pics = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-        string dir = Path.Combine(string.IsNullOrEmpty(pics) ? AppContext.BaseDirectory : pics, "MirrorDeck");
-        Directory.CreateDirectory(dir);
-        string path = Path.Combine(dir, $"MirrorDeck-{DateTime.Now:yyyyMMdd-HHmmss}.png");
-        ScreenshotRequested?.Invoke(this, path);
+        try
+        {
+            string path = ScreenshotPathFactory?.Invoke()
+                ?? MediaPaths.ScreenshotFile(null, AppContext.BaseDirectory, deviceName);
+            ScreenshotRequested?.Invoke(this, path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowToast("Cannot write screenshot. Check folder access.");
+        }
     }
 
     private void AnimateToVideoAspect()

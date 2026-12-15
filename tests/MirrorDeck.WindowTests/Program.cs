@@ -86,6 +86,10 @@ class Check
                if (toolbarPanel.Orientation != Orientation.Vertical) throw new Exception("Toolbar left orientation");
                type.GetMethod("ApplyToolbarPosition").Invoke(pl, [ToolbarPosition.Bottom]);
                if (toolbarPanel.Orientation != Orientation.Horizontal) throw new Exception("Toolbar bottom orientation");
+               type.GetMethod("ShowToast").Invoke(pl, ["Saved screenshot: demo.png", root]);
+               if (((Button)ov.FindName("ToastOpenBtn")).Visibility != Visibility.Visible) throw new Exception("Toast Open folder missing");
+               type.GetMethod("ShowToast").Invoke(pl, ["Zoom · 100%", null]);
+               if (((Button)ov.FindName("ToastOpenBtn")).Visibility == Visibility.Visible) throw new Exception("Toast Open folder leaked");
                foreach (var (delta, label) in new[] { (500, "400%"), (-500, "50%"), (0, "100%") })
                {
                    type.GetMethod("ChangeZoom").Invoke(pl, [delta]);

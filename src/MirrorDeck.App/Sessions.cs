@@ -70,17 +70,29 @@ public sealed partial class Shell
         var progress = Label(T("StartPending"));
         var tip = Label("", Caption, false, Sub);
         var status = Label(T(request.Control ? "Controlling" : "MirrorOnly"), Heading, true);
+        var openShotFolder = ActionButton(T("OpenFolder"), TrayOpenScreenshotsFolder);
+        openShotFolder.IsVisible = false;
         var stop = ActionButton(T("CastEnd"), () => { cast.Window?.Finish(); cast.Stop(); }, true);
         var actions = Row(stop, ActionButton(T("Capture"), async () =>
         {
             try
             {
-                var file = MediaFile(".png");
+                var file = MediaPaths.ScreenshotFile(Settings.ScreenshotsFolder, Platform.DataPath, device.Model);
                 await runner.Screenshot(tools!.Adb, device.Serial, file, token);
-                tip.Text = T("SavedMedia", file);
+                if (Settings.CopyScreenshotsToClipboard && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+                {
+                    try
+                    {
+                        using var bmp = new Avalonia.Media.Imaging.Bitmap(file);
+                        await Avalonia.Input.Platform.ClipboardExtensions.SetBitmapAsync(clipboard, bmp);
+                    }
+                    catch { }
+                }
+                tip.Text = T("SavedMedia", Path.GetFileName(file));
+                openShotFolder.IsVisible = true;
             }
             catch { tip.Text = T("Failed"); }
-        }));
+        }), openShotFolder);
         sessionPanel.Children.Clear();
         sessionPanel.Children.Add(Stack(status, progress, tip, actions));
         if (Platform.CustomTitleBar && !request.Headset && customViewer.IsChecked == true)

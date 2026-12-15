@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 18:24 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: bd3cabf feat(diagnostics): add full Fix connection page with safe reversible fixes and redacted report
+Last updated: 2026-12-15 18:29 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 4c14d66 feat(viewer): upgrade in-window toolbar with zoom slider, rotate left/right, 1:1 and layout docking
 
 ## Resume here
-- Current task: V2 — screenshots — NOT STARTED
-- Exact next step: Implement MediaPaths.cs (SanitizeFileComponent, ResolveScreenshotsDirectory, ResolveRecordingsDirectory, ScreenshotFile, RecordingFile with <Device>_YYYY-MM-DD_HH-mm-ss naming), add ScreenshotsFolder / CopyScreenshotsToClipboard / RecordingsFolder to AppSettings, add Settings UI and Open-folder toast + clipboard copy in Receiver and Desktop, and add MediaPathsTests.cs.
+- Current task: V3 — recording — NOT STARTED
+- Exact next step: Add thread-safe PCM tap to audio_engine.h/.cpp, H.264 + AAC MP4 recording + disk-full finalization to recorder.h/.cpp and video_renderer.h/.cpp, wire AudioEngine->VideoRenderer tap in mirrordeck_api.cpp, add elapsed recording timer + MediaPaths.RecordingFile in PlayerOverlayWindow/PlayerWindow/AndroidViewer/Sessions, and add recording indicator to TrayMenuModel/TrayTests.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -61,7 +61,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | T1 | Tray and jump list | DONE (not tested on real device) | TrayMenuModel.cs, TrayController.cs, TaskbarJumpList.cs, DesktopReceiver.cs, Shell.cs, Preferences.cs, TrayTests.cs. Manual tray click, jump list & close-to-tray notice checks pending. |
 | F1 | Fix connection | DONE (not tested on real device) | ConnectionDiagnostics.cs, NetworkDiagnostics.cs, ConnectionHelp.cs, Devices.cs, ConnectionDiagnosticsTests.cs. Manual UAC firewall add/undo, public profile switch & Copy report checks pending. |
 | V1 | Viewer toolbar | DONE (not tested on real device) | ViewerTools.cs, video_renderer.cpp, PlayerWindow.cs, PlayerOverlayWindow.xaml/.cs, SettingsStore.cs, DeviceSettings.cs, Preferences.cs, WindowTests. Real-stream 1:1 visual & docking check pending. |
-| V2 | Screenshots | NOT STARTED | |
+| V2 | Screenshots | DONE (not tested on real device) | MediaPaths.cs, SettingsStore.cs, Preferences.cs, Shell.cs, Sessions.cs, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, MainWindow.xaml.cs, MediaPathsTests.cs, WindowTests. Real-device PNG save, Open folder & clipboard paste pending. |
 | V3 | Recording | NOT STARTED | |
 | V4 | Clean feed | NOT STARTED | |
 | V5 | Quality presets | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 18:29 — Gemini
+- Did: Implemented V2 configurable screenshots (`MediaPaths.cs`, `SettingsStore.cs`, `Preferences.cs`, `Shell.cs`, `Sessions.cs`, `PlayerOverlayWindow.xaml/.cs`, `PlayerWindow.cs`, `MainWindow.xaml.cs`, `DesktopReceiver.cs`, `Strings.json`). Defaults to `Pictures\Mirror Deck` with `<Device>_YYYY-MM-DD_HH-mm-ss.png` collision-safe naming, configurable folder & clipboard copy toggle in Settings, clickable "Open folder" toast action in `PlayerOverlayWindow` (and inline Open folder button in Android/VR session panel), and clipboard image copy for both AirPlay/Miracast and Android/VR captures. Added `MediaPathsTests.cs` and toast button checks in `WindowTests`.
+- Verified how: Release solution built with 0 warnings/errors. `Core.Tests` (including `MediaPathsTests`), `App.Tests`, `MirrorDeck.Tests`, `MirrorDeck.WindowTests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Live AirPlay and Android PNG capture, "Open folder" Explorer launch, and clipboard paste check remain in `TEST_CHECKLIST.md`. Next task is V3.
 ### 2026-12-15 18:24 — Gemini
 - Did: Implemented V1 in-window viewer toolbar (`ViewerTools.cs`, `SettingsStore.cs`, `DeviceSettings.cs`, `video_renderer.cpp`, `PlayerWindow.cs`, `PlayerOverlayWindow.xaml/.cs`, `MainWindow.xaml.cs`, `DesktopReceiver.cs`, `Preferences.cs`, `Strings.json`). Added 1:1 native pixel scale mode in native D3D11 renderer & `DeviceView`, Rotate Left (`↺`) alongside Rotate Right (`↻`), `ZoomSlider` (`50%–400%`) synced with `ZoomBtn`, `CleanFeedBtn`, and configurable `ToolbarPosition` (`Bottom`/`Top`/`Left`/`Right`/`Floating`/`Hidden`) live-updated from Settings. Updated `SettingsTests.cs` and `WindowTests/Program.cs`.
 - Verified how: Native build + `MirrorDeck.NativeTests.exe` (including replay), Release managed build (0 warnings/errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `MirrorDeck.WindowTests`, and `linux-x64` cross-publish all passed.

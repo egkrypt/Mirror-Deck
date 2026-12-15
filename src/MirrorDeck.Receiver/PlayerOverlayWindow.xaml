@@ -92,11 +92,16 @@
             </Border>
         </Canvas>
         <!-- Toast notification (e.g. screenshot saved) -->
-        <Border x:Name="ToastBadge" Visibility="Collapsed"
+        <Border x:Name="ToastBadge" Visibility="Collapsed" Panel.ZIndex="6"
                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,56,0,0"
                 Background="{DynamicResource OverlayBgBrush}" BorderBrush="{DynamicResource OverlayBorderBrush}" BorderThickness="1"
-                CornerRadius="{DynamicResource Radius}" Padding="14,8">
-            <TextBlock x:Name="ToastText" Foreground="{DynamicResource OverlayTextBrush}" FontSize="13" TextWrapping="Wrap" />
+                CornerRadius="{DynamicResource Radius}" Padding="14,8"
+                MouseEnter="OnToastMouseEnter" MouseLeave="OnToastMouseLeave">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock x:Name="ToastText" Foreground="{DynamicResource OverlayTextBrush}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" />
+                <Button x:Name="ToastOpenBtn" Content="Open folder" Visibility="Collapsed" Margin="10,0,0,0" Padding="8,3"
+                        Style="{DynamicResource OverlayButton}" Click="OnToastOpenClick" AutomationProperties.Name="Open folder" />
+            </StackPanel>
         </Border>
 
         <!-- Bottom floating auto-hiding toolbar -->

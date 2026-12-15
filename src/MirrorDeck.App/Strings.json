@@ -282,5 +282,12 @@
   "ToolbarLeft": "Left",
   "ToolbarRight": "Right",
   "ToolbarFloating": "Floating",
-  "ToolbarHidden": "Hidden"
+  "ToolbarHidden": "Hidden",
+  "MediaSettings": "Screenshots & recordings",
+  "ScreenshotsFolder": "Screenshots folder",
+  "ScreenshotsFolderHint": "Default: Pictures\\Mirror Deck",
+  "RecordingsFolder": "Recordings folder",
+  "RecordingsFolderHint": "Default: Videos\\Mirror Deck",
+  "CopyScreenshots": "Copy screenshots to clipboard",
+  "OpenFolder": "Open folder"
 }

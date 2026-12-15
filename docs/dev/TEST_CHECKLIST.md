@@ -84,3 +84,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] Native D3D11 renderer rebuilt and `MirrorDeck.NativeTests.exe` passed. `MirrorDeck.WindowTests` verified `Fit`/`Fill`/`Stretch`/`1:1` cycle, `ZoomSlider` sync, `RotateLeft`, and `ApplyToolbarPosition` vertical/horizontal docking.
 - [ ] During a live AirPlay stream, test Rotate Left/Right, Zoom slider drag + `%` reset, `Fit`/`Fill`/`Stretch`/`1:1`, Always on top, and switching **Viewer toolbar position** in Settings (Bottom, Top, Left, Right, Floating, Hidden).
+
+## V2
+
+- [x] `MediaPathsTests` verified component sanitization, `<Device>_YYYY-MM-DD_HH-mm-ss.png/.mp4` naming, collision suffixes, custom vs default directories, and `SettingsStore` round-trip. `WindowTests` verified `ToastOpenBtn` visibility with and without a folder path.
+- [ ] Capture screenshots during live AirPlay and Android sessions via toolbar button and hotkey. Confirm PNG saves to `Pictures\Mirror Deck` (and custom configured folder), click **Open folder** on the toast, and enable **Copy screenshots to clipboard** to verify image paste.

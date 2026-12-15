@@ -136,6 +136,7 @@ public sealed partial class Shell
                     })))));
         }
         controls.Children.Add(UpdatePanel());
+        controls.Children.Add(MediaSettingsPanel());
         controls.Children.Add(ToolsPanel());
         controls.Children.Add(Card(Stack(Label(T("Logs"), Heading, true), Label(T("LogsHint"), Body, false, Sub),
             ActionButton(T("OpenLogs"), () =>
@@ -243,5 +244,40 @@ public sealed partial class Shell
         });
 
         return Card(Stack(Split(Label(T("Shortcuts"), Heading, true), resetAll), Label(T("ShortcutsHint"), Body, false, Sub), feedback, list));
+    }
+
+    private Control MediaSettingsPanel()
+    {
+        var shotsBox = Field("ScreenshotsFolderHint", Settings.ScreenshotsFolder, 512);
+        var recsBox = Field("RecordingsFolderHint", Settings.RecordingsFolder, 512);
+        var copyToggle = Toggle("CopyScreenshots", Settings.CopyScreenshotsToClipboard);
+        copyToggle.IsCheckedChanged += (_, _) =>
+        {
+            Settings.CopyScreenshotsToClipboard = copyToggle.IsChecked == true;
+            TrySave();
+#if WINDOWS
+            if (receiver != null) _ = receiver.ApplyMediaSettings(Settings.ScreenshotsFolder, Settings.CopyScreenshotsToClipboard, Settings.RecordingsFolder);
+#endif
+        };
+
+        return Card(Stack(
+            Label(T("MediaSettings"), Heading, true),
+            Label(T("ScreenshotsFolder")),
+            Split(shotsBox, ActionButton(T("OpenFolder"), TrayOpenScreenshotsFolder)),
+            copyToggle,
+            Label(T("RecordingsFolder")),
+            Split(recsBox, ActionButton(T("OpenFolder"), TrayOpenRecordingsFolder)),
+            ActionButton(T("Save"), () =>
+            {
+                Settings.ScreenshotsFolder = shotsBox.Text?.Trim() ?? string.Empty;
+                Settings.RecordingsFolder = recsBox.Text?.Trim() ?? string.Empty;
+                if (TrySave())
+                {
+#if WINDOWS
+                    if (receiver != null) _ = receiver.ApplyMediaSettings(Settings.ScreenshotsFolder, Settings.CopyScreenshotsToClipboard, Settings.RecordingsFolder);
+#endif
+                    Notify("Saved");
+                }
+            }, true)));
     }
 }

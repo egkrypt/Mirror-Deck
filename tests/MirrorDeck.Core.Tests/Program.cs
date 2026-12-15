@@ -29,6 +29,7 @@ LogTests.Run();
 HotkeyTests.Run();
 TrayTests.Run();
 ConnectionDiagnosticsTests.Run();
+MediaPathsTests.Run();
 SessionTests.Run();
 await CastTests.Run();
 

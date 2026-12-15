@@ -498,7 +498,28 @@ public partial class MainWindow : Window
                     break;
 
                 case "ScreenshotSaved":
-                    activePlayer?.ShowToast(ev.Success ? $"Saved screenshot: {Path.GetFileName(ev.Message)}" : "Screenshot failed.");
+                    if (ev.Success && !string.IsNullOrWhiteSpace(ev.Message))
+                    {
+                        if (settings.CopyScreenshotsToClipboard)
+                        {
+                            try
+                            {
+                                var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                                bmp.BeginInit();
+                                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                                bmp.UriSource = new Uri(ev.Message);
+                                bmp.EndInit();
+                                bmp.Freeze();
+                                Clipboard.SetImage(bmp);
+                            }
+                            catch { }
+                        }
+                        activePlayer?.ShowToast($"Saved screenshot: {Path.GetFileName(ev.Message)}", Path.GetDirectoryName(ev.Message));
+                    }
+                    else
+                    {
+                        activePlayer?.ShowToast("Screenshot failed.");
+                    }
                     break;
 
                 case "SessionEnded":
@@ -635,7 +656,12 @@ public partial class MainWindow : Window
         AppendLogLine($"Opening {mode} session {version}, ForceSW={settings.ForceSoftwareDecode}, buffer={settings.AirPlayAudioBufferMs}ms.");
         string modeLabel = mode == ReceiverMode.AirPlay ? "AirPlay" : "Android Cast";
 
-        var player = new PlayerWindow(deviceId, deviceName, modeLabel, trustStore, settings.AudioVolume, settings.AudioMuted) { FullscreenHover = settings.FullscreenHover };
+        var player = new PlayerWindow(deviceId, deviceName, modeLabel, trustStore, settings.AudioVolume, settings.AudioMuted)
+        {
+            FullscreenHover = settings.FullscreenHover,
+            ScreenshotPathFactory = () => MediaPaths.ScreenshotFile(settings.ScreenshotsFolder, settingsStore.DataDirectory, deviceName),
+            RecordingPathFactory = () => MediaPaths.RecordingFile(settings.RecordingsFolder, settingsStore.DataDirectory, deviceName)
+        };
         player.UpdateHotkeys(new HotkeyRegistry(settings.Hotkeys));
         player.ApplyToolbarPosition(settings.ToolbarPosition);
         bool Remembered() => trustStore.GetAll().Any(d => d.Mode == mode && d.DeviceId == deviceId);

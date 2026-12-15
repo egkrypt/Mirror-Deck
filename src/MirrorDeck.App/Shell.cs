@@ -463,19 +463,14 @@ public sealed partial class Shell : Window
 
     internal void TrayOpenRecordingsFolder()
     {
-        string dir = OperatingSystem.IsWindows() && Environment.GetFolderPath(Environment.SpecialFolder.MyVideos) is { Length: > 0 } videos
-            ? Path.Combine(videos, "MirrorDeck")
-            : Path.Combine(Platform.DataPath, "Captures");
+        string dir = MediaPaths.ResolveRecordingsDirectory(Settings.RecordingsFolder, Platform.DataPath);
         try { Directory.CreateDirectory(dir); Link(dir); }
         catch { Notify("Failed"); }
     }
 
     internal void TrayOpenScreenshotsFolder()
     {
-        string pics = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-        string dir = !string.IsNullOrEmpty(pics)
-            ? Path.Combine(pics, "MirrorDeck")
-            : Path.Combine(Platform.DataPath, "Captures");
+        string dir = MediaPaths.ResolveScreenshotsDirectory(Settings.ScreenshotsFolder, Platform.DataPath);
         try { Directory.CreateDirectory(dir); Link(dir); }
         catch { Notify("Failed"); }
     }

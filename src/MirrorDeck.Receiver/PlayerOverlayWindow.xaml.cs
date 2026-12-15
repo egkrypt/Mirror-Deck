@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -15,6 +17,7 @@ public partial class PlayerOverlayWindow : Window
     private bool suppressVolumeEvent;
     private bool suppressZoomEvent;
     private ToolbarPosition toolbarPosition = ToolbarPosition.Bottom;
+    private string? toastFolderPath;
 
     private PlayerPreferences preferences = new();
     private Action? savePreferences;
@@ -336,12 +339,31 @@ public partial class PlayerOverlayWindow : Window
             $"Dropped:     {stats.FramesDropped}";
     }
 
-    public void ShowToast(string text)
+    public void ShowToast(string text, string? openFolderPath = null)
     {
         ToastText.Text = text;
+        toastFolderPath = !string.IsNullOrWhiteSpace(openFolderPath) ? openFolderPath : null;
+        ToastOpenBtn.Visibility = toastFolderPath != null ? Visibility.Visible : Visibility.Collapsed;
         ToastBadge.Visibility = Visibility.Visible;
         toastTimer.Stop();
         toastTimer.Start();
+    }
+
+    private void OnToastMouseEnter(object sender, MouseEventArgs e) => toastTimer.Stop();
+    private void OnToastMouseLeave(object sender, MouseEventArgs e)
+    {
+        if (ToastBadge.Visibility == Visibility.Visible) toastTimer.Start();
+    }
+
+    private void OnToastOpenClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(toastFolderPath)) return;
+        try
+        {
+            Directory.CreateDirectory(toastFolderPath);
+            Process.Start(new ProcessStartInfo(toastFolderPath) { UseShellExecute = true });
+        }
+        catch { }
     }
 
     public void ShowToolbarTemporarily()

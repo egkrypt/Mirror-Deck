@@ -30,6 +30,9 @@ public sealed partial class AppSettings
     public bool CloseToTray { get; set; } = true;
     public bool CloseToTrayNoticed { get; set; }
     public ToolbarPosition ToolbarPosition { get; set; } = ToolbarPosition.Bottom;
+    public string ScreenshotsFolder { get; set; } = string.Empty;
+    public bool CopyScreenshotsToClipboard { get; set; }
+    public string RecordingsFolder { get; set; } = string.Empty;
     public int SettingsVersion { get; set; }
     public Dictionary<string, string> Hotkeys { get; set; } = new();
 
@@ -163,6 +166,8 @@ public sealed class SettingsStore : ISettingsStore
                     if (!Enum.IsDefined(loaded.ToolbarPosition)) loaded.ToolbarPosition = ToolbarPosition.Bottom;
                     loaded.AdbPath ??= "";
                     loaded.ScrcpyPath ??= "";
+                    loaded.ScreenshotsFolder ??= "";
+                    loaded.RecordingsFolder ??= "";
                     loaded.Hotkeys ??= new();
                     loaded.RequireApproval = true;
                     if (loaded.AirPlayPinMode == AirPlayPinMode.Off) loaded.AirPlayPinMode = AirPlayPinMode.FirstTime;

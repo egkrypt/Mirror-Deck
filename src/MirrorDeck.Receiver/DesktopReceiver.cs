@@ -66,6 +66,12 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyToolbarPositionPreference(position));
     }
 
+    public async Task ApplyMediaSettings(string screenshotsFolder, bool copyToClipboard, string recordingsFolder)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyMediaPreferences(screenshotsFolder, copyToClipboard, recordingsFolder));
+    }
+
     public async Task UpdateAudioOnly(bool allowAudioOnly)
     {
         var window = await ready.Task;
@@ -286,6 +292,13 @@ public partial class MainWindow
     {
         settings.ToolbarPosition = position;
         activePlayer?.ApplyToolbarPosition(position);
+    }
+
+    internal void ApplyMediaPreferences(string screenshotsFolder, bool copyToClipboard, string recordingsFolder)
+    {
+        settings.ScreenshotsFolder = screenshotsFolder;
+        settings.CopyScreenshotsToClipboard = copyToClipboard;
+        settings.RecordingsFolder = recordingsFolder;
     }
 
     internal async Task UpdateAudioOnlyPreferenceAsync(bool allowAudioOnly)
