@@ -29,6 +29,31 @@ public sealed partial class Shell
             Details(T("View"), Label(T("ManualCrop")));
             return;
         }
+        string? newDisplay = null;
+        string? startApp = null;
+        if (!headset)
+        {
+            if (newDisplayBox.IsChecked == true)
+            {
+                string spec = newDisplaySpecBox.Text?.Trim() ?? "";
+                if (!AndroidLaunchValidators.IsValidVirtualDisplaySpec(spec))
+                {
+                    Details(T("View"), Label(T("InvalidVirtualDisplaySpec")));
+                    return;
+                }
+                newDisplay = spec;
+            }
+            string rawApp = startAppBox.Text?.Trim() ?? "";
+            if (!string.IsNullOrEmpty(rawApp))
+            {
+                if (!AndroidLaunchValidators.IsValidAppQuery(rawApp))
+                {
+                    Details(T("View"), Label(T("InvalidStartApp")));
+                    return;
+                }
+                startApp = rawApp;
+            }
+        }
         try
         {
             int? winX = null, winY = null;
@@ -60,7 +85,9 @@ public sealed partial class Shell
                 Rotation = rot,
                 ClipboardSync = Settings.AndroidClipboardSync,
                 TurnScreenOff = !headset && Settings.AndroidTurnScreenOff,
-                StayAwake = !headset && Settings.AndroidStayAwake
+                StayAwake = !headset && Settings.AndroidStayAwake,
+                NewDisplay = newDisplay,
+                StartApp = startApp
             };
             await LaunchCastAsync(device, headset, request, chosenPreset);
         }

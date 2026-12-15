@@ -431,5 +431,11 @@
   "ClipboardEmpty": "PC clipboard does not contain text.",
   "ClipboardPushFailed": "Could not set Android clipboard directly (device firmware may restrict cmd clipboard).",
   "TurnScreenOffToggle": "Turn phone screen off while mirroring (--turn-screen-off)",
-  "StayAwakeToggle": "Keep device awake while plugged in (--stay-awake)"
+  "StayAwakeToggle": "Keep device awake while plugged in (--stay-awake)",
+  "VirtualDisplayToggle": "Launch on a new virtual display (--new-display)",
+  "VirtualDisplaySpecHint": "Optional: WxH/dpi (e.g. 1920x1080/320), leave empty for default",
+  "StartAppLabel": "Launch Android app on start (--start-app)",
+  "StartAppHint": "Package or search query (e.g. org.mozilla.firefox or ?settings)",
+  "InvalidVirtualDisplaySpec": "Invalid virtual display format. Leave empty or use WxH, /dpi, or WxH/dpi (320–3840, 72–640 dpi).",
+  "InvalidStartApp": "Invalid app package/query. Use letters, digits, dots, hyphens, underscores (optional + or ? prefix)."
 }

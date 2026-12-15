@@ -14,7 +14,28 @@ internal static class AndroidExtrasTests
         TestFileTransferClassification().GetAwaiter().GetResult();
         TestClipboardSyncAndPush().GetAwaiter().GetResult();
         TestScreenAndPowerFlags();
-        Console.WriteLine("AndroidExtrasTests (N1..N5) passed.");
+        TestVirtualDisplayAndStartApp();
+        Console.WriteLine("AndroidExtrasTests (N1..N6) passed.");
+    }
+
+    private static void TestVirtualDisplayAndStartApp()
+    {
+        Check(AndroidLaunchValidators.IsValidVirtualDisplaySpec(""), "Empty virtual display should mean default");
+        Check(AndroidLaunchValidators.IsValidVirtualDisplaySpec("1920x1080/320"), "WxH/dpi rejected");
+        Check(AndroidLaunchValidators.IsValidVirtualDisplaySpec("/240"), "/dpi rejected");
+        Check(!AndroidLaunchValidators.IsValidVirtualDisplaySpec("100x100"), "Too-small virtual display accepted");
+        Check(!AndroidLaunchValidators.IsValidVirtualDisplaySpec("1920x1080;rm"), "Injection string accepted");
+
+        Check(AndroidLaunchValidators.IsValidAppQuery("org.mozilla.firefox"), "Valid package rejected");
+        Check(AndroidLaunchValidators.IsValidAppQuery("+?settings"), "Valid scrcpy prefix query rejected");
+        Check(!AndroidLaunchValidators.IsValidAppQuery("app with space"), "Space in app query accepted");
+
+        var target = new AndroidTarget("SER-1", "Pixel 8", "device", false);
+        var bare = (CastRequest.From(new AppSettings(), target, false) with { NewDisplay = "", StartApp = "?firefox" }).Arguments();
+        Check(bare.Contains("--new-display") && bare.Contains("--start-app=?firefox"), "Expected bare --new-display & --start-app");
+
+        var sized = (CastRequest.From(new AppSettings(), target, false) with { NewDisplay = "1280x720/240", StartApp = "org.mozilla.firefox" }).Arguments();
+        Check(sized.Contains("--new-display=1280x720/240") && sized.Contains("--start-app=org.mozilla.firefox"), "Expected sized --new-display");
     }
 
     private static void TestScreenAndPowerFlags()

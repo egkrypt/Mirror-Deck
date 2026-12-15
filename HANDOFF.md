@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:17 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 97ba9e9 feat(android): add bidirectional clipboard sync toggle and manual clipboard push
+Last updated: 2026-12-15 20:25 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 06b71bb feat(android): add turn-screen-off and stay-awake mirroring options
 
 ## Resume here
-- Current task: N6 — Virtual display (`--new-display`) and start app (`--start-app`) — NOT STARTED
-- Exact next step: Add `IsValidVirtualDisplaySpec` & `IsValidAppQuery` in `AndroidExtras.cs`, `NewDisplay` / `StartApp` on `CastRequest` (`Casting.cs`), virtual display + start-app inputs under Android Show more expander in `Casting.cs` + `Sessions.cs` + `Shell.cs` + `Strings.json`, extend `AndroidExtrasTests.cs`, and verify.
+- Current task: N7 — Keyboard-to-touch key mapping in control mode (visual editor + per-app JSON profiles) — NOT STARTED
+- Exact next step: Create `src/MirrorDeck.Core/KeyMappingProfile.cs` (profile schema, validator, `KeyMappingStore`, `KeyMappingMath`), add `KeyMappingEnabled` (default false) / `ActiveKeyMapId` in `SettingsStore.cs`, add `QueryDisplaySizeAsync` / `InjectTapAsync` in `Discovery.cs`, create `src/MirrorDeck.App/KeyMapEditor.cs` visual editor, wire into `Casting.cs` / `AndroidViewer.cs` / `Sessions.cs` / `Strings.json`, extend `AndroidExtrasTests.cs`, and run full P9 verification (`./scripts/run-all-tests.ps1` + `linux-x64` publish).
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -88,7 +88,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | N3 | Files and APKs | DONE (not tested on real device) | Processes.cs, AndroidExtras.cs, Discovery.cs, Sessions.cs, AndroidViewer.cs, Strings.json, AndroidExtrasTests.cs. Drag & drop or **Send file / APK** picker pushes regular files to `/sdcard/Download/` and installs `.apk`s (`adb install -r`) with live per-item progress/summary and 120s transfer timeout; physical device drop test pending. |
 | N4 | Clipboard | DONE (not tested on real device) | SettingsStore.cs, Casting.cs (Core + App), AndroidExtras.cs, Discovery.cs, Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Scrcpy bidirectional clipboard sync enabled by default (`--no-clipboard-autosync` when disabled) plus manual **Send PC clipboard** button via `adb shell cmd clipboard set-text`; real Android clipboard test pending. |
 | N5 | Screen and power | DONE (not tested on real device) | SettingsStore.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Persisted Android toggles for `--turn-screen-off` and `--stay-awake` (default off) wired through `CastRequest`; physical Android screen-off/awake test pending. |
-| N6 | Virtual display | NOT STARTED | |
+| N6 | Virtual display | DONE (not tested on real device) | AndroidExtras.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Validated `--new-display` (default or `WxH`/`WxH/dpi`) and `--start-app` options under Android Show more expander; physical Android 12+ virtual display test pending. |
 | N7 | Key mapping | NOT STARTED | |
 | W1 | Android camera | NOT STARTED | |
 | W2 | Virtual camera | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:25 — Gemini
+- Did: Implemented N6 virtual display (`--new-display`) and app launcher (`--start-app`) support (`AndroidLaunchValidators` in `AndroidExtras.cs`, `CastRequest.NewDisplay`/`StartApp` in `Core/Casting.cs`, UI controls & inline validation in `App/Casting.cs`/`Sessions.cs`/`Shell.cs`/`Strings.json`, and `AndroidExtrasTests.cs`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (N1..N6), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Launching a real app on a virtual display (e.g. `1920x1080/320` + `?settings` or `org.mozilla.firefox`) against an Android 10–15 phone remains in `TEST_CHECKLIST.md`. Next task is N7.
 ### 2026-12-15 20:17 — Gemini
 - Did: Implemented N5 phone screen-off and stay-awake options (`AppSettings.AndroidTurnScreenOff` / `AndroidStayAwake` defaulting `false`, `CastRequest.TurnScreenOff` / `StayAwake` emitting `--turn-screen-off` and `--stay-awake`, Android form toggles in `Casting.cs`, preserved across quality cycling in `Shell.cs`, `Strings.json`, and `AndroidExtrasTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (N1..N5), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.

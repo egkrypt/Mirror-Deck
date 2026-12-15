@@ -13,7 +13,8 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
     string Codec, bool Control = false, bool Audio = false, string? Crop = null, bool Streaming = false,
     bool Auto = false, string? Recording = null, bool Pin = false, int StreamWidth = 1280, int StreamHeight = 720,
     AndroidAudioMode AudioMode = AndroidAudioMode.DeviceOutput, int? WindowX = null, int? WindowY = null,
-    int Rotation = 0, bool ClipboardSync = true, bool TurnScreenOff = false, bool StayAwake = false)
+    int Rotation = 0, bool ClipboardSync = true, bool TurnScreenOff = false, bool StayAwake = false,
+    string? NewDisplay = null, string? StartApp = null)
 {
     public static CastRequest From(AppSettings settings, AndroidTarget device, bool headset)
     {
@@ -52,6 +53,10 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
         if (Codec is not ("h264" or "h265") || MaxSize is < 640 or > 3840 || Fps is < 15 or > 60 ||
             Mbps is < 1 or > 100 || Buffer is < 0 or > 500 || Rotation is not (0 or 90 or 180 or 270))
             throw new ArgumentOutOfRangeException();
+        if (NewDisplay != null && !AndroidLaunchValidators.IsValidVirtualDisplaySpec(NewDisplay))
+            throw new ArgumentOutOfRangeException(nameof(NewDisplay));
+        if (!string.IsNullOrEmpty(StartApp) && !AndroidLaunchValidators.IsValidAppQuery(StartApp))
+            throw new ArgumentOutOfRangeException(nameof(StartApp));
         var args = new List<string>
         {
             "--serial=" + Target.Serial, "--window-title=" + (Headset ? "VR Deck – Cast" :
@@ -70,6 +75,10 @@ public sealed record CastRequest(AndroidTarget Target, bool Headset, int MaxSize
         if (!ClipboardSync) args.Add("--no-clipboard-autosync");
         if (TurnScreenOff) args.Add("--turn-screen-off");
         if (StayAwake) args.Add("--stay-awake");
+        if (NewDisplay != null)
+            args.Add(string.IsNullOrWhiteSpace(NewDisplay) ? "--new-display" : "--new-display=" + NewDisplay.Trim());
+        if (!string.IsNullOrWhiteSpace(StartApp))
+            args.Add("--start-app=" + StartApp.Trim());
         if (Streaming) args.AddRange(["--window-borderless", $"--window-width={StreamWidth}", $"--window-height={StreamHeight}"]);
         if (Streaming || Pin) args.Add("--always-on-top");
         if (WindowX.HasValue && WindowY.HasValue)

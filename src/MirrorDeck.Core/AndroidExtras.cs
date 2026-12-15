@@ -179,3 +179,34 @@ public static class AndroidClipboardHelper
         return count == 0 ? null : sb.ToString();
     }
 }
+
+public static class AndroidLaunchValidators
+{
+    public static bool IsValidVirtualDisplaySpec(string? spec)
+    {
+        if (string.IsNullOrEmpty(spec)) return true;
+        var m = System.Text.RegularExpressions.Regex.Match(spec.Trim(), @"^(?:(\d{3,4})x(\d{3,4}))?(?:/(\d{2,3}))?$");
+        if (!m.Success) return false;
+        bool hasSize = m.Groups[1].Success && m.Groups[2].Success;
+        bool hasDpi = m.Groups[3].Success;
+        if (!hasSize && !hasDpi) return false;
+        if (hasSize)
+        {
+            if (!int.TryParse(m.Groups[1].Value, out int w) || w < 320 || w > 3840) return false;
+            if (!int.TryParse(m.Groups[2].Value, out int h) || h < 320 || h > 3840) return false;
+        }
+        if (hasDpi)
+        {
+            if (!int.TryParse(m.Groups[3].Value, out int dpi) || dpi < 72 || dpi > 640) return false;
+        }
+        return true;
+    }
+
+    public static bool IsValidAppQuery(string? app)
+    {
+        if (string.IsNullOrWhiteSpace(app)) return false;
+        string trimmed = app.Trim();
+        return trimmed.Length <= 128 &&
+               System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^[+?]{0,2}[A-Za-z0-9][A-Za-z0-9._-]{0,125}$");
+    }
+}

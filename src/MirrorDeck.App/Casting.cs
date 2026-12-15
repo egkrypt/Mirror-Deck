@@ -36,9 +36,9 @@ public sealed partial class Shell
     private bool HasActiveCasts => activeCasts.Count > 0;
     private ComboBox devices = new(), profile = new(), eye = new(), audioMode = new(), sessionQuality = new(), sessionRotation = new();
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();
-    private CheckBox customViewer = new(), cleanFeed = new(), autoReconnectBox = new(), clipboardSyncBox = new(), turnScreenOffBox = new(), stayAwakeBox = new();
+    private CheckBox customViewer = new(), cleanFeed = new(), autoReconnectBox = new(), clipboardSyncBox = new(), turnScreenOffBox = new(), stayAwakeBox = new(), newDisplayBox = new();
     private readonly AutoReconnectTracker autoReconnectTracker = new();
-    private TextBox crop = new();
+    private TextBox crop = new(), newDisplaySpecBox = new(), startAppBox = new();
     private TextBlock state = new(), issues = new(), wizardState = new();
     private StackPanel adbOptions = new();
     private Button visionGuide = new();
@@ -247,6 +247,12 @@ public sealed partial class Shell
             TrySave();
         };
         turnScreenOffBox.IsVisible = stayAwakeBox.IsVisible = !vr;
+        newDisplayBox = Toggle("VirtualDisplayToggle", false);
+        newDisplaySpecBox = Field("VirtualDisplaySpecHint", "", 24);
+        newDisplaySpecBox.IsEnabled = false;
+        newDisplayBox.IsCheckedChanged += (_, _) => newDisplaySpecBox.IsEnabled = newDisplayBox.IsChecked == true;
+        startAppBox = Field("StartAppHint", "", 128);
+        newDisplayBox.IsVisible = newDisplaySpecBox.IsVisible = startAppBox.IsVisible = !vr;
         record = Toggle("Record", false);
         streaming = Toggle("Streaming", false);
         pin = Toggle("Pin", false);
@@ -369,10 +375,14 @@ public sealed partial class Shell
         }
         foreach (var button in actions.Children) button.Margin = new(0, 4, Unit, 4);
         adbOptions.Children.Add(actions);
+        var startAppRow = Split(Label(T("StartAppLabel")), startAppBox);
+        startAppRow.IsVisible = !vr;
         adbOptions.Children.Add(new Expander
         {
             Header = T("ShowMore"), HorizontalAlignment = HorizontalAlignment.Stretch,
             Content = Stack(audio, audioMode, clipboardSyncBox, turnScreenOffBox, stayAwakeBox,
+                newDisplayBox, newDisplaySpecBox,
+                startAppRow,
                 Split(Label(T("SessionQualityLabel")), sessionQuality),
                 Split(Label(T("InitialRotationLabel")), sessionRotation),
                 record, adapt, Label(T("AutoHelp"), Caption, false, Sub))

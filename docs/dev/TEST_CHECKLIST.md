@@ -219,3 +219,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `AndroidExtrasTests` verified `AndroidTurnScreenOff`/`AndroidStayAwake` defaults and persistence plus `--turn-screen-off` / `--stay-awake` `CastRequest` flag generation. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
 - [ ] Enable **Turn phone screen off while mirroring** and **Keep device awake while plugged in** on a real Android phone and verify the device display turns off cleanly while mirroring continues and restores on disconnect.
+
+## N6
+
+- [x] `AndroidExtrasTests` verified `AndroidLaunchValidators.IsValidVirtualDisplaySpec`/`IsValidAppQuery`, injection rejection, and `--new-display` / `--start-app` `CastRequest` argument generation. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
+- [ ] Enable **Launch on a new virtual display** (e.g., empty or `1280x720/240`) with a valid package/query in **Launch Android app on start** against a real Android phone and verify the app opens in a secondary display window without taking over the phone's physical home screen.
