@@ -7,6 +7,7 @@ static class CustomizeTests
         TestThemeDocumentValidationAndMapping();
         TestLayoutDocumentValidationAndMapping();
         TestBuiltInPresetsAndContrast();
+        TestCustomizeStoreCrud();
         Console.WriteLine("Customize (C1+) tests passed.");
     }
 
@@ -129,6 +130,41 @@ static class CustomizeTests
         // Low-contrast draft emits contrast warning
         var badContrast = dupTheme with { Colors = dupTheme.Colors with { Text = "#555555", Background = "#444444" } };
         Check(CustomizePresets.ComputeContrastWarnings(badContrast).Any(w => w.Contains("Text on Background")));
+    }
+
+    private static void TestCustomizeStoreCrud()
+    {
+        var dir = Directory.CreateTempSubdirectory("md-c4-");
+        try
+        {
+            var store = new CustomizeStore(dir.FullName);
+            Check(store.LoadAllThemes().Count == 5 && store.LoadAllLayouts().Count == 5);
+
+            // Built-in presets are read-only
+            var builtIn = CustomizePresets.BuiltInThemes[0];
+            var (biOk, biErrs) = store.SaveTheme(builtIn);
+            Check(!biOk && biErrs.Any(e => e.Contains("read-only")));
+            Check(!store.DeleteTheme("default") && !store.DeleteLayout("default"));
+
+            // Save, resolve, rename, and delete custom theme
+            var customTheme = CustomizePresets.DuplicateTheme(builtIn, "night-purple", "Night Purple");
+            var (tOk, _) = store.SaveTheme(customTheme);
+            Check(tOk && store.LoadAllThemes().Count == 6);
+            Check(store.ResolveActiveTheme("night-purple").Name == "Night Purple");
+            var (renamedTheme, _) = store.RenameTheme("night-purple", "Night Purple V2");
+            Check(renamedTheme?.Name == "Night Purple V2");
+            Check(store.DeleteTheme("night-purple") && store.LoadAllThemes().Count == 5);
+
+            // Save, resolve, rename, and delete custom layout
+            var customLayout = CustomizePresets.DuplicateLayout(CustomizePresets.BuiltInLayouts[0], "wide-cast", "Wide Cast");
+            var (lOk, _) = store.SaveLayout(customLayout);
+            Check(lOk && store.LoadAllLayouts().Count == 6);
+            Check(store.ResolveActiveLayout("wide-cast").Name == "Wide Cast");
+            var (renamedLayout, _) = store.RenameLayout("wide-cast", "Wide Cast Pro");
+            Check(renamedLayout?.Name == "Wide Cast Pro");
+            Check(store.DeleteLayout("wide-cast") && store.LoadAllLayouts().Count == 5);
+        }
+        finally { dir.Delete(true); }
     }
 
     private static void Check(bool condition)

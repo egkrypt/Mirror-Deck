@@ -11,6 +11,8 @@ public sealed partial class AppSettings
     public bool StartWithWindows { get; set; }
     public bool StartMinimized { get; set; } = true;
     public ThemePreference Theme { get; set; } = ThemePreference.Dark;
+    public string ActiveThemeId { get; set; } = "default";
+    public string ActiveLayoutId { get; set; } = "default";
 
     // Quality
     public QualityPreset Preset { get; set; } = QualityPreset.Balanced;
@@ -209,6 +211,8 @@ public sealed class SettingsStore : ISettingsStore
                     loaded.ScreenshotsFolder ??= "";
                     loaded.RecordingsFolder ??= "";
                     loaded.TargetMonitor ??= "";
+                    if (string.IsNullOrWhiteSpace(loaded.ActiveThemeId)) loaded.ActiveThemeId = "default";
+                    if (string.IsNullOrWhiteSpace(loaded.ActiveLayoutId)) loaded.ActiveLayoutId = "default";
                     loaded.Hotkeys ??= new();
                     loaded.RequireApproval = true;
                     if (loaded.AirPlayPinMode == AirPlayPinMode.Off) loaded.AirPlayPinMode = AirPlayPinMode.FirstTime;

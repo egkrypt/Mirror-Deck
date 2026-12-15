@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:17 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 44afdb8 feat(layouts): add layout JSON format, validator and schema
+Last updated: 2026-12-15 20:28 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: ed74a73 feat(customize): add 5 built-in themes and 5 built-in layouts
 
 ## Resume here
-- Current task: C4 — Customize page & visual theme/layout editor — NOT STARTED
-- Exact next step: Add ActiveThemeId/ActiveLayoutId to SettingsStore.cs, create CustomizeStore.cs in Core, add Customize nav rail tab + CustomizePage.cs with Themes & Layouts tabs, live miniature Main+Device window previews, hex color pickers with swatches, contrast warnings, Undo/Reset/Save/Rename/Delete, and visit Customize in Shell.Smoke().
+- Current task: C5 — theme/layout import, export, hot-reload and schema fallback — NOT STARTED
+- Exact next step: Add ImportThemeFile/ExportThemeFile/ImportLayoutFile/ExportLayoutFile and StartWatching (debounced FileSystemWatcher) to CustomizeStore.cs, wire Import/Export/Open folder + broken-file diagnostics banner into CustomizePage.cs & Shell.cs, and add C5 fallback/watcher tests in CustomizeTests.cs.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -77,7 +77,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | C1 | Theme schema | DONE (not tested on real device) | ThemeDocument.cs, ThemeTokens.cs, docs/schemas/theme.schema.json, CustomizeTests.cs. Defines schemaVersion=1 theme JSON format, field-level validator, remote-URL/traversal rejection, and ToThemeTokens() mapping. |
 | C2 | Layout schema | DONE (not tested on real device) | LayoutDocument.cs, docs/schemas/layout.schema.json, CustomizeTests.cs. Defines schemaVersion=1 layout JSON format, sidebar/sections/toolbar/grid validation, and ToToolbarPosition() mapping. |
 | C3 | Presets | DONE (not tested on real device) | CustomizePresets.cs, CustomizeTests.cs. Defines 5 built-in themes (Default, Light, OLED Black, High Contrast WCAG AAA, Midnight Blue), 5 built-in layouts (Default, Compact, Streamer, Presenter, Multi-device Grid), Duplicate(), and ComputeContrastWarnings(). |
-| C4 | Editor | NOT STARTED | |
+| C4 | Editor | DONE (not tested on real device) | SettingsStore.cs, CustomizeStore.cs, CustomizePage.cs, Design.cs, Shell.cs, Strings.json, CustomizeTests.cs. Customize page with Themes/Layouts tabs, live miniature Main + Device previews, swatch/hex color pickers, contrast warnings, and Undo/Reset/Save/Rename/Delete; interactive GUI walk pending. |
 | C5 | Import and reload | NOT STARTED | |
 | C6 | Live application | NOT STARTED | |
 | M1 | Concurrent devices | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:28 — Gemini
+- Did: Implemented C4 Customize page & visual Theme/Layout editor (`SettingsStore.ActiveThemeId`/`ActiveLayoutId`, `CustomizeStore.cs` CRUD + read-only built-in protection, `CustomizePage.cs`, `"Customize"` nav rail entry + icon in `Shell.cs` / `Design.cs` / `Strings.json`, plus `Shell.Smoke()` coverage). Includes separate Themes & Layouts tabs, **Duplicate & edit**, live miniature Main + Device window previews, hex/swatch color pickers, WCAG contrast warnings, sidebar/section reordering, Undo, Reset, Save, Rename, and Delete. Added `TestCustomizeStoreCrud()` in `CustomizeTests.cs`.
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `CustomizeTests`), `App.Tests`, `MirrorDeck.Tests`, staged preview `--smoke` (visiting `Customize`), and `linux-x64` cross-publish all passed.
+- Not done / left: Interactive palette clicking, slider dragging, Undo/Reset, and custom theme editing in the running desktop window remain in `TEST_CHECKLIST.md`. Next task is C5.
 ### 2026-12-15 20:17 — Gemini
 - Did: Implemented C3 built-in Theme & Layout presets (`CustomizePresets.cs`) providing 5 built-in themes (`default`, `light`, `oled-black`, `high-contrast`, `midnight-blue`), 5 built-in layouts (`default`, `compact`, `streamer`, `presenter`, `multi-device-grid`), safe `DuplicateTheme`/`DuplicateLayout` helpers, and `ComputeContrastWarnings` WCAG AA checker. Added full preset/contrast assertions in `CustomizeTests.cs`.
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `CustomizeTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.

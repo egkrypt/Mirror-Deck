@@ -19,6 +19,7 @@ public sealed partial class Shell : Window
     private readonly ScrollViewer scroller = new();
     private TrayController? tray;
     private readonly PowerAwakeGuard awakeGuard;
+    private readonly CustomizeStore customize;
     private bool quitting;
     private AppSettings Settings => model.Settings;
     private IPlatform Platform => model.Platform;
@@ -26,6 +27,7 @@ public sealed partial class Shell : Window
     public Shell(ShellModel vm, bool smoke, bool minimized)
     {
         model = vm;
+        customize = new CustomizeStore(vm.Platform.DataPath);
         awakeGuard = new PowerAwakeGuard(active =>
         {
             if (OperatingSystem.IsWindows()) MirrorDeck.Platform.Windows.PowerAwakeWindows.SetKeepAwake(active);
@@ -181,7 +183,7 @@ public sealed partial class Shell : Window
 
     private async Task Smoke()
     {
-        foreach (var name in new[] { "Devices", "Settings", "History", "VR", "Android" })
+        foreach (var name in new[] { "Devices", "Settings", "Customize", "History", "VR", "Android" })
         {
             Go(name);
             if (name == "VR")
@@ -324,7 +326,7 @@ public sealed partial class Shell : Window
         side.Children.Add(perf);
         var nav = Stack();
         nav.Margin = new(12, 20);
-        foreach (var key in new[] { "Devices", "VR", "History", "Settings" })
+        foreach (var key in new[] { "Devices", "VR", "Customize", "History", "Settings" })
         {
             var entry = ActionButton(T(key), () => Go(key));
             entry.Content = Row(Icon(key), Label(T(key), Body, key == page));
@@ -344,6 +346,7 @@ public sealed partial class Shell : Window
             "VR" => Casting(true),
             "Android" => Casting(false),
             "History" => HistoryPanel(),
+            "Customize" => CustomizePanel(),
             "Settings" => SettingsPanel(),
             "FixConnection" => FixConnectionPanel(),
             _ => DevicesPanel()
