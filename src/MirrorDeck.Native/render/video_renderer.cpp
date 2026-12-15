@@ -504,7 +504,7 @@ void VideoRenderer::set_rotation(int rotation_degrees) {
 
 void VideoRenderer::set_fill_mode(int mode, int zoom_percent) {
     std::lock_guard lock(mutex_);
-    fill_mode_ = std::clamp(mode, 0, 2);
+    fill_mode_ = std::clamp(mode, 0, 3);
     zoom_ = zoom_percent ? std::clamp(zoom_percent, 50, 400) / 100.0f : 1.f;
 }
 
@@ -807,7 +807,7 @@ bool VideoRenderer::render_intermediate_to_swapchain_locked(bool* device_lost) {
     // an oversized D3D viewport. This keeps portrait video centered on rotation.
     const double sx = static_cast<double>(swap_width_) / eff_w;
     const double sy = static_cast<double>(swap_height_) / eff_h;
-    const double scale = fill_mode_ == 1 ? std::max(sx, sy) : std::min(sx, sy);
+    const double scale = fill_mode_ == 3 ? 1.0 : fill_mode_ == 1 ? std::max(sx, sy) : std::min(sx, sy);
     const float w = static_cast<float>((fill_mode_ == 2 ? swap_width_ : eff_w * scale) * zoom_);
     const float h = static_cast<float>((fill_mode_ == 2 ? swap_height_ : eff_h * scale) * zoom_);
     vp.Width = std::min(w, static_cast<float>(swap_width_));

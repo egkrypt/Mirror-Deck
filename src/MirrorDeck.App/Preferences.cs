@@ -88,8 +88,19 @@ public sealed partial class Shell
             Settings.CloseToTrayNoticed = true;
             TrySave();
         };
+        var toolbarPos = Choice("ToolbarPosition", [
+            T("ToolbarBottom"), T("ToolbarTop"), T("ToolbarLeft"), T("ToolbarRight"), T("ToolbarFloating"), T("ToolbarHidden")
+        ], (int)Settings.ToolbarPosition);
+        toolbarPos.SelectionChanged += (_, _) =>
+        {
+            Settings.ToolbarPosition = (ToolbarPosition)toolbarPos.SelectedIndex;
+            TrySave();
+#if WINDOWS
+            if (receiver != null) _ = receiver.ApplyToolbarPosition(Settings.ToolbarPosition);
+#endif
+        };
         var controls = Stack(Card(Stack(Label(T("Name"), Heading, true), Label(T("SettingsHint"), Body, false, Sub),
-            name, Label(T("Display")), theme, Label(T("CloseBehavior")), closeBehavior, hover, ActionButton(T("Save"), () =>
+            name, Label(T("Display")), theme, Label(T("ToolbarPosition")), toolbarPos, Label(T("CloseBehavior")), closeBehavior, hover, ActionButton(T("Save"), () =>
             {
                 if (string.IsNullOrWhiteSpace(name.Text) || name.Text.Any(char.IsControl)) { name.Focus(); return; }
                 Settings.DisplayName = name.Text.Trim();

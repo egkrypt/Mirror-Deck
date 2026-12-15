@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 18:19 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 0a41196 feat(tray): add unified tray menu, taskbar jump list and close-to-tray
+Last updated: 2026-12-15 18:24 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: bd3cabf feat(diagnostics): add full Fix connection page with safe reversible fixes and redacted report
 
 ## Resume here
-- Current task: V1 — viewer toolbar — NOT STARTED
-- Exact next step: Implement ViewerTools.cs (ToolbarPosition, CleanFeedChroma), support 1:1 mode in DeviceView/video_renderer.cpp, add RotateLeft, ZoomSlider, 1:1 mode, CleanFeed button, and layout-positioned docking in PlayerWindow/PlayerOverlayWindow, and expose ToolbarPosition in Preferences.cs.
+- Current task: V2 — screenshots — NOT STARTED
+- Exact next step: Implement MediaPaths.cs (SanitizeFileComponent, ResolveScreenshotsDirectory, ResolveRecordingsDirectory, ScreenshotFile, RecordingFile with <Device>_YYYY-MM-DD_HH-mm-ss naming), add ScreenshotsFolder / CopyScreenshotsToClipboard / RecordingsFolder to AppSettings, add Settings UI and Open-folder toast + clipboard copy in Receiver and Desktop, and add MediaPathsTests.cs.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -60,7 +60,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | A5 | Shortcut registry | DONE (not tested on real device) | HotkeyManager.cs, SettingsStore.cs, PlayerWindow.cs, PlayerOverlayWindow.xaml/.cs, AndroidWindow.xaml.cs, AndroidViewer.cs, Preferences.cs, HotkeyTests.cs, WindowTests. Manual Settings capture & phone control-mode typing pending. |
 | T1 | Tray and jump list | DONE (not tested on real device) | TrayMenuModel.cs, TrayController.cs, TaskbarJumpList.cs, DesktopReceiver.cs, Shell.cs, Preferences.cs, TrayTests.cs. Manual tray click, jump list & close-to-tray notice checks pending. |
 | F1 | Fix connection | DONE (not tested on real device) | ConnectionDiagnostics.cs, NetworkDiagnostics.cs, ConnectionHelp.cs, Devices.cs, ConnectionDiagnosticsTests.cs. Manual UAC firewall add/undo, public profile switch & Copy report checks pending. |
-| V1 | Viewer toolbar | NOT STARTED | |
+| V1 | Viewer toolbar | DONE (not tested on real device) | ViewerTools.cs, video_renderer.cpp, PlayerWindow.cs, PlayerOverlayWindow.xaml/.cs, SettingsStore.cs, DeviceSettings.cs, Preferences.cs, WindowTests. Real-stream 1:1 visual & docking check pending. |
 | V2 | Screenshots | NOT STARTED | |
 | V3 | Recording | NOT STARTED | |
 | V4 | Clean feed | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 18:24 — Gemini
+- Did: Implemented V1 in-window viewer toolbar (`ViewerTools.cs`, `SettingsStore.cs`, `DeviceSettings.cs`, `video_renderer.cpp`, `PlayerWindow.cs`, `PlayerOverlayWindow.xaml/.cs`, `MainWindow.xaml.cs`, `DesktopReceiver.cs`, `Preferences.cs`, `Strings.json`). Added 1:1 native pixel scale mode in native D3D11 renderer & `DeviceView`, Rotate Left (`↺`) alongside Rotate Right (`↻`), `ZoomSlider` (`50%–400%`) synced with `ZoomBtn`, `CleanFeedBtn`, and configurable `ToolbarPosition` (`Bottom`/`Top`/`Left`/`Right`/`Floating`/`Hidden`) live-updated from Settings. Updated `SettingsTests.cs` and `WindowTests/Program.cs`.
+- Verified how: Native build + `MirrorDeck.NativeTests.exe` (including replay), Release managed build (0 warnings/errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `MirrorDeck.WindowTests`, and `linux-x64` cross-publish all passed.
+- Not done / left: Physical AirPlay stream verification of 1:1 pixel scaling, Rotate Left/Right, Zoom slider dragging, and toolbar auto-hide across all 6 dock positions remain in `TEST_CHECKLIST.md`. Next task is V2.
 ### 2026-12-15 18:19 — Gemini
 - Did: Implemented F1 full Fix connection page (`ConnectionDiagnostics.cs`, `NetworkDiagnostics.cs`, `ConnectionHelp.cs`, `Shell.cs`, `Devices.cs`, `Strings.json`, `ConnectionDiagnosticsTests.cs`). Covers all 7 checks (mDNS/DNS-SD discovery, Windows Firewall Private LocalSubnet rules via read-only `HNetCfg.FwPolicy2`, network profile, VPN/virtual adapters + local advertised IPv4, guest Wi-Fi / client isolation guidance, bounded ADB status, and AirPlay port conflict detection), explicit UAC confirmation drawers with reversible firewall rule add/remove and public-to-private network switch, and a redacted "Copy report" button.
 - Verified how: Release solution built with 0 warnings/errors. Full `./scripts/run-all-tests.ps1` passed (including `ConnectionDiagnosticsTests`, x64/ARM64 Receiver builds, native C++ build & tests, 22,000 fuzz inputs, WPF smoke, 4K60 H.264/HEVC engine tests, engine crash recovery, `WindowTests`, preview `--smoke`, `--linux-layout`, `--test-viewer`, `--airplay-loopback-test`) and `linux-x64` cross-publish passed.

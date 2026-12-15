@@ -72,11 +72,20 @@ class Check
                    level.Value = percent;
                    if (Math.Abs(volume - percent / 100f) > .0001f) throw new Exception("Volume step failed");
                }
-               foreach (string mode in new[] { "Fill", "Stretch", "Fit" })
+               foreach (string mode in new[] { "Fill", "Stretch", "1:1", "Fit" })
                {
                    type.GetMethod("ToggleFillMode").Invoke(pl, null);
                    if ((string)((Button)ov.FindName("FillModeBtn")).Content != mode) throw new Exception("Layout");
                }
+               var zoomSlider = (Slider)ov.FindName("ZoomSlider");
+               zoomSlider.Value = 160;
+               if ((string)((Button)ov.FindName("ZoomBtn")).Content != "160%") throw new Exception("ZoomSlider did not update zoom");
+               type.GetMethod("RotateLeft").Invoke(pl, null);
+               var toolbarPanel = (WrapPanel)ov.FindName("ToolbarPanel");
+               type.GetMethod("ApplyToolbarPosition").Invoke(pl, [ToolbarPosition.Left]);
+               if (toolbarPanel.Orientation != Orientation.Vertical) throw new Exception("Toolbar left orientation");
+               type.GetMethod("ApplyToolbarPosition").Invoke(pl, [ToolbarPosition.Bottom]);
+               if (toolbarPanel.Orientation != Orientation.Horizontal) throw new Exception("Toolbar bottom orientation");
                foreach (var (delta, label) in new[] { (500, "400%"), (-500, "50%"), (0, "100%") })
                {
                    type.GetMethod("ChangeZoom").Invoke(pl, [delta]);

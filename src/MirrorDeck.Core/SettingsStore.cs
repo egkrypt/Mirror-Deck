@@ -29,6 +29,7 @@ public sealed partial class AppSettings
     public bool BetaUpdates { get; set; }
     public bool CloseToTray { get; set; } = true;
     public bool CloseToTrayNoticed { get; set; }
+    public ToolbarPosition ToolbarPosition { get; set; } = ToolbarPosition.Bottom;
     public int SettingsVersion { get; set; }
     public Dictionary<string, string> Hotkeys { get; set; } = new();
 
@@ -88,7 +89,7 @@ public sealed partial class AppSettings
         Scaling,
         ForceSoftwareDecode,
         rotationDegrees,
-        Math.Clamp(fillMode, 0, 2),
+        Math.Clamp(fillMode, 0, 3),
         Math.Clamp(zoomPercent, 50, 400));
 
     public AudioSettingsDto ToAudioSettingsDto() => new(
@@ -159,6 +160,7 @@ public sealed class SettingsStore : ISettingsStore
                     loaded.Devices ??= new();
                     if (!Enum.IsDefined(loaded.Preset)) loaded.Preset = QualityPreset.Balanced;
                     if (!Enum.IsDefined(loaded.Theme)) loaded.Theme = ThemePreference.Dark;
+                    if (!Enum.IsDefined(loaded.ToolbarPosition)) loaded.ToolbarPosition = ToolbarPosition.Bottom;
                     loaded.AdbPath ??= "";
                     loaded.ScrcpyPath ??= "";
                     loaded.Hotkeys ??= new();

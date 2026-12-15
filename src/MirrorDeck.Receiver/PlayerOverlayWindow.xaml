@@ -105,29 +105,37 @@
                 Background="{DynamicResource OverlayBgBrush}" BorderBrush="{DynamicResource OverlayBorderBrush}" BorderThickness="1"
                 CornerRadius="{DynamicResource Radius}" Padding="10,6">
 
-            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel x:Name="ToolbarPanel" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="HeaderBtn" Content="Header" ToolTip="Show or hide device name (H)" Click="OnHeaderClick" Style="{DynamicResource OverlayButton}"/>
                 <Button Content="Record" x:Name="RecordButton" ToolTip="Record video only to Videos / MirrorDeck" Click="OnRecordClick" Style="{DynamicResource OverlayButton}"/>
                 <Button x:Name="FullscreenBtn" Content="⛶ Fullscreen" Click="OnFullscreenClick"
                         Style="{DynamicResource OverlayButton}" ToolTip="Toggle Fullscreen (F11)"
                         AutomationProperties.Name="Toggle Fullscreen" />
                 <Button x:Name="FillModeBtn" Content="⊡ Fit" Click="OnFillModeClick"
-                        Style="{DynamicResource OverlayButton}" ToolTip="Cycle Fit, Fill and Stretch (Ctrl+F). Drag the picture to move, or drag an edge to resize."
-                        AutomationProperties.Name="Cycle Fit Fill and Stretch" />
-                <StackPanel Orientation="Horizontal">
+                        Style="{DynamicResource OverlayButton}" ToolTip="Cycle Fit, Fill, Stretch and 1:1 (Ctrl+F). Drag the picture to move, or drag an edge to resize."
+                        AutomationProperties.Name="Cycle Fit Fill Stretch and 1:1" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Button x:Name="ZoomOutBtn" Content="−" Style="{DynamicResource OverlayButton}" Click="ZoomOut" ToolTip="Zoom out (Ctrl+−)" AutomationProperties.Name="Zoom out"/>
+                    <Slider x:Name="ZoomSlider" Width="88" Minimum="50" Maximum="400" Value="100" TickFrequency="5" SmallChange="5" LargeChange="25" IsMoveToPointEnabled="True"
+                            VerticalAlignment="Center" Margin="2,0" ValueChanged="OnZoomSliderChanged" AutomationProperties.Name="Zoom percent"/>
                     <Button x:Name="ZoomBtn" Content="100%" Style="{DynamicResource OverlayButton}" Click="ZoomReset" ToolTip="Reset zoom (Ctrl+0)" AutomationProperties.Name="Reset zoom"/>
                     <Button x:Name="ZoomInBtn" Content="+" Style="{DynamicResource OverlayButton}" Click="ZoomIn" ToolTip="Zoom in (Ctrl++)" AutomationProperties.Name="Zoom in"/>
                 </StackPanel>
                 <Button x:Name="TopmostBtn" Content="📌 Pin" Click="OnTopmostClick"
                         Style="{DynamicResource OverlayButton}" ToolTip="Pin above normal windows (Ctrl+T). Other topmost windows, exclusive fullscreen and security prompts can cover the player."
                         AutomationProperties.Name="Always on Top" />
-                <Button x:Name="RotateBtn" Content="↻ Rotate" Click="OnRotateClick"
-                        Style="{DynamicResource OverlayButton}" ToolTip="Rotate View 90° (Ctrl+R)"
-                        AutomationProperties.Name="Rotate View" />
+                <Button x:Name="RotateLeftBtn" Content="↺" Click="OnRotateLeftClick"
+                        Style="{DynamicResource OverlayButton}" ToolTip="Rotate View Left 90°"
+                        AutomationProperties.Name="Rotate View Left" />
+                <Button x:Name="RotateBtn" Content="↻" Click="OnRotateClick"
+                        Style="{DynamicResource OverlayButton}" ToolTip="Rotate View Right 90° (Ctrl+R)"
+                        AutomationProperties.Name="Rotate View Right" />
                 <Button x:Name="ScreenshotBtn" Content="Screenshot" Click="OnScreenshotClick"
                         Style="{DynamicResource OverlayButton}" ToolTip="Save Screenshot (Ctrl+S)"
                         AutomationProperties.Name="Take Screenshot" />
+                <Button x:Name="CleanFeedBtn" Content="Clean feed" Click="OnCleanFeedClick"
+                        Style="{DynamicResource OverlayButton}" ToolTip="Open borderless Clean Feed window for OBS"
+                        AutomationProperties.Name="Toggle Clean Feed Window" />
                 <Button x:Name="StatsBtn" Content="📊 Stats" Click="OnStatsClick"
                         Style="{DynamicResource OverlayButton}" ToolTip="Toggle Stats Overlay (Ctrl+I)"
                         AutomationProperties.Name="Toggle Stats" />

@@ -9,7 +9,7 @@ namespace MirrorDeck.Core;
 public sealed record DeviceView(int Rotation = 0, int Fill = 0, int Zoom = 100)
 {
     public DeviceView Validated() => new(Rotation is 90 or 180 or 270 ? Rotation : 0,
-        Fill is 1 or 2 ? Fill : 0, Math.Clamp(Zoom, 50, 400));
+        Fill is 1 or 2 or 3 ? Fill : 0, Math.Clamp(Zoom, 50, 400));
 }
 
 public sealed partial class AppSettings

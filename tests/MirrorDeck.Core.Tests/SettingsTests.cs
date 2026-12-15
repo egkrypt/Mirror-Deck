@@ -42,7 +42,8 @@ internal static class SettingsTests
             loaded.ClearViews();
             store.Save(loaded);
             Check(store.Load().ViewFor(ReceiverMode.Miracast, id) == new DeviceView(), "Forget all");
-            Check(new DeviceView(-1, 3, 900).Validated() == new DeviceView(0, 0, 400), "Bounds");
+            Check(new DeviceView(-1, 4, 900).Validated() == new DeviceView(0, 0, 400) &&
+                new DeviceView(0, 3, 100).Validated().Fill == 3, "Bounds");
             File.WriteAllText(store.SettingsPath, json.Replace("\"Zoom\": 175", "\"Zoom\": \"bad\""));
             Check(store.Load().ViewFor(mode, id) == new DeviceView() && store.Load().AudioVolume == .37f, "Bad device reset globals");
             const string future = """{"SettingsVersion":100,"DisplayName":"Future","Theme":"FutureTheme"}""";

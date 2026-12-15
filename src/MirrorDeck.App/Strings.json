@@ -275,5 +275,12 @@
   "CopiedReport": "Copied",
   "FixSummaryReady": "All automatic checks look good. If discovery still fails, check the guest Wi-Fi / client isolation note below.",
   "FixSummaryWarnings": "{0} warning(s) found. Review the items below.",
-  "FixSummaryIssues": "{0} blocking issue(s) and {1} warning(s) found."
+  "FixSummaryIssues": "{0} blocking issue(s) and {1} warning(s) found.",
+  "ToolbarPosition": "Viewer toolbar position",
+  "ToolbarBottom": "Bottom",
+  "ToolbarTop": "Top",
+  "ToolbarLeft": "Left",
+  "ToolbarRight": "Right",
+  "ToolbarFloating": "Floating",
+  "ToolbarHidden": "Hidden"
 }

@@ -13,6 +13,8 @@ public partial class PlayerOverlayWindow : Window
     private readonly DispatcherTimer toastTimer;
     private bool toolbarVisible;
     private bool suppressVolumeEvent;
+    private bool suppressZoomEvent;
+    private ToolbarPosition toolbarPosition = ToolbarPosition.Bottom;
 
     private PlayerPreferences preferences = new();
     private Action? savePreferences;
@@ -34,11 +36,14 @@ public partial class PlayerOverlayWindow : Window
     public event EventHandler? FillModeToggled;
     public event EventHandler? TopmostToggled;
     public event EventHandler? RotateRequested;
+    public event EventHandler? RotateLeftRequested;
     public event EventHandler? ScreenshotRequested;
+    public event EventHandler? CleanFeedRequested;
     public event EventHandler? DisconnectRequested;
     public event EventHandler<(bool Muted, float Volume)>? AudioChanged;
     public event EventHandler<AirPlayAudioRoute>? AirPlayAudioRouteChanged;
     public event Action<int>? ZoomRequested;
+    public event Action<int>? ZoomSetRequested;
 
     public bool IsMuted { get; private set; }
 
@@ -91,6 +96,7 @@ public partial class PlayerOverlayWindow : Window
     {
         preferences.HeaderHidden = !preferences.HeaderHidden;
         TopBar.Visibility = fullscreen || preferences.HeaderHidden ? Visibility.Collapsed : Visibility.Visible;
+        ApplyToolbarPosition(toolbarPosition);
         HeaderChanged?.Invoke();
         savePreferences?.Invoke();
     }
@@ -195,6 +201,7 @@ public partial class PlayerOverlayWindow : Window
         hover.Stop();
         TopBar.Visibility = active || preferences.HeaderHidden ? Visibility.Collapsed : Visibility.Visible;
         PlaceHeader();
+        ApplyToolbarPosition(toolbarPosition);
         HeaderChanged?.Invoke();
         if (active)
         {
@@ -220,7 +227,55 @@ public partial class PlayerOverlayWindow : Window
     }
 
     public void SetFillModeState(int mode) =>
-        FillModeBtn.Content = mode switch { 1 => "Fill", 2 => "Stretch", _ => "Fit" };
+        FillModeBtn.Content = mode switch { 1 => "Fill", 2 => "Stretch", 3 => "1:1", _ => "Fit" };
+
+    public void SetCleanFeedState(bool active) =>
+        CleanFeedBtn.Content = active ? "Clean feed ●" : "Clean feed";
+
+    public void ApplyToolbarPosition(ToolbarPosition position)
+    {
+        toolbarPosition = position;
+        if (position == ToolbarPosition.Hidden)
+        {
+            FloatingToolbar.Visibility = Visibility.Collapsed;
+            return;
+        }
+        FloatingToolbar.Visibility = Visibility.Visible;
+        double topOffset = Docked ? TopBar.Height + 10 : 12;
+        switch (position)
+        {
+            case ToolbarPosition.Top:
+                ToolbarPanel.Orientation = Orientation.Horizontal;
+                FloatingToolbar.HorizontalAlignment = HorizontalAlignment.Center;
+                FloatingToolbar.VerticalAlignment = VerticalAlignment.Top;
+                FloatingToolbar.Margin = new Thickness(10, topOffset, 10, 0);
+                break;
+            case ToolbarPosition.Left:
+                ToolbarPanel.Orientation = Orientation.Vertical;
+                FloatingToolbar.HorizontalAlignment = HorizontalAlignment.Left;
+                FloatingToolbar.VerticalAlignment = VerticalAlignment.Center;
+                FloatingToolbar.Margin = new Thickness(12, topOffset, 0, 16);
+                break;
+            case ToolbarPosition.Right:
+                ToolbarPanel.Orientation = Orientation.Vertical;
+                FloatingToolbar.HorizontalAlignment = HorizontalAlignment.Right;
+                FloatingToolbar.VerticalAlignment = VerticalAlignment.Center;
+                FloatingToolbar.Margin = new Thickness(0, topOffset, 12, 16);
+                break;
+            case ToolbarPosition.Floating:
+                ToolbarPanel.Orientation = Orientation.Horizontal;
+                FloatingToolbar.HorizontalAlignment = HorizontalAlignment.Center;
+                FloatingToolbar.VerticalAlignment = VerticalAlignment.Bottom;
+                FloatingToolbar.Margin = new Thickness(10, 0, 10, 32);
+                break;
+            default:
+                ToolbarPanel.Orientation = Orientation.Horizontal;
+                FloatingToolbar.HorizontalAlignment = HorizontalAlignment.Center;
+                FloatingToolbar.VerticalAlignment = VerticalAlignment.Bottom;
+                FloatingToolbar.Margin = new Thickness(10, 0, 10, 16);
+                break;
+        }
+    }
 
     public void SetMix(float volume, bool muted)
     {
@@ -231,10 +286,22 @@ public partial class PlayerOverlayWindow : Window
         suppressVolumeEvent = false;
     }
 
-    public void SetZoom(int value) => ZoomBtn.Content = $"{value}%";
+    public void SetZoom(int value)
+    {
+        int clamped = Math.Clamp(value, 50, 400);
+        ZoomBtn.Content = $"{clamped}%";
+        suppressZoomEvent = true;
+        ZoomSlider.Value = clamped;
+        suppressZoomEvent = false;
+    }
     private void ZoomIn(object sender, RoutedEventArgs e) => ZoomRequested?.Invoke(10);
     private void ZoomOut(object sender, RoutedEventArgs e) => ZoomRequested?.Invoke(-10);
     private void ZoomReset(object sender, RoutedEventArgs e) => ZoomRequested?.Invoke(0);
+    private void OnZoomSliderChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (suppressZoomEvent) return;
+        ZoomSetRequested?.Invoke((int)Math.Round(e.NewValue));
+    }
     private void OnPictureWheel(object sender, MouseWheelEventArgs e)
     {
         if (e.OriginalSource != RootGrid) return;
@@ -391,7 +458,9 @@ public partial class PlayerOverlayWindow : Window
     private void OnFillModeClick(object sender, RoutedEventArgs e) => FillModeToggled?.Invoke(this, EventArgs.Empty);
     private void OnTopmostClick(object sender, RoutedEventArgs e) => TopmostToggled?.Invoke(this, EventArgs.Empty);
     private void OnRotateClick(object sender, RoutedEventArgs e) => RotateRequested?.Invoke(this, EventArgs.Empty);
+    private void OnRotateLeftClick(object sender, RoutedEventArgs e) => RotateLeftRequested?.Invoke(this, EventArgs.Empty);
     private void OnScreenshotClick(object sender, RoutedEventArgs e) => ScreenshotRequested?.Invoke(this, EventArgs.Empty);
+    private void OnCleanFeedClick(object sender, RoutedEventArgs e) => CleanFeedRequested?.Invoke(this, EventArgs.Empty);
     private void OnStatsClick(object sender, RoutedEventArgs e) => ToggleStats();
     private void OnDisconnectClick(object sender, RoutedEventArgs e) => DisconnectRequested?.Invoke(this, EventArgs.Empty);
 
@@ -410,7 +479,7 @@ public partial class PlayerOverlayWindow : Window
         HeaderBtn.ToolTip = $"Show or hide device name ({hotkeys.Format(HotkeyAction.ToggleHeader)})";
         RecordButton.ToolTip = $"Record video only to Videos / MirrorDeck ({hotkeys.Format(HotkeyAction.ToggleRecording)})";
         FullscreenBtn.ToolTip = $"Toggle Fullscreen ({hotkeys.Format(HotkeyAction.ToggleFullscreen)})";
-        FillModeBtn.ToolTip = $"Cycle Fit, Fill and Stretch ({hotkeys.Format(HotkeyAction.ToggleFillMode)}). Drag the picture to move, or drag an edge to resize.";
+        FillModeBtn.ToolTip = $"Cycle Fit, Fill, Stretch and 1:1 ({hotkeys.Format(HotkeyAction.ToggleFillMode)}). Drag the picture to move, or drag an edge to resize.";
         ZoomOutBtn.ToolTip = $"Zoom out ({hotkeys.Format(HotkeyAction.ZoomOut)})";
         ZoomBtn.ToolTip = $"Reset zoom ({hotkeys.Format(HotkeyAction.ZoomReset)})";
         ZoomInBtn.ToolTip = $"Zoom in ({hotkeys.Format(HotkeyAction.ZoomIn)})";

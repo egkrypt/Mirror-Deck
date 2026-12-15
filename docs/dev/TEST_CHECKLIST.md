@@ -79,3 +79,8 @@ Record the exact revision, platform, source model, connection type and observed 
 - [x] `ConnectionDiagnosticsTests` verified all 7 checks across healthy LAN, broken LAN, self-owned AirPlay ports, missing/timed-out ADB, Linux mode, and full redaction of IPv4/IPv6/MAC/DisplayName/user paths/hashes in `BuildRedactedReport`.
 - [ ] Open **Fix connection** from Devices, Tray, and AirPlay error state. Test **Add firewall rules** (UAC), verify check flips to ✓, then test **Remove rules** (UAC undo). Test **Copy report** and confirm zero personal/network identifiers appear.
 - [ ] Test on a Public Wi-Fi network (test **Switch to Private** confirmation and revert in Windows Network Settings), with an active VPN adapter, and with a competing process holding port 7100.
+
+## V1
+
+- [x] Native D3D11 renderer rebuilt and `MirrorDeck.NativeTests.exe` passed. `MirrorDeck.WindowTests` verified `Fit`/`Fill`/`Stretch`/`1:1` cycle, `ZoomSlider` sync, `RotateLeft`, and `ApplyToolbarPosition` vertical/horizontal docking.
+- [ ] During a live AirPlay stream, test Rotate Left/Right, Zoom slider drag + `%` reset, `Fit`/`Fill`/`Stretch`/`1:1`, Always on top, and switching **Viewer toolbar position** in Settings (Bottom, Top, Left, Right, Floating, Hidden).

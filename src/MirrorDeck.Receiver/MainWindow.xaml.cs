@@ -637,6 +637,7 @@ public partial class MainWindow : Window
 
         var player = new PlayerWindow(deviceId, deviceName, modeLabel, trustStore, settings.AudioVolume, settings.AudioMuted) { FullscreenHover = settings.FullscreenHover };
         player.UpdateHotkeys(new HotkeyRegistry(settings.Hotkeys));
+        player.ApplyToolbarPosition(settings.ToolbarPosition);
         bool Remembered() => trustStore.GetAll().Any(d => d.Mode == mode && d.DeviceId == deviceId);
         if (Remembered())
         {

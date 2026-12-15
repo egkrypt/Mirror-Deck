@@ -41,6 +41,7 @@ internal sealed partial class PlayerWindow : Window
 
     public event EventHandler<(int RotationDegrees, int FillMode, int ZoomPercent)>? ViewSettingsChanged;
     public event EventHandler<string>? ScreenshotRequested;
+    public event EventHandler? CleanFeedRequested;
     public event EventHandler<(bool Muted, float Volume)>? AudioChanged;
     public event EventHandler<AirPlayAudioRoute>? AirPlayAudioRouteChanged;
     public event EventHandler? DisconnectRequested;
@@ -100,7 +101,9 @@ internal sealed partial class PlayerWindow : Window
         overlay.FillModeToggled += (_, _) => ToggleFillMode();
         overlay.TopmostToggled += (_, _) => ToggleTopmost();
         overlay.RotateRequested += (_, _) => Rotate90();
+        overlay.RotateLeftRequested += (_, _) => RotateLeft();
         overlay.ScreenshotRequested += (_, _) => TriggerScreenshot();
+        overlay.CleanFeedRequested += (_, _) => CleanFeedRequested?.Invoke(this, EventArgs.Empty);
         overlay.AudioChanged += (_, a) => AudioChanged?.Invoke(this, a);
         overlay.AirPlayAudioRouteChanged += (_, route) => AirPlayAudioRouteChanged?.Invoke(this, route);
         overlay.DisconnectRequested += (_, _) =>
@@ -109,6 +112,7 @@ internal sealed partial class PlayerWindow : Window
             Close();
         };
         overlay.ZoomRequested += ChangeZoom;
+        overlay.ZoomSetRequested += SetZoom;
 
         KeyDown += OnPlayerKeyDown;
         overlay.KeyDown += OnPlayerKeyDown;
@@ -230,11 +234,21 @@ internal sealed partial class PlayerWindow : Window
 
     public void ToggleFillMode()
     {
-        fillMode = (fillMode + 1) % 3;
+        fillMode = (fillMode + 1) % 4;
         overlay.SetFillModeState(fillMode);
-        overlay.ShowToast(fillMode switch { 1 => "Fill · crop edges", 2 => "Stretch · match window", _ => "Fit · full picture" });
+        overlay.ShowToast(fillMode switch { 1 => "Fill · crop edges", 2 => "Stretch · match window", 3 => "1:1 · native pixels", _ => "Fit · full picture" });
         ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
     }
+
+    public void SetFillMode(int mode)
+    {
+        fillMode = Math.Clamp(mode, 0, 3);
+        overlay.SetFillModeState(fillMode);
+        ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
+    }
+
+    public void ApplyToolbarPosition(ToolbarPosition position) => overlay.ApplyToolbarPosition(position);
+    public void SetCleanFeedState(bool active) => overlay.SetCleanFeedState(active);
 
     public void RestoreView(DeviceView view)
     {
@@ -257,6 +271,16 @@ internal sealed partial class PlayerWindow : Window
     public void ChangeZoom(int delta)
     {
         zoomPercent = delta == 0 ? 100 : Math.Clamp(zoomPercent + delta, 50, 400);
+        overlay.SetZoom(zoomPercent);
+        overlay.ShowToast($"Zoom · {zoomPercent}%");
+        ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
+    }
+
+    public void SetZoom(int percent)
+    {
+        int clamped = Math.Clamp(percent, 50, 400);
+        if (clamped == zoomPercent) return;
+        zoomPercent = clamped;
         overlay.SetZoom(zoomPercent);
         overlay.ShowToast($"Zoom · {zoomPercent}%");
         ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
@@ -346,6 +370,16 @@ internal sealed partial class PlayerWindow : Window
     public void Rotate90()
     {
         rotationDegrees = (rotationDegrees + 90) % 360;
+        ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
+        if (!manuallySized && !isFullscreen && WindowState == WindowState.Normal)
+        {
+            AnimateToVideoAspect();
+        }
+    }
+
+    public void RotateLeft()
+    {
+        rotationDegrees = (rotationDegrees + 270) % 360;
         ViewSettingsChanged?.Invoke(this, (rotationDegrees, fillMode, zoomPercent));
         if (!manuallySized && !isFullscreen && WindowState == WindowState.Normal)
         {

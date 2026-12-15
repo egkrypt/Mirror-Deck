@@ -60,6 +60,12 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyHotkeysPreference(hotkeys));
     }
 
+    public async Task ApplyToolbarPosition(ToolbarPosition position)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyToolbarPositionPreference(position));
+    }
+
     public async Task UpdateAudioOnly(bool allowAudioOnly)
     {
         var window = await ready.Task;
@@ -274,6 +280,12 @@ public partial class MainWindow
     {
         settings.Hotkeys = new Dictionary<string, string>(hotkeys, StringComparer.Ordinal);
         activePlayer?.UpdateHotkeys(new HotkeyRegistry(settings.Hotkeys));
+    }
+
+    internal void ApplyToolbarPositionPreference(ToolbarPosition position)
+    {
+        settings.ToolbarPosition = position;
+        activePlayer?.ApplyToolbarPosition(position);
     }
 
     internal async Task UpdateAudioOnlyPreferenceAsync(bool allowAudioOnly)
