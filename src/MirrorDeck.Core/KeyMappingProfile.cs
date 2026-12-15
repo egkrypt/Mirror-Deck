@@ -18,7 +18,6 @@ public sealed record KeyMappingProfile(
     List<KeyMapBinding> Bindings)
 {
     public const int CurrentSchemaVersion = 1;
-    private static readonly Regex IdPattern = new("^[a-z0-9][a-z0-9_-]{0,47}$", RegexOptions.Compiled);
     private static readonly Regex PackagePattern = new("^[A-Za-z0-9._-]{1,128}$", RegexOptions.Compiled);
 
     public static readonly JsonSerializerOptions JsonOptions = new()
@@ -54,8 +53,8 @@ public sealed record KeyMappingProfile(
         var errors = new List<string>();
         if (SchemaVersion != CurrentSchemaVersion)
             errors.Add($"schemaVersion: expected {CurrentSchemaVersion}, got {SchemaVersion}.");
-        if (string.IsNullOrWhiteSpace(Id) || !IdPattern.IsMatch(Id))
-            errors.Add("id: must match ^[a-z0-9][a-z0-9_-]{0,47}$.");
+        if (!CustomizationFiles.ValidId(Id))
+            errors.Add("id: use 1–48 lowercase letters, digits, underscores or hyphens. Start with a letter or digit and avoid reserved filenames.");
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 64 || Name.Any(char.IsControl))
             errors.Add("name: required, 1-64 non-control characters.");
         if (!string.IsNullOrEmpty(AppPackage) && !PackagePattern.IsMatch(AppPackage))
@@ -134,7 +133,7 @@ public sealed class KeyMappingStore
         {
             try
             {
-                var (profile, errs) = KeyMappingProfile.ParseAndValidate(File.ReadAllText(file));
+                var (profile, errs) = KeyMappingProfile.ParseAndValidate(CustomizationFiles.Read(file));
                 if (profile != null && errs.Count == 0)
                     list.Add(profile);
             }
@@ -153,17 +152,12 @@ public sealed class KeyMappingStore
     {
         var errors = profile.Validate();
         if (errors.Count > 0) return errors;
-        Directory.CreateDirectory(KeyMapsDirectory);
-        string path = Path.Combine(KeyMapsDirectory, profile.Id + ".json");
-        string tmp = path + ".tmp";
-        File.WriteAllText(tmp, profile.Serialize());
-        File.Move(tmp, path, true);
-        return [];
+        return CustomizationFiles.Save(KeyMapsDirectory, profile.Id, profile.Serialize());
     }
 
     public bool Delete(string id)
     {
-        if (string.IsNullOrWhiteSpace(id)) return false;
+        if (!CustomizationFiles.ValidId(id)) return false;
         string path = Path.Combine(KeyMapsDirectory, id + ".json");
         if (!File.Exists(path)) return false;
         File.Delete(path);

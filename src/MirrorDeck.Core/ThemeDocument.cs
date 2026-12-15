@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 namespace MirrorDeck.Core;
 
@@ -68,7 +67,6 @@ public sealed record ThemeDocument(
     public const int CurrentSchemaVersion = 1;
     public const long MaxBackgroundImageBytes = 4 * 1024 * 1024;
 
-    private static readonly Regex IdPattern = new("^[a-z0-9][a-z0-9_-]{0,47}$", RegexOptions.Compiled);
     private static readonly HashSet<string> ValidBases = ["dark", "light"];
     private static readonly HashSet<string> ValidWeights = ["normal", "medium", "semibold", "bold"];
     private static readonly HashSet<string> ValidDensities = ["compact", "comfortable", "spacious"];
@@ -110,8 +108,8 @@ public sealed record ThemeDocument(
         var errors = new List<string>();
         if (SchemaVersion != CurrentSchemaVersion)
             errors.Add($"schemaVersion: expected {CurrentSchemaVersion}, got {SchemaVersion}.");
-        if (string.IsNullOrWhiteSpace(Id) || !IdPattern.IsMatch(Id))
-            errors.Add("id: must match ^[a-z0-9][a-z0-9_-]{0,47}$.");
+        if (!CustomizationFiles.ValidId(Id))
+            errors.Add("id: use 1–48 lowercase letters, digits, underscores or hyphens. Start with a letter or digit and avoid reserved filenames.");
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 64 || Name.Any(char.IsControl))
             errors.Add("name: required, 1-64 chars with no control characters.");
         if (string.IsNullOrWhiteSpace(Author) || Author.Length > 64 || Author.Any(char.IsControl))
@@ -230,6 +228,13 @@ public sealed record ThemeDocument(
             return "invalid path length or control character.";
         if (trimmed.Contains("://", StringComparison.Ordinal) || trimmed.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
             return "remote or data URLs are not allowed; use a local file path.";
+        // Check syntax before any filesystem call. Windows also accepts forward
+        // slashes in UNC and device paths. A drive letter is the only valid colon.
+        string normalized = trimmed.Replace('\\', '/');
+        if (normalized.StartsWith("//", StringComparison.Ordinal) ||
+            normalized.Contains(':') && !(normalized.Length > 3 && char.IsAsciiLetter(normalized[0]) &&
+                normalized[1] == ':' && normalized[2] == '/' && !normalized.AsSpan(2).Contains(':')))
+            return "use a local image, without a network share, device path or URI.";
         if (trimmed.Contains("..", StringComparison.Ordinal))
             return "relative parent traversal '..' is not allowed.";
         string ext = Path.GetExtension(trimmed).ToLowerInvariant();
@@ -244,8 +249,23 @@ public sealed record ThemeDocument(
             return false;
         try
         {
-            var info = new FileInfo(path.Trim());
-            return info.Exists && info.Length > 0 && info.Length <= MaxBackgroundImageBytes;
+            string full = Path.GetFullPath(path.Trim());
+            if (OperatingSystem.IsWindows())
+            {
+                string? root = Path.GetPathRoot(full);
+                if (root == null || root.StartsWith('\\') ||
+                    new DriveInfo(root).DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Ram))
+                    return false;
+            }
+            // Walk from the root so a linked parent is rejected before reading its children.
+            var info = new FileInfo(full);
+            var directories = new Stack<DirectoryInfo>();
+            for (var parent = info.Directory; parent != null; parent = parent.Parent)
+                directories.Push(parent);
+            foreach (var dir in directories)
+                if ((dir.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+            return info.Exists && (info.Attributes & FileAttributes.ReparsePoint) == 0 &&
+                info.Length is > 0 and <= MaxBackgroundImageBytes;
         }
         catch
         {

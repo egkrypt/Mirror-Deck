@@ -45,6 +45,13 @@ static class CustomizeTests
         var (_, travErrs) = ThemeDocument.ParseAndValidate(traversalImg.Serialize());
         Check(travErrs.Any(e => e.Contains("backgroundImage", StringComparison.Ordinal)));
 
+        // Validate these strings without resolving or accessing any network location.
+        foreach (string path in new[] { @"\\host\share\a.png", "//host/share/a.png", @"\/host\share\a.png",
+            @"\\?\C:\image.png", "file:/tmp/image.png", "drive:relative.jpg", @"C:\test.png:extra.jpg" })
+            Check(ThemeDocument.ValidateBackgroundImagePath(path) != null);
+        Check(ThemeDocument.ValidateBackgroundImagePath(@"C:\Pictures\test.png") == null);
+        Check(ThemeDocument.ValidateBackgroundImagePath("/home/user/test.jpg") == null);
+
         var badShape = parsed with { Shape = new ThemeDocumentShape(99, 1) };
         var (_, shapeErrs) = ThemeDocument.ParseAndValidate(badShape.Serialize());
         Check(shapeErrs.Any(e => e.Contains("shape.cornerRadius", StringComparison.Ordinal)));
@@ -56,6 +63,8 @@ static class CustomizeTests
             File.WriteAllBytes(tmp, [137, 80, 78, 71, 13, 10, 26, 10]);
             Check(ThemeDocument.ValidateBackgroundImageFile(tmp));
             Check(!ThemeDocument.ValidateBackgroundImageFile(tmp + ".missing"));
+            File.WriteAllBytes(tmp, new byte[ThemeDocument.MaxBackgroundImageBytes + 1]);
+            Check(!ThemeDocument.ValidateBackgroundImageFile(tmp));
         }
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
     }
@@ -146,6 +155,24 @@ static class CustomizeTests
             var (biOk, biErrs) = store.SaveTheme(builtIn);
             Check(!biOk && biErrs.Any(e => e.Contains("read-only")));
             Check(!store.DeleteTheme("default") && !store.DeleteLayout("default"));
+
+            var maps = new KeyMappingStore(dir.FullName);
+            Directory.CreateDirectory(maps.KeyMapsDirectory);
+            Directory.CreateDirectory(store.ThemesDirectory);
+            Directory.CreateDirectory(store.LayoutsDirectory);
+            var untouched = Path.Combine(dir.FullName, "outside.json");
+            File.WriteAllText(untouched, "{}");
+            foreach (var id in new[] { "../outside", @"..\outside", "invalid\n", "aux", "com1" })
+            {
+                Check(!store.DeleteTheme(id) && !store.DeleteLayout(id) && !maps.Delete(id));
+                Check(!store.SaveTheme(builtIn with { Id = id }).Ok);
+                Check(!store.SaveLayout(CustomizePresets.BuiltInLayouts[0] with { Id = id }).Ok);
+            }
+            Check(File.ReadAllText(untouched) == "{}");
+            Check(CustomizePresets.MakeUniqueId("aux", new HashSet<string>()) == "custom-aux");
+            var blocked = new CustomizeStore(untouched);
+            Check(!blocked.SaveTheme(builtIn with { Id = "blocked" }).Ok);
+            Check(!blocked.SaveLayout(CustomizePresets.BuiltInLayouts[0] with { Id = "blocked" }).Ok);
 
             // Save, resolve, rename, and delete custom theme
             var customTheme = CustomizePresets.DuplicateTheme(builtIn, "night-purple", "Night Purple");

@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 namespace MirrorDeck.Core;
 
@@ -27,7 +26,6 @@ public sealed record LayoutDocument(
 {
     public const int CurrentSchemaVersion = 1;
 
-    private static readonly Regex IdPattern = new("^[a-z0-9][a-z0-9_-]{0,47}$", RegexOptions.Compiled);
     private static readonly HashSet<string> ValidSidebarPositions = ["left", "right", "hidden"];
     private static readonly HashSet<string> ValidDeviceListStyles = ["list", "cards", "grid"];
     private static readonly HashSet<string> ValidSectionIds = ["receivers", "devices", "quickActions", "recentDevices"];
@@ -69,8 +67,8 @@ public sealed record LayoutDocument(
         var errors = new List<string>();
         if (SchemaVersion != CurrentSchemaVersion)
             errors.Add($"schemaVersion: expected {CurrentSchemaVersion}, got {SchemaVersion}.");
-        if (string.IsNullOrWhiteSpace(Id) || !IdPattern.IsMatch(Id))
-            errors.Add("id: must match ^[a-z0-9][a-z0-9_-]{0,47}$.");
+        if (!CustomizationFiles.ValidId(Id))
+            errors.Add("id: use 1–48 lowercase letters, digits, underscores or hyphens. Start with a letter or digit and avoid reserved filenames.");
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 64 || Name.Any(char.IsControl))
             errors.Add("name: required, 1-64 chars with no control characters.");
         if (string.IsNullOrWhiteSpace(Author) || Author.Length > 64 || Author.Any(char.IsControl))

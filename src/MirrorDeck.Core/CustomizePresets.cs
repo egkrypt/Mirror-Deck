@@ -182,6 +182,7 @@ public static partial class CustomizePresets
         if (string.IsNullOrEmpty(slug) || !char.IsLetterOrDigit(slug[0]))
             slug = "custom-" + slug.TrimStart('-', '_');
         if (slug.Length > 40) slug = slug[..40];
+        if (!CustomizationFiles.ValidId(slug)) slug = "custom-" + slug;
         string candidate = slug;
         int i = 2;
         while (taken.Contains(candidate))

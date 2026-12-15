@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 22:16 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: f77dbff build(release): prepare 1.2.0-beta.1 packages, version checks and release notes (before this entry)
+Last updated: 2026-12-15 22:19 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 58b36fd fix(media): make recording and screenshot filenames portable across Linux and Windows (before this entry)
 
 ## Resume here
-- Current task: D3 — hosted build fixes — PARTIAL
-- Exact next step: Recheck the GitHub Actions matrix on the latest push. Review theme image validation and customization IDs in parallel with CI.
+- Current task: D3 — hosted package verification — PARTIAL
+- Exact next step: Follow the newest CI jobs for dev/1.2-beta after the C5 fix. Check the Windows package stage and review any failures by job. Run a final local preview and the hardware checklist with the owner.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -157,6 +157,10 @@ gh run list --workflow ci.yml --event workflow_dispatch --limit 5
 The workflow creates a draft prerelease only after the tagged builds, smoke tests, six-file inventory, SHA-256 checks and attestations succeed. Inspect the exact run with `gh run watch <run-id> --exit-status`. Test the actual installer in a clean Windows environment and review the draft assets, signing and Linux behavior with the owner. Never publish failed builds. The owner can publish the reviewed prerelease from GitHub. Do not move tags or replace assets.
 
 ## Session log (newest first)
+### 2026-12-15 22:19 — Codex
+- Did: Reviewed C5 imports and profile deletion. Added shared validation before profile save or delete, reserved-name checks, bounded JSON reads, unique temporary files and friendly errors. The image loader now rejects network and device path syntax before file access and skips Windows mapped network drives and linked paths. Updated schemas and sharing notes. Ordinary paths on network-mounted Linux directories are still possible.
+- Verified how: Solution Release build, Core and App tests and Wiki schema checks passed. Regression checks cover network syntax without making a network request, invalid IDs, file preservation, size limits and write errors. GitHub Ubuntu CI at 58b36fd also passed the earlier media filename fix, all Linux packages and Xvfb smoke. It uploaded packages-Linux. See the checklist.
+- Not done / left: Latest hosted matrix and real-device testing remain pending. No release action taken.
 ### 2026-12-15 22:16 — Codex
 - Did: [Ubuntu Core tests](https://github.com/egkrypt/Mirror-Deck/actions/runs/49624706497/job/152829211472) failed at MediaPathsTests line 14. The system invalid-character list differs on Linux. MediaPaths now applies portable naming rules, preserves Unicode at the length limit, uses invariant timestamps and resolves platform folders even before creation.
 - Verified how: Windows build, Core and App tests passed after the fix. Separately a fresh GitHub clone at f77dbff passed solution build, Core, App, Windows managed tests, metadata and Wiki checks using the local SDK and NuGet cache. See artifacts/1.2/clean-f77dbff.log.

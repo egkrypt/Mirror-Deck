@@ -13,6 +13,8 @@
 
 ### Fixed
 
+- Customization files reject invalid and reserved filenames. Background images reject Windows network paths. Failed saves now report permission and space errors.
+
 - Screenshots and recordings use filenames that work on both Linux and Windows. Device names are shortened without splitting an emoji surrogate pair.
 
 - AirPlay starts and stops in the Windows desktop without replacing the main window. A second launch forwards the requested action. The receiver reports listening and discovery states.

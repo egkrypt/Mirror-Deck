@@ -86,13 +86,9 @@ public sealed class CustomizeStore
 
         lock (gate)
         {
-            Directory.CreateDirectory(ThemesDirectory);
-            string path = Path.Combine(ThemesDirectory, doc.Id + ".json");
-            string temp = path + ".tmp";
-            File.WriteAllText(temp, doc.Serialize());
-            File.Move(temp, path, overwrite: true);
+            errors = CustomizationFiles.Save(ThemesDirectory, doc.Id, doc.Serialize());
+            return (errors.Count == 0, errors);
         }
-        return (true, []);
     }
 
     public (bool Ok, IReadOnlyList<string> Errors) SaveLayout(LayoutDocument doc)
@@ -104,18 +100,14 @@ public sealed class CustomizeStore
 
         lock (gate)
         {
-            Directory.CreateDirectory(LayoutsDirectory);
-            string path = Path.Combine(LayoutsDirectory, doc.Id + ".json");
-            string temp = path + ".tmp";
-            File.WriteAllText(temp, doc.Serialize());
-            File.Move(temp, path, overwrite: true);
+            errors = CustomizationFiles.Save(LayoutsDirectory, doc.Id, doc.Serialize());
+            return (errors.Count == 0, errors);
         }
-        return (true, []);
     }
 
     public bool DeleteTheme(string id)
     {
-        if (CustomizePresets.IsBuiltInThemeId(id)) return false;
+        if (!CustomizationFiles.ValidId(id) || CustomizePresets.IsBuiltInThemeId(id)) return false;
         lock (gate)
         {
             if (!Directory.Exists(ThemesDirectory)) return false;
@@ -123,7 +115,7 @@ public sealed class CustomizeStore
             {
                 try
                 {
-                    var (doc, _) = ThemeDocument.ParseAndValidate(File.ReadAllText(file));
+                    var (doc, _) = ThemeDocument.ParseAndValidate(CustomizationFiles.Read(file));
                     if (doc != null && string.Equals(doc.Id, id, StringComparison.OrdinalIgnoreCase))
                     {
                         File.Delete(file);
@@ -140,7 +132,7 @@ public sealed class CustomizeStore
 
     public bool DeleteLayout(string id)
     {
-        if (CustomizePresets.IsBuiltInLayoutId(id)) return false;
+        if (!CustomizationFiles.ValidId(id) || CustomizePresets.IsBuiltInLayoutId(id)) return false;
         lock (gate)
         {
             if (!Directory.Exists(LayoutsDirectory)) return false;
@@ -148,7 +140,7 @@ public sealed class CustomizeStore
             {
                 try
                 {
-                    var (doc, _) = LayoutDocument.ParseAndValidate(File.ReadAllText(file));
+                    var (doc, _) = LayoutDocument.ParseAndValidate(CustomizationFiles.Read(file));
                     if (doc != null && string.Equals(doc.Id, id, StringComparison.OrdinalIgnoreCase))
                     {
                         File.Delete(file);
@@ -201,7 +193,7 @@ public sealed class CustomizeStore
                     diagnostics.Add(new("theme", Path.GetFileName(file), [$"File exceeds {MaxFileBytes / 1024} KiB size limit."]));
                     continue;
                 }
-                var (doc, errs) = ThemeDocument.ParseAndValidate(File.ReadAllText(file));
+                var (doc, errs) = ThemeDocument.ParseAndValidate(CustomizationFiles.Read(file));
                 if (doc == null)
                 {
                     diagnostics.Add(new("theme", Path.GetFileName(file), errs));
@@ -238,7 +230,7 @@ public sealed class CustomizeStore
                     diagnostics.Add(new("layout", Path.GetFileName(file), [$"File exceeds {MaxFileBytes / 1024} KiB size limit."]));
                     continue;
                 }
-                var (doc, errs) = LayoutDocument.ParseAndValidate(File.ReadAllText(file));
+                var (doc, errs) = LayoutDocument.ParseAndValidate(CustomizationFiles.Read(file));
                 if (doc == null)
                 {
                     diagnostics.Add(new("layout", Path.GetFileName(file), errs));
@@ -278,7 +270,7 @@ public sealed class CustomizeStore
             if (!info.Exists) return (null, ["File does not exist."]);
             if (info.Length > MaxFileBytes) return (null, [$"File exceeds {MaxFileBytes / 1024} KiB size limit."]);
 
-            var (doc, errs) = ThemeDocument.ParseAndValidate(File.ReadAllText(sourcePath));
+            var (doc, errs) = ThemeDocument.ParseAndValidate(CustomizationFiles.Read(sourcePath));
             if (doc == null) return (null, errs);
 
             var taken = LoadAllThemes().Select(t => t.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -303,7 +295,7 @@ public sealed class CustomizeStore
             if (!info.Exists) return (null, ["File does not exist."]);
             if (info.Length > MaxFileBytes) return (null, [$"File exceeds {MaxFileBytes / 1024} KiB size limit."]);
 
-            var (doc, errs) = LayoutDocument.ParseAndValidate(File.ReadAllText(sourcePath));
+            var (doc, errs) = LayoutDocument.ParseAndValidate(CustomizationFiles.Read(sourcePath));
             if (doc == null) return (null, errs);
 
             var taken = LoadAllLayouts().Select(l => l.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);

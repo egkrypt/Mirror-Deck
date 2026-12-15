@@ -14,3 +14,5 @@ Click **Customize → Open folder** to jump straight there.
 - Imports larger than `256 KiB` are rejected.
 - Remote `http://` or `https://` `backgroundImage` URLs and `..` path traversal sequences are rejected.
 - Files modified externally while Mirror Deck is running trigger a debounced `FileSystemWatcher` hot-reload automatically.
+- Use a local, unlinked background image of at most 4 MiB. Windows network shares, mapped network drives, device paths and links are blocked. Remove personal file paths before exporting. On Linux, keep your files off network-mounted folders.
+- A theme, layout or keymap ID is a filename stem. Use lowercase letters, numbers, underscores or hyphens. Start with a letter or number and avoid reserved Windows names such as CON and AUX. If an old customization uses a reserved ID, duplicate it under a new ID.
