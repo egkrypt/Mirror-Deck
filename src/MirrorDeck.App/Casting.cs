@@ -410,6 +410,7 @@ public sealed partial class Shell
             Header = T("ShowMore"), HorizontalAlignment = HorizontalAlignment.Stretch,
             Content = Stack(audio, audioMode, clipboardSyncBox, turnScreenOffBox, stayAwakeBox,
                 cameraModeBox, cameraPanel,
+                ActionButton(T("VirtualCameraGuideBtn"), () => Details(T("VirtualCameraGuideTitle"), Label(T("VirtualCameraGuideBody")))),
                 newDisplayBox, newDisplaySpecBox,
                 startAppRow,
                 Split(Label(T("SessionQualityLabel")), sessionQuality),

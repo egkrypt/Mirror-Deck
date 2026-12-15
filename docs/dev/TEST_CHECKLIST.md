@@ -234,3 +234,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `CameraTests` verified `AndroidCameraTools.ParseCameras`, size validation, and `--video-source=camera` / `--camera-facing` / `--camera-size` / `--camera-fps` / `--no-control` `CastRequest` flags. Release build (0 warnings), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.
 - [ ] Connect an Android 12+ phone, open **Show more → Camera mode**, click **Scan cameras**, test Front/Back facing & resolutions, and verify smooth camera stream playback (plus Clean Feed if streaming).
+
+## W2
+
+- [x] Documented Windows 11 `MFCreateVirtualCamera` vs OBS Virtual Camera + Clean Feed in [virtual-camera research](research/virtual-camera.md) and added the in-app webcam setup guide drawer (`Casting.cs`).
+- [ ] Capture an active `Mirror Deck Clean Feed – <device>` window in OBS Studio, click **Start Virtual Camera**, and verify it renders correctly in Zoom, Microsoft Teams, or Discord.

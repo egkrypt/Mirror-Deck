@@ -463,5 +463,8 @@
   "CameraFacingBack": "Back camera",
   "CameraFacingExternal": "External camera",
   "CameraSizeLabel": "Camera resolution",
-  "CameraSizeAuto": "Auto (camera default)"
+  "CameraSizeAuto": "Auto (camera default)",
+  "VirtualCameraGuideBtn": "Use as webcam (Zoom / Teams / Discord)",
+  "VirtualCameraGuideTitle": "Virtual camera & webcam setup",
+  "VirtualCameraGuideBody": "Supported via Clean Feed + OBS Virtual Camera on Windows 10 (19041+), Windows 11, and Linux (with v4l2loopback). Native Windows MFCreateVirtualCamera requires Windows 11 (22000+) with HKLM COM media source registration and is documented in docs/dev/research/virtual-camera.md.\n\n1. Enable Camera mode (Android 12+) or Clean feed mode.\n2. Open OBS Studio → Add Window Capture targeting 'Mirror Deck Clean Feed – <device>'.\n3. Click Start Virtual Camera in OBS, then pick 'OBS Virtual Camera' in Zoom, Teams, or Discord."
 }

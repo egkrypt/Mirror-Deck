@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:42 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 8f23334 feat(android): add visual keyboard-to-touch key mapping editor and per-app JSON profiles
+Last updated: 2026-12-15 20:46 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: faf388b feat(camera): add Android camera mirroring mode with camera and size selection
 
 ## Resume here
-- Current task: W2 — Virtual camera evaluation (`MFCreateVirtualCamera` vs OBS Virtual Camera + Clean Feed) — NOT STARTED
-- Exact next step: Write `docs/dev/research/virtual-camera.md` with clear Windows version matrix & OBS Clean Feed webcam instructions, add "Use as webcam (Zoom / Teams / Discord)" guide button + strings in `Casting.cs`/`Strings.json`, update `HANDOFF.md` + `TEST_CHECKLIST.md`, verify, commit & push.
+- Current task: X1 — Evaluate AirPlay HLS/video casting support in bundled UxPlay 1.74 — NOT STARTED
+- Exact next step: Document verified findings on UxPlay 1.74 `-hls` / GStreamer-free native build in `docs/dev/research/airplay-video-hls.md`, update `HANDOFF.md` (`X1` -> `DEFERRED`) + `TEST_CHECKLIST.md`, commit & push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -91,7 +91,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | N6 | Virtual display | DONE (not tested on real device) | AndroidExtras.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Validated `--new-display` (default or `WxH`/`WxH/dpi`) and `--start-app` options under Android Show more expander; physical Android 12+ virtual display test pending. |
 | N7 | Key mapping | DONE (not tested on real device) | KeyMappingProfile.cs, SettingsStore.cs, Discovery.cs, KeyMapEditor.cs, AndroidViewer.cs, Casting.cs, Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Off-by-default keyboard-to-touch JSON profiles, game-ban warning banner, visual placement canvas, and `adb shell input tap` dispatch during embedded control mode; live game/app test pending. |
 | W1 | Android camera | DONE (not tested on real device) | AndroidExtras.cs, Casting.cs (Core + App), Discovery.cs, Sessions.cs, Shell.cs, Strings.json, CameraTests.cs. Android 12+ camera mirroring (`--video-source=camera`), `--list-cameras` discovery, facing/size selection, and automatic `--no-control` isolation; real Android 12+ phone camera test pending. |
-| W2 | Virtual camera | NOT STARTED | |
+| W2 | Virtual camera | DONE (not tested on real device) | docs/dev/research/virtual-camera.md, Casting.cs, Strings.json. Evaluated Win11 `MFCreateVirtualCamera` (22000+ COM FrameServer constraint) vs OBS Virtual Camera + Clean Feed route (Win10 19041+ / Win11 / Linux) and added in-app webcam setup guide; OBS + Zoom/Teams/Discord check pending. |
 | X1 | AirPlay video | NOT STARTED | |
 | Z1 | Cast research | NOT STARTED | |
 | Z2 | Miracast | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:46 — Gemini
+- Did: Completed W2 virtual camera evaluation (`docs/dev/research/virtual-camera.md` comparing Windows 11 `MFCreateVirtualCamera` against the cross-version Clean Feed + OBS Virtual Camera route, plus an in-app **Use as webcam (Zoom / Teams / Discord)** setup guide drawer in `Casting.cs`/`Strings.json`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, and `linux-x64` cross-publish checked cleanly.
+- Not done / left: Capturing a live `Mirror Deck Clean Feed – <device>` window in OBS Studio and confirming **OBS Virtual Camera** output in Zoom/Teams/Discord remains in `TEST_CHECKLIST.md`. Next task is X1.
 ### 2026-12-15 20:42 — Gemini
 - Did: Implemented W1 Android camera mode (`CameraOption` & `AndroidCameraTools` in `AndroidExtras.cs`, `CastRequest.CameraMode`/`CameraId`/`CameraFacing`/`CameraSize`/`CameraFps` in `Core/Casting.cs`, `Discovery.ListCamerasAsync`, Android Camera Mode controls & camera scanner in `App/Casting.cs`/`Sessions.cs`/`Shell.cs`/`Strings.json`, and `CameraTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including `CameraTests`), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish all passed.
