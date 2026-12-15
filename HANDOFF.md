@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:54 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: f5d45a8 docs(airplay): document UxPlay 1.74 HLS video support and GStreamer-free build constraints
+Last updated: 2026-12-15 20:58 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 5914ff1 docs(research): document Google Cast receiver authentication constraints (Z1)
 
 ## Resume here
-- Current task: Z2 — Windows Miracast (`Windows.Media.Miracast`) evaluation — NOT STARTED
-- Exact next step: Document `src/MirrorDeck.Miracast/MiracastController.cs` capability, conflict, and MSIX package identity (`0x80073D54`) constraints in `docs/dev/research/miracast.md`, update `HANDOFF.md`, commit & push.
+- Current task: Z3 — Rooted Android `FLAG_SECURE` opt-in research — NOT STARTED
+- Exact next step: Write `docs/dev/research/android-secure-windows.md` covering Android 12+ `FLAG_SECURE` / `SurfaceControl` behavior, no-DRM-bypass policy, and security tradeoffs; update `HANDOFF.md`, commit & push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -94,7 +94,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | W2 | Virtual camera | DONE (not tested on real device) | docs/dev/research/virtual-camera.md, Casting.cs, Strings.json. Evaluated Win11 `MFCreateVirtualCamera` (22000+ COM FrameServer constraint) vs OBS Virtual Camera + Clean Feed route (Win10 19041+ / Win11 / Linux) and added in-app webcam setup guide; OBS + Zoom/Teams/Discord check pending. |
 | X1 | AirPlay video | DEFERRED | docs/dev/research/airplay-video-hls.md. UxPlay 1.74 `-hls` relies on GStreamer `playbin`; Mirror Deck intentionally builds without GStreamer (FFmpeg 7.1 LGPL + D3D11VA) and sets AirPlay feature bit 0 off. Screen Mirroring and Audio-Only AirPlay remain supported. |
 | Z1 | Cast research | DONE (not implemented) | docs/dev/research/google-cast.md. Official Google Cast senders require Cast Root CA TLS attestation (`tp.deviceauth`); deferred to avoid unauthorized certificate spoofing. |
-| Z2 | Miracast | NOT STARTED | |
+| Z2 | Miracast | DONE (not tested on real device) | src/MirrorDeck.Miracast/MiracastController.cs, docs/dev/research/miracast.md. Evaluated `Windows.Media.Miracast.MiracastReceiver` capability probe, Windows Wireless Display conflict detection, and `0x80073D54` package identity behavior; physical Miracast Wi-Fi hardware test pending. |
 | Z3 | Secure screens | NOT STARTED | |
 | Z4 | Audio return research | NOT STARTED | |
 | D1 | Features | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:58 — Gemini
+- Did: Completed Z2 Windows `MiracastReceiver` evaluation grounded in `src/MirrorDeck.Miracast/MiracastController.cs` (`InspectCapability`, `RunSessionDiagnosticAsync`, `SharedD3DSurface`, and Windows Wireless Display conflict/MSIX constraints) in `docs/dev/research/miracast.md`.
+- Verified how: Inspected `MiracastController.cs` and verified existing integration compiles cleanly (`MirrorDeck.Miracast.dll` in Release builds).
+- Not done / left: End-to-end Smart View casting test on physical Wi-Fi Direct / Miracast hardware remains in `TEST_CHECKLIST.md`. Next task is Z3.
 ### 2026-12-15 20:54 — Gemini
 - Did: Completed Z1 Google Cast receiver research spike (`docs/dev/research/google-cast.md`) documenting mDNS discovery, `CastV2` `tp.deviceauth` attestation requirements, and why unmodified Android/Chrome Cast senders reject unsigned receivers.
 - Verified how: Architecture/protocol review; no code changes required.
