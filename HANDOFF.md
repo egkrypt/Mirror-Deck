@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 20:46 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: faf388b feat(camera): add Android camera mirroring mode with camera and size selection
+Last updated: 2026-12-15 20:50 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 37ab3f1 docs(camera): evaluate MFCreateVirtualCamera and add OBS Virtual Camera webcam guide
 
 ## Resume here
-- Current task: X1 — Evaluate AirPlay HLS/video casting support in bundled UxPlay 1.74 — NOT STARTED
-- Exact next step: Document verified findings on UxPlay 1.74 `-hls` / GStreamer-free native build in `docs/dev/research/airplay-video-hls.md`, update `HANDOFF.md` (`X1` -> `DEFERRED`) + `TEST_CHECKLIST.md`, commit & push.
+- Current task: Z1–Z4 — Research spikes (Google Cast, Miracast, Secure Windows, PC Audio → Phone) — NOT STARTED
+- Exact next step: Write `docs/dev/research/google-cast.md` (Z1), `miracast.md` (Z2), `android-secure-windows.md` (Z3), and `pc-audio-to-phone.md` (Z4), committing and updating `HANDOFF.md` after each spike.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -92,7 +92,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | N7 | Key mapping | DONE (not tested on real device) | KeyMappingProfile.cs, SettingsStore.cs, Discovery.cs, KeyMapEditor.cs, AndroidViewer.cs, Casting.cs, Sessions.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Off-by-default keyboard-to-touch JSON profiles, game-ban warning banner, visual placement canvas, and `adb shell input tap` dispatch during embedded control mode; live game/app test pending. |
 | W1 | Android camera | DONE (not tested on real device) | AndroidExtras.cs, Casting.cs (Core + App), Discovery.cs, Sessions.cs, Shell.cs, Strings.json, CameraTests.cs. Android 12+ camera mirroring (`--video-source=camera`), `--list-cameras` discovery, facing/size selection, and automatic `--no-control` isolation; real Android 12+ phone camera test pending. |
 | W2 | Virtual camera | DONE (not tested on real device) | docs/dev/research/virtual-camera.md, Casting.cs, Strings.json. Evaluated Win11 `MFCreateVirtualCamera` (22000+ COM FrameServer constraint) vs OBS Virtual Camera + Clean Feed route (Win10 19041+ / Win11 / Linux) and added in-app webcam setup guide; OBS + Zoom/Teams/Discord check pending. |
-| X1 | AirPlay video | NOT STARTED | |
+| X1 | AirPlay video | DEFERRED | docs/dev/research/airplay-video-hls.md. UxPlay 1.74 `-hls` relies on GStreamer `playbin`; Mirror Deck intentionally builds without GStreamer (FFmpeg 7.1 LGPL + D3D11VA) and sets AirPlay feature bit 0 off. Screen Mirroring and Audio-Only AirPlay remain supported. |
 | Z1 | Cast research | NOT STARTED | |
 | Z2 | Miracast | NOT STARTED | |
 | Z3 | Secure screens | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 20:50 — Gemini
+- Did: Evaluated X1 AirPlay HLS/video casting across `.deps/UxPlay/uxplay.cpp`, `.deps/UxPlay/lib/raop_handlers.h`, `src/MirrorDeck.Native/CMakeLists.txt`, and `src/MirrorDeck.Native/airplay/airplay_receiver.cpp`, and documented findings in `docs/dev/research/airplay-video-hls.md` (`DEFERRED` for 1.2.0-beta.1 to keep GStreamer out of the build).
+- Verified how: Inspected native build & UxPlay symbols directly; no C#/C++ code changed.
+- Not done / left: Future milestone would implement FFmpeg `libavformat` HLS playback if non-mirror URL casting is prioritized. Next task is Z1.
 ### 2026-12-15 20:46 — Gemini
 - Did: Completed W2 virtual camera evaluation (`docs/dev/research/virtual-camera.md` comparing Windows 11 `MFCreateVirtualCamera` against the cross-version Clean Feed + OBS Virtual Camera route, plus an in-app **Use as webcam (Zoom / Teams / Discord)** setup guide drawer in `Casting.cs`/`Strings.json`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, and `linux-x64` cross-publish checked cleanly.
