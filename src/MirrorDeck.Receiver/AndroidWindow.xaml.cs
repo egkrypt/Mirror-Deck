@@ -16,7 +16,9 @@ internal partial class AndroidWindow : Window
     public string? PreferredId { get; init; }
     private readonly AndroidTools tools;
     private readonly CancellationTokenSource lifetime = new();
-    private Process? session;
+    internal SessionManager Sessions { get; init; } = new();
+    private Session<Process>? cast;
+    private Process? session => cast?.Window;
     private bool controlling;
     private string? moviePath;
     private readonly string preferencesPath;
@@ -158,10 +160,16 @@ internal partial class AndroidWindow : Window
                 $"Android-{DateTime.Now:yyyyMMdd-HHmmss-fff}.mp4");
             SaveMovie.IsChecked = false;
         }
-        var worker = await tools.StartAsync(d, controlling, preferences.Pinned, moviePath, lifetime.Token);
+        var run = Sessions.TryStart<Process>(d.LocalId, SessionKind.Android, d.Model,
+            new SessionOptions(Control: controlling), moviePath != null);
+        if (run == null) { Status.Text = "Disconnect the current device first."; return; }
+        cast = run;
+        Process worker;
+        try { worker = await tools.StartAsync(d, controlling, preferences.Pinned, moviePath, lifetime.Token); }
+        catch { Disconnect(); throw; }
         controlLifetime = new CancellationTokenSource();
-        session = worker;
-        if (closed) { Disconnect(); return; }
+        run.Window = worker;
+        if (closed) { cast = run; Disconnect(); worker.Dispose(); return; }
         _ = ObserveAsync(worker, d);
     });
 
@@ -175,6 +183,7 @@ internal partial class AndroidWindow : Window
                 if (worker.MainWindowHandle != 0)
                 {
                     ApplyViewer();
+                    cast?.Connected();
                     ActiveId = target.LocalId;
                     Connected?.Invoke(target, Remember.IsChecked == true);
                     Remember.IsChecked = false;
@@ -205,7 +214,8 @@ internal partial class AndroidWindow : Window
         controlLifetime = null;
         controlling = false;
         var worker = session;
-        session = null;
+        cast?.Dispose();
+        cast = null;
         if (worker != null && !worker.HasExited)
         {
             try { if (!worker.CloseMainWindow() || !worker.WaitForExit(3000)) worker.Kill(); }

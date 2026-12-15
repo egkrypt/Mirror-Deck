@@ -23,6 +23,7 @@ try
 finally { folder.Delete(true); }
 Console.WriteLine("Core migration, discovery, ordering and presets passed.");
 
+SessionTests.Run();
 await CastTests.Run();
 
 Release[] releases = [

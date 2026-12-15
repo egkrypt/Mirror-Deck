@@ -13,7 +13,7 @@ public sealed class DesktopReceiver
     private readonly TaskCompletionSource finished = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public event Action<string, string?>? Changed;
 
-    public DesktopReceiver(AppSettings settings, string path, bool loopback = false, TrustStore? sharedTrust = null)
+    public DesktopReceiver(AppSettings settings, string path, bool loopback = false, TrustStore? sharedTrust = null, SessionManager? sessions = null)
     {
         var thread = new Thread(() =>
         {
@@ -22,7 +22,7 @@ public sealed class DesktopReceiver
                 var app = new App { Embedded = true, ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.InitializeComponent();
                 ThemeManager.ApplyToApp(settings.Theme);
-                var window = new MainWindow(new SettingsStore(path), settings, true, true, sharedTrust);
+                var window = new MainWindow(new SettingsStore(path), settings, true, true, sharedTrust, sessions);
                 window.InitializeDesktop((state, detail) => Changed?.Invoke(state, detail), loopback);
                 ready.SetResult(window);
                 app.Run();
@@ -105,10 +105,7 @@ public partial class MainWindow
                     response?.TrySetResult(ev.Active);
                 }
                 break;
-            case "SessionStarted" when settings.AirPlayEnabled:
-                Publish("Connected", ev.DeviceName);
-                break;
-            case "SessionEnded" when listening:
+            case "SessionEnded" when listening && (activeMode != ReceiverMode.AirPlay || activeId == (ev.DeviceId ?? "")):
                 Publish("Ready", settings.DisplayName);
                 break;
             case "EngineCrashed":

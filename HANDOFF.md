@@ -1,11 +1,31 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 17:35 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: a4a9c5a docs: record 1.2 clean clone checks and device acceptance handoff (before this entry)
+Last updated: 2026-12-15 17:41 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 0766ad8 docs: resume the session manager from the verified 1.2 checkpoint (before this entry)
 
 ## Resume here
-- Current task: A1 — session manager — NOT STARTED
-- Exact next step: Read Shell.RunSession in src/MirrorDeck.App/Sessions.cs and MainWindow.OpenLivePlayerAsync in src/MirrorDeck.Receiver. Share a session registry, guard delayed callbacks from previous connections and test duplicate IDs. Leave B2/B3 hardware checks open.
+- Current task: A2 — versioned settings — NOT STARTED
+- Exact next step: In src/MirrorDeck.Core/SettingsStore.cs add a v2 per-device section while preserving global and unknown legacy values. Test migration, device removal and reconnect with temporary data. Keep trust and control permissions out of preferences.
 - Uncommitted or stashed work: none
+
+## Start here if you are taking over
+
+1. Read [the complete task definitions](docs/dev/ROADMAP_1.2.md), especially §19. This file tracks implementation progress. [The test checklist](docs/dev/TEST_CHECKLIST.md) tracks which results still require hardware. Read [AGENTS.md](AGENTS.md) for project conventions.
+2. Check the branch and working tree before touching files. If changes are present, inspect them and preserve other people's work. Check the actual HEAD because this log names its parent.
+3. For a clean checkout on the development PC, run these commands in PowerShell 7 from the repository root. For a different PC, read [the build guide](docs/BUILD.md) first. The full suite needs native dependencies and an interactive Windows session.
+
+```powershell
+git status -sb
+git branch --show-current
+git log -5 --oneline
+git stash list
+. ./scripts/dev-env.ps1
+dotnet build MirrorDeck.sln -c Release
+dotnet run --project tests/MirrorDeck.Core.Tests -c Release
+dotnet run --project tests/MirrorDeck.App.Tests -c Release
+./scripts/run-all-tests.ps1
+```
+
+4. After each task update the table, Resume here, the session log and the checklist. Record the files, evidence, limitations and next concrete action. Commit and push only the development branch at this stage. Keep prior builds. A local cross-publish is insufficient evidence of a Linux runtime pass.
 
 ## Project facts
 - Stack / UI toolkit: C# .NET 10.0.404, Avalonia 12.2.1 desktop and Windows WPF receiver, native C++ and FFmpeg 7.1.6. Read [roadmap](docs/dev/ROADMAP_1.2.md) and [1.1 history](docs/HANDOFF-1.1.md). Older root notes preserved under docs/history.
@@ -19,7 +39,7 @@ Branch: dev/1.2-beta · Last commit: a4a9c5a docs: record 1.2 clean clone checks
 | B1 | AirPlay lifecycle and IPC | DONE (not tested on real device) | Receiving.cs, DesktopReceiver.cs, ChildJob.cs, InstanceChannel.cs. Verify physical LAN and adb as listed. |
 | B2 | Connection reliability | PARTIAL | LAN registration verified, phones pending. ConnectionHelp.cs and dnssd_publisher.cpp. |
 | B3 | Device window | PARTIAL | Windows player header verified. Opt-in Android wrapper tested with a fixture. See remaining input and monitor checks. |
-| A1 | Session manager | NOT STARTED | |
+| A1 | Session manager | PARTIAL | Shared lifetime, cancellation, window and state wired. Native event attribution, future recorder, clean feed and toolbar integration remain. |
 | A2 | Settings migration | NOT STARTED | |
 | A3 | Theme tokens | NOT STARTED | |
 | A4 | Private logs | NOT STARTED | |
@@ -76,11 +96,16 @@ Branch: dev/1.2-beta · Last commit: a4a9c5a docs: record 1.2 clean clone checks
 - Reused the WPF surface and separate overlay. For external Android windows see [SetParent](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setparent) and [SetWindowPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos). The child must belong to the newly launched scrcpy process. Cross-process DPI behavior is hardware-sensitive, so retain a separate-window fallback.
 
 
+- A1 uses an immutable Core snapshot for cross-thread reads. Session<TWindow> stays with its owning dispatcher. See src/MirrorDeck.Core/SessionManager.cs and tests/MirrorDeck.Core.Tests/SessionTests.cs. Existing engine events in EngineProtocol.cs lack a reliable run ID on all responses, so a fresh managed ID protects managed callbacks only.
 ## Known issues / bugs found
 - B1 reproduced before edits. On 0adc0e5 open Devices → Start receiving, then close the Windows receiver. An isolated source copy with temp data, loopback and timed close recorded the same shell PID 6116 visible → hidden → visible and receiver counts 0 → 1 → 0 (artifacts/1.2/repro/out/trace.txt). Shell.Receive explicitly hid Avalonia, awaited WindowsPlatform.OpenAsync launching Receiver.exe --receive-airplay, then showed Avalonia. No UAC or restart was needed.
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 17:41 — Codex
+- Did: Added SessionManager in Core and integrated it in the Avalonia session flow, WPF receiver and legacy Android and HDMI panels. Each run has a new ID. It tracks cancellation, the hosted window, mute, volume, rotation and recording state. scrcpy recording is tracked as requested because the process does not confirm recording start here. Only one active cast is allowed. Added onboarding instructions above.
+- Verified how: scripts/run-all-tests.ps1 passed, including the new Core contention and stale-callback tests, desktop viewer fixture, WPF window, child job, loopback, native suite, 22,000 malformed inputs and 240/240 frames for both 4K replays. Local log in artifacts/1.2/a1-verified.log.
+- Not done / left: B2/B3/A1 need the hardware checklist. Before M1, propagate run IDs across native events and replace the single foreground slot only after routing per-device media safely. V1/V3/V4 should store the toolbar, recorder and clean feed on the owning session.
 ### 2026-12-15 17:35 — Codex
 - Started by Codex, state found: clean dev/1.2-beta at a4a9c5a, no stashes. The pasted 17:30 handoff matches the repository. No new remote commits.
 - Verified how: Release solution build passed with zero warnings and errors. App tests passed, including the child job check. Ten native AirPlay loopback cycles passed in 12.495 s using the existing preview.

@@ -22,7 +22,9 @@ public partial class MainWindow : Window
     private readonly bool startReceivers;
 
     private TrayIconService? trayIcon;
-    private PlayerWindow? activePlayer;
+    private readonly SessionManager sessions;
+    private Session<PlayerWindow>? live;
+    private PlayerWindow? activePlayer => live?.Window;
     private AndroidWindow? android;
     private WiredCaptureWindow? wiredCaptureWindow;
     private ApprovalDialog? activePinDialog;
@@ -42,9 +44,10 @@ public partial class MainWindow : Window
     {
     }
 
-    public MainWindow(SettingsStore settingsStore, AppSettings settings, bool startReceivers, bool embedded = false, TrustStore? sharedTrust = null)
+    public MainWindow(SettingsStore settingsStore, AppSettings settings, bool startReceivers, bool embedded = false, TrustStore? sharedTrust = null, SessionManager? sharedSessions = null)
     {
         this.settingsStore = settingsStore;
+        sessions = sharedSessions ?? new();
         history = new SessionHistory(settingsStore.DataDirectory);
         this.settings = settings;
         this.startReceivers = startReceivers;
@@ -487,6 +490,7 @@ public partial class MainWindow : Window
                     break;
 
                 case "Recording":
+                    live?.RecordingChanged(ev.Active);
                     activePlayer?.RecordingChanged(ev.Success, ev.Active);
                     break;
 
@@ -496,7 +500,7 @@ public partial class MainWindow : Window
 
                 case "SessionEnded":
                     AppendLogLine($"[App] Session ended (code {ev.ExitCode}).");
-                    if (activeMode == ReceiverMode.AirPlay && activeId == ev.DeviceId) CloseLivePlayer();
+                    if (activeMode == ReceiverMode.AirPlay && activeId == (ev.DeviceId ?? "")) CloseLivePlayer();
                     break;
 
                 case "EngineCrashed":
@@ -594,6 +598,17 @@ public partial class MainWindow : Window
         android?.Close();
         wiredCaptureWindow?.Close();
         CloseLivePlayer();
+        deviceName = trustStore.GetAll().FirstOrDefault(d => d.Mode == mode && d.DeviceId == deviceId)?.Name ?? deviceName;
+        var cast = sessions.TryStart<PlayerWindow>(deviceId,
+            mode == ReceiverMode.AirPlay ? SessionKind.AirPlay : SessionKind.Miracast, deviceName,
+            new SessionOptions(Muted: settings.AudioMuted, Volume: settings.AudioVolume));
+        if (cast == null)
+        {
+            if (mode == ReceiverMode.AirPlay) await engineHost.DisconnectClientAsync();
+            else miracast.DisconnectCurrent();
+            return;
+        }
+        live = cast;
         var version = ++sessionVersion;
         firstVideo = false;
         activeId = deviceId;
@@ -604,7 +619,6 @@ public partial class MainWindow : Window
             pendingRememberId = null;
         }
         trustStore.Connected(deviceId, mode);
-        deviceName = trustStore.GetAll().FirstOrDefault(d => d.Mode == mode && d.DeviceId == deviceId)?.Name ?? deviceName;
         SwitchHint.Text = "";
         ActiveSessionPanel.Visibility = Visibility.Visible;
         ActiveSessionName.Text = $"{deviceName} · {mode}";
@@ -624,16 +638,23 @@ public partial class MainWindow : Window
             player.SetAirPlayAudioRoute(settings.AirPlayAudioRoute);
             player.AirPlayAudioRouteChanged += async (_, route) =>
             {
+                if (!cast.IsCurrent) return;
                 await SetAirPlayAudioRouteAsync(route);
                 if (activePlayer == player) player.ShowToast(AirPlayAudioRouteHint.Text);
             };
         }
         player.ViewSettingsChanged += async (_, view) =>
+        {
+            if (!cast.IsCurrent) return;
+            cast.Rotated(view.RotationDegrees);
             await engineHost.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto(view.RotationDegrees, view.FillMode, view.ZoomPercent));
-        player.RecordRequested += async (_, path) => await engineHost.RecordAsync(path);
-        player.ScreenshotRequested += async (_, path) => await engineHost.TakeScreenshotAsync(path);
+        };
+        player.RecordRequested += async (_, path) => { if (cast.IsCurrent) await engineHost.RecordAsync(path); };
+        player.ScreenshotRequested += async (_, path) => { if (cast.IsCurrent) await engineHost.TakeScreenshotAsync(path); };
         player.AudioChanged += async (_, audio) =>
         {
+            if (!cast.IsCurrent) return;
+            cast.AudioChanged(audio.Muted, audio.Volume);
             settings.AudioMuted = audio.Muted;
             settings.AudioVolume = audio.Volume;
             ShowMix();
@@ -642,15 +663,15 @@ public partial class MainWindow : Window
                 (!settings.AudioEnabled || settings.AirPlayAudioRoute == AirPlayAudioRoute.DeviceOnly))
                 await SetAirPlayAudioRouteAsync(AirPlayAudioRoute.PcOnly);
             else await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
-            miracast.UpdateAudio(audio.Muted, audio.Volume);
+            if (cast.IsCurrent) miracast.UpdateAudio(audio.Muted, audio.Volume);
         };
         player.Closed += async (_, _) =>
         {
             if (activePlayer != player) return;
-            activePlayer = null;
+            cast.Window = null;
             await DisconnectActiveSessionAsync();
         };
-        activePlayer = player;
+        cast.Window = player;
         player.Show();
         nint hwnd = await player.WaitForSurfaceHandleAsync();
         if (version != sessionVersion || activePlayer != player) return;
@@ -658,6 +679,9 @@ public partial class MainWindow : Window
         await engineHost.AttachSurfaceAsync(hwnd);
         if (version != sessionVersion) return;
         await engineHost.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto());
+        if (!cast.IsCurrent) return;
+        cast.Connected();
+        if (mode == ReceiverMode.AirPlay) Publish("Connected", deviceName);
         trayIcon?.UpdateState(true, receiversPaused, $"Mirroring {deviceName}");
     }
 
@@ -683,7 +707,8 @@ public partial class MainWindow : Window
         ++sessionVersion;
         var old = activePlayer;
         var mode = activeMode;
-        activePlayer = null;
+        live?.Dispose();
+        live = null;
         activeId = null;
         activeMode = null;
         ActiveSessionPanel.Visibility = Visibility.Collapsed;
@@ -1042,6 +1067,7 @@ public partial class MainWindow : Window
         settings.AirPlayAudioBufferMs = (int)MixerBuffer.Value;
         if (sender == MixerVolume && settings.AudioVolume > 0) settings.AudioMuted = false;
         settingsStore.Save(settings);
+        live?.AudioChanged(settings.AudioMuted, settings.AudioVolume);
         activePlayer?.SetMix(settings.AudioVolume, settings.AudioMuted);
         miracast.UpdateAudio(settings.AudioMuted, settings.AudioVolume);
         await engineHost.UpdateAudioSettingsAsync(settings.ToAudioSettingsDto());
@@ -1203,7 +1229,7 @@ public partial class MainWindow : Window
         wiredCaptureWindow?.Close();
         await DisconnectActiveSessionAsync();
         if (closing || activeMode != null || android != null) return;
-        android = new AndroidWindow(settingsStore.DataDirectory) { Owner = this, PreferredId = preferredId };
+        android = new AndroidWindow(settingsStore.DataDirectory) { Sessions = sessions, Owner = this, PreferredId = preferredId };
         android.Connected += (target, remember) =>
         {
             if (remember) trustStore.TrustDevice(target.LocalId, "", target.Model, target.Mode);
@@ -1229,7 +1255,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        wiredCaptureWindow = new WiredCaptureWindow(settingsStore.DataDirectory, trustStore, settings) { Owner = this };
+        wiredCaptureWindow = new WiredCaptureWindow(settingsStore.DataDirectory, trustStore, settings) { Sessions = sessions, Owner = this };
         wiredCaptureWindow.SessionOpened += AddHistory;
         wiredCaptureWindow.Closed += (_, _) => wiredCaptureWindow = null;
         wiredCaptureWindow.Show();

@@ -36,3 +36,10 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [ ] Test AirPlay and Android with mixed DPI screens. Drag the header, use Win+arrows, double-click to maximize and restore, resize all edges, minimize, hide and restore. Confirm controls never interact with the phone.
 - [ ] Check F11, Esc, video double-click, Ctrl+M, Ctrl+H and Ctrl+W. Verify fullscreen content is unobscured, preserves aspect and restores to the previous monitor. Disconnect while recording.
+
+## A1
+
+- [x] Core tests race 32 attempts for the same device, block a different transport, stop twice, reconnect with the same ID and inject callbacks from the previous run. Exercise all five session kinds.
+- [ ] With a phone, stop and immediately reconnect the same device. Try a different source while the first is starting, playing and stopping. Confirm only one window and one audio stream remain. Repeat after a failed start, unplug and receiver shutdown.
+- [ ] Test the separate Android compatibility panel, the optional embedded viewer and HDMI capture. Verify recording files play after cancellation and no unrelated adb process is terminated.
+- [ ] Test late recording and disconnect events from the native receiver on fast reconnect. Its messages do not all carry a per-run identifier.

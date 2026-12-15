@@ -37,24 +37,37 @@ public sealed partial class Shell
                 Recording = record.IsChecked == true ? MediaFile(".mp4") : null,
                 Crop = vr && eye.SelectedIndex > 0 ? crop.Text : null
             };
+            using var cast = sessions.TryStart<AndroidViewer>(device.LocalId,
+                vr ? SessionKind.Headset : SessionKind.Android, device.Model,
+                new SessionOptions(request.Control, !request.Audio, Streaming: request.Streaming), request.Recording != null);
+            if (cast == null) { Notify("Busy"); return; }
             poll.Stop();
-            session = new CancellationTokenSource();
-            running = RunSession(request, session.Token);
-            await running;
+            session = cast;
+            try
+            {
+                running = RunSession(request, cast);
+                await running;
+            }
+            finally
+            {
+                runner.ViewerStarted = null;
+                cast.Window?.Finish();
+                session = null;
+                running = null;
+                if (!shutdown) poll.Start();
+            }
         }
         catch (Exception e) { DisplayError(e); }
     }
 
-    private AndroidViewer? androidViewer;
-
-    private async Task RunSession(CastRequest request, CancellationToken token)
+    private async Task RunSession(CastRequest request, Session<AndroidViewer> cast)
     {
-        active = request.Target;
-        var device = active;
+        var token = cast.Token;
+        var device = request.Target;
         var progress = Label(T("StartPending"));
         var tip = Label("", Caption, false, Sub);
         var status = Label(T(request.Control ? "Controlling" : "MirrorOnly"), Heading, true);
-        var stop = ActionButton(T("CastEnd"), () => { androidViewer?.Finish(); session?.Cancel(); }, true);
+        var stop = ActionButton(T("CastEnd"), () => { cast.Window?.Finish(); cast.Stop(); }, true);
         var actions = Row(stop, ActionButton(T("Capture"), async () =>
         {
             try
@@ -69,8 +82,8 @@ public sealed partial class Shell
         sessionPanel.Children.Add(Stack(status, progress, tip, actions));
         if (Platform.CustomTitleBar && !request.Headset && customViewer.IsChecked == true)
         {
-            var restore = ActionButton(T("ShowPlayer"), () => androidViewer?.Restore());
-            var fullscreen = ActionButton(T("Fullscreen"), () => { androidViewer?.Restore(); androidViewer?.ToggleFull(); });
+            var restore = ActionButton(T("ShowPlayer"), () => cast.Window?.Restore());
+            var fullscreen = ActionButton(T("Fullscreen"), () => { cast.Window?.Restore(); cast.Window?.ToggleFull(); });
             var buttons = Row(restore, fullscreen);
             buttons.IsVisible = false;
             sessionPanel.Children.Add(buttons);
@@ -86,20 +99,22 @@ public sealed partial class Shell
                         if (process.MainWindowHandle == 0) continue;
                         await Dispatcher.UIThread.InvokeAsync(() =>
                         {
-                            if (token.IsCancellationRequested || active != device) return;
-                            androidViewer?.Finish();
+                            if (!cast.IsCurrent) return;
+                            cast.Window?.Finish();
+                            cast.Window = null;
+                            buttons.IsVisible = false;
                             var store = (TrustStore)Platform.Devices();
                             var viewer = new AndroidViewer(request, store.GetWindowPlacement(device.LocalId), placement =>
                             {
                                 try { store.SaveWindowPlacement(device.LocalId, placement); }
                                 catch { tip.Text = T("Failed"); }
-                            }, () => session?.Cancel());
+                            }, cast.Stop);
                             bool attached;
                             try { attached = viewer.TryAttach(process); }
                             catch { viewer.Finish(); throw; }
                             if (attached)
                             {
-                                androidViewer = viewer;
+                                cast.Window = viewer;
                                 buttons.IsVisible = true;
                             }
                             else tip.Text = T("ViewerFallback");
@@ -119,7 +134,7 @@ public sealed partial class Shell
             {
                 navigation.Children.Add(ActionButton(T(label), async () =>
                 {
-                    if (active != device || token.IsCancellationRequested) return;
+                    if (!cast.IsCurrent) return;
                     try
                     {
                         await discovery!.Require(device, token);
@@ -140,10 +155,11 @@ public sealed partial class Shell
         {
             await engine!.Cast(request, sample => Dispatcher.UIThread.Post(() =>
             {
-                if (token.IsCancellationRequested || active != device) return;
+                if (!cast.IsCurrent) return;
                 progress.Text = $"{sample.Fps?.ToString() ?? "—"} FPS · {sample.Mbps} Mbps";
                 if (sample.Reduced) tip.Text = T("Adapted");
                 if (!sample.Started || saved) return;
+                cast.Connected();
                 saved = true;
                 status.Text = T("ConnectedName", device.Model) + " · " + T(request.Control ? "Controlling" : "MirrorOnly");
                 try
@@ -158,27 +174,22 @@ public sealed partial class Shell
         catch (Exception e) { failure = e; }
         finally
         {
-            runner.ViewerStarted = null;
-            androidViewer?.Finish();
-            androidViewer = null;
-            active = null;
+            cast.Window?.Finish();
+            cast.Stop();
             try { await discovery!.Restore(); }
             catch (Exception e) { failure = e; }
-            session?.Dispose();
-            session = null;
             sessionPanel.Children.Clear();
             form.IsVisible = true;
             usbButton.IsVisible = discovery?.Temporary == true;
             if (failure != null) DisplayError(failure);
             else Notify("Disconnected");
-            if (!shutdown) poll.Start();
         }
     }
 
     private async Task StopSession()
     {
-        androidViewer?.Finish();
-        session?.Cancel();
+        session?.Window?.Finish();
+        session?.Stop();
         if (running != null) await running;
         if (discovery?.Temporary == true)
         {

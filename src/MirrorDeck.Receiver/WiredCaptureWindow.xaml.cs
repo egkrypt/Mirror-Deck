@@ -11,7 +11,9 @@ internal sealed partial class WiredCaptureWindow : Window
     private readonly string dataDirectory;
     private readonly TrustStore trustStore;
     private readonly AppSettings settings;
-    private PlayerWindow? preview;
+    internal SessionManager Sessions { get; init; } = new();
+    private Session<PlayerWindow>? live;
+    private PlayerWindow? preview => live?.Window;
     private void OnShowPreview(object sender, RoutedEventArgs e) => preview?.RestoreDevice();
     private EngineHost? engine;
     private WiredCaptureSession? capture;
@@ -83,6 +85,10 @@ internal sealed partial class WiredCaptureWindow : Window
             }
             if (VideoInput.SelectedItem is not DeviceInformation video) return;
 
+            var cast = Sessions.TryStart<PlayerWindow>("wired:" + video.Id, SessionKind.Hdmi, video.Name,
+                new SessionOptions(Muted: settings.AudioMuted, Volume: settings.AudioVolume));
+            if (cast == null) { Status.Text = "Disconnect the current device first."; return; }
+            live = cast;
             Status.Text = "Opening capture input…";
             var session = new WiredCaptureSession();
             capture = session;
@@ -97,16 +103,25 @@ internal sealed partial class WiredCaptureWindow : Window
             if (closed) return;
 
             var window = new PlayerWindow("wired:" + video.Id, video.Name, "Wired capture", trustStore, settings.AudioVolume, settings.AudioMuted) { FullscreenHover = settings.FullscreenHover };
-            preview = window;
+            cast.Window = window;
             window.ViewSettingsChanged += async (_, view) =>
+            {
+                if (!cast.IsCurrent) return;
+                cast.Rotated(view.RotationDegrees);
                 await host.UpdateVideoSettingsAsync(settings.ToVideoSettingsDto(view.RotationDegrees, view.FillMode, view.ZoomPercent));
+            };
             window.RecordRequested += async (_, path) => await host.RecordAsync(path);
             window.ScreenshotRequested += async (_, path) => await host.TakeScreenshotAsync(path);
-            window.AudioChanged += (_, state) => session.UpdateAudio(state.Muted, state.Volume);
+            window.AudioChanged += (_, state) =>
+            {
+                if (!cast.IsCurrent) return;
+                cast.AudioChanged(state.Muted, state.Volume);
+                session.UpdateAudio(state.Muted, state.Volume);
+            };
             window.Closed += async (_, _) =>
             {
                 if (preview != window) return;
-                preview = null;
+                cast.Window = null;
                 await StopPreviewAsync();
                 if (!closed)
                 {
@@ -117,9 +132,17 @@ internal sealed partial class WiredCaptureWindow : Window
             host.EventReceived += (_, ev) =>
             {
                 if (ev.Type == "Recording")
-                    Dispatcher.BeginInvoke(() => window.RecordingChanged(ev.Success, ev.Active));
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        if (!cast.IsCurrent) return;
+                        cast.RecordingChanged(ev.Active);
+                        window.RecordingChanged(ev.Success, ev.Active);
+                    });
                 else if (ev.Type == "ScreenshotSaved")
-                    Dispatcher.BeginInvoke(() => window.ShowToast(ev.Success ? "Screenshot saved" : "Screenshot failed"));
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        if (cast.IsCurrent) window.ShowToast(ev.Success ? "Screenshot saved" : "Screenshot failed");
+                    });
                 else if (ev.Type == "EngineCrashed")
                     Dispatcher.BeginInvoke(() => StopFailedPreviewAsync(session, "The video engine stopped. Start preview to reconnect."));
             };
@@ -144,6 +167,7 @@ internal sealed partial class WiredCaptureWindow : Window
             };
             session.UpdateAudio(settings.AudioMuted, settings.AudioVolume);
             session.Start();
+            cast.Connected();
             SessionOpened?.Invoke("HDMI capture");
             Status.Text = $"Previewing {video.Name}.";
         }
@@ -172,7 +196,8 @@ internal sealed partial class WiredCaptureWindow : Window
     private async Task StopPreviewAsync()
     {
         var window = preview;
-        preview = null;
+        live?.Dispose();
+        live = null;
         window?.Close();
         if (busy && closed) return; // Initialization owns the resources until its awaits finish.
         var host = engine;

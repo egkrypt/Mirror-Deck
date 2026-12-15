@@ -2,6 +2,10 @@
 
 ## 1.2.0-beta.1 (in development)
 
+### Changed
+
+- A single session now owns each cast's window and tracks its connection, audio and recording state. While a cast is starting or stopping, a second request cannot claim its slot.
+
 ### Fixed
 
 - AirPlay starts and stops in the Windows desktop without replacing the main window. A second launch forwards the requested action. The receiver reports listening and discovery states.

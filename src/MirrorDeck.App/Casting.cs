@@ -14,8 +14,8 @@ public sealed partial class Shell
     private int generation;
     private string? preferred;
     private string? serial;
-    private AndroidTarget? active;
-    private CancellationTokenSource? session;
+    private readonly SessionManager sessions = new();
+    private Session<AndroidViewer>? session;
     private Task? running;
     private ComboBox devices = new(), profile = new(), eye = new();
     private CheckBox audio = new(), control = new(), pin = new(), streaming = new(), adapt = new(), record = new();

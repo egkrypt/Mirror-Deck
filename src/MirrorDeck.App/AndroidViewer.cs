@@ -24,15 +24,17 @@ public sealed partial class Shell
             }
             var request = CastRequest.From(Settings, new AndroidTarget("test", "Android test", "device", false), false);
             WindowPlacement? saved = null;
-            bool disconnected = false;
-            var viewer = new AndroidViewer(request, null, placement => saved = placement, () => disconnected = true);
+            using var cast = sessions.TryStart<AndroidViewer>(request.Target.LocalId, SessionKind.Android, request.Target.Model, new())
+                ?? throw new InvalidOperationException("Viewer test needs a free session.");
+            var viewer = cast.Window = new AndroidViewer(request, null, placement => saved = placement, cast.Stop);
             if (!viewer.TryAttach(child)) throw new InvalidOperationException("Attachment failed.");
             await Task.Delay(180);
+            cast.Connected();
             viewer.Width = 610;
             viewer.Height = 540;
             await Task.Delay(180);
             viewer.Hide();
-            if (viewer.IsVisible || child.HasExited || disconnected) throw new InvalidOperationException("Hide failed.");
+            if (viewer.IsVisible || child.HasExited || !cast.IsCurrent) throw new InvalidOperationException("Hide failed.");
             viewer.Restore();
             viewer.ToggleFull();
             await Task.Delay(250);
@@ -40,7 +42,7 @@ public sealed partial class Shell
             viewer.ToggleFull();
             await Task.Delay(250);
             viewer.Close();
-            if (!disconnected || saved == null || child.HasExited) throw new InvalidOperationException("Detach failed.");
+            if (!cast.Token.IsCancellationRequested || saved == null || child.HasExited) throw new InvalidOperationException("Detach failed.");
             child.Refresh();
             if (!child.CloseMainWindow()) throw new InvalidOperationException("Child did not regain its window.");
             await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(4));
