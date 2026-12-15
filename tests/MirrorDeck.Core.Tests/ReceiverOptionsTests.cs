@@ -12,6 +12,7 @@ static class ReceiverOptionsTests
         TestAndroidAudioModes();
         TestAutostartCommand();
         TestMonitorPlacementAndCastWindowOrigin();
+        TestUpdateConsentDefaults();
         Console.WriteLine("ReceiverOptions (R1+) tests passed.");
     }
 
@@ -192,6 +193,23 @@ static class ReceiverOptionsTests
             s.TargetMonitor = @"\\.\DISPLAY2";
             store.Save(s);
             Check(store.Load().TargetMonitor == @"\\.\DISPLAY2");
+        }
+        finally { dir.Delete(true); }
+    }
+
+    private static void TestUpdateConsentDefaults()
+    {
+        var dir = Directory.CreateTempSubdirectory("md-r9-");
+        try
+        {
+            var store = new SettingsStore(dir.FullName);
+            var s = store.Load();
+            Check(!s.AutoCheckUpdates && !s.UpdateCheckPrompted);
+            s.UpdateCheckPrompted = true;
+            s.AutoCheckUpdates = true;
+            store.Save(s);
+            var reloaded = store.Load();
+            Check(reloaded.UpdateCheckPrompted && reloaded.AutoCheckUpdates);
         }
         finally { dir.Delete(true); }
     }

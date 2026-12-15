@@ -6,6 +6,13 @@ public sealed partial class Shell
 
     private Control UpdatePanel()
     {
+        var autoCheck = Toggle("AutoCheckUpdates", Settings.AutoCheckUpdates);
+        autoCheck.IsCheckedChanged += (_, _) =>
+        {
+            Settings.AutoCheckUpdates = autoCheck.IsChecked == true;
+            Settings.UpdateCheckPrompted = true;
+            TrySave();
+        };
         var beta = Toggle("BetaOptIn", Settings.BetaUpdates);
         beta.IsCheckedChanged += (_, _) => { Settings.BetaUpdates = beta.IsChecked == true; TrySave(); };
         var result = Stack();
@@ -35,6 +42,7 @@ public sealed partial class Shell
             catch { result.Children.Clear(); result.Children.Add(Label(T("UpdateFailed"))); }
             finally { check!.IsEnabled = beta.IsEnabled = true; }
         });
-        return Card(Stack(Label(T("Updates") + " · " + UpdateService.Current, Heading, true), beta, check, result));
+        return Card(Stack(Label(T("Updates") + " · " + UpdateService.Current, Heading, true),
+            autoCheck, Label(T("AutoCheckUpdatesHint"), Caption, false, Sub), beta, check, result));
     }
 }

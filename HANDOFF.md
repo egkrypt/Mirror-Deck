@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 19:50 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: f001290 feat(startup): add Start with Windows and start minimized to tray options
+Last updated: 2026-12-15 19:57 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 256bb46 feat(monitors): add preferred monitor selector for device windows
 
 ## Resume here
-- Current task: R9 — optional GitHub Releases update check (default off, asks first run) — NOT STARTED
-- Exact next step: Add AutoCheckUpdates (default false) & UpdateCheckPrompted (default false) to SettingsStore.cs, add auto-check toggle + consent caption in UpdatePanel.cs, show first-run non-blocking consent drawer (no HTTP before opt-in, never auto-downloads) in Shell.cs Opened, add ReceiverOptionsTests coverage, and run full ./scripts/run-all-tests.ps1 + linux-x64 publish.
+- Current task: C1 — theme schema (JSON) — NOT STARTED
+- Exact next step: Plan and implement P7 Customize: themes & layouts (C1–C6), starting with C1 theme JSON model + schema (docs/schemas/theme.schema.json) alongside C2 layout JSON model + schema.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -73,7 +73,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | R6 | Audio routing | DONE (not tested on real device) | Casting.cs (Core + App), MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Sessions.cs, Strings.json, ReceiverOptionsTests.cs. Supports WASAPI playback selector in Settings and Android `--audio-dup` / `--audio-source=mic` routing; live audio device switch & Android 11+ dup/mic device checks pending. |
 | R7 | Startup | DONE (not tested on real device) | SettingsStore.cs, StartupManager.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. StartWithWindows (default off) + StartMinimized (default true) Registry Run integration; real Windows reboot autostart check pending. |
 | R8 | Monitor selection | DONE (not tested on real device) | SettingsStore.cs, Casting.cs (Core), DisplayProfile.cs, MonitorEnumerator.cs, PlayerWindow.cs, MainWindow.xaml.cs, DesktopReceiver.cs, Preferences.cs, Sessions.cs, Strings.json, ReceiverOptionsTests.cs. Chooses target display for AirPlay & Android windows (preserving per-device saved placements); multi-monitor live check pending. |
-| R9 | Update consent | NOT STARTED | |
+| R9 | Update consent | DONE (not tested on real device) | SettingsStore.cs, UpdatePanel.cs, Shell.cs, Strings.json, ReceiverOptionsTests.cs. AutoCheckUpdates defaults off, prompts once via consent drawer before any GitHub API call, and never auto-downloads; live interactive first-run & GitHub check pending. |
 | C1 | Theme schema | NOT STARTED | |
 | C2 | Layout schema | NOT STARTED | |
 | C3 | Presets | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 19:57 — Gemini
+- Did: Implemented R9 optional GitHub Releases update check (`SettingsStore.AutoCheckUpdates`/`UpdateCheckPrompted` defaulting `false`, Settings opt-in toggle in `UpdatePanel.cs`, non-blocking first-run consent drawer & opt-in notification check in `Shell.cs` / `Strings.json` making zero HTTP calls before consent and never auto-downloading, plus `TestUpdateConsentDefaults` in `ReceiverOptionsTests.cs`).
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), and `linux-x64` cross-publish all passed.
+- Not done / left: Launching with a fresh `settings.json` to test the first-run consent prompt and opting in against a live GitHub Releases endpoint remain in `TEST_CHECKLIST.md`. Phase P6 (`R1–R9`) is now complete; next is Phase P7 (`C1–C6`).
 ### 2026-12-15 19:50 — Gemini
 - Did: Implemented R8 Preferred monitor selector for device windows (`SettingsStore.TargetMonitor`, `CastRequest.WindowX`/`WindowY` emitting `--window-x`/`--window-y`, `PlayerWindow.ApplyTargetMonitor` with DPI-aware `ComputeWindowOrigin`, `DesktopReceiver.ApplyTargetMonitor` also refreshing `AutoAdvertisedDisplay`, monitor selector in `Preferences.cs` / `Sessions.cs` / `Strings.json`, plus `TestMonitorPlacementAndCastWindowOrigin` in `ReceiverOptionsTests.cs`).
 - Verified how: Release build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `WindowTests`, and `linux-x64` cross-publish all passed.

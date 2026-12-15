@@ -91,6 +91,17 @@ public sealed partial class Shell : Window
             if (!model.Testing) model.Log.Info("app", "started", ("os", Environment.OSVersion.Platform), ("arch", System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture));
             await Probe();
             await KnownDevices();
+            if (!smoke && !loopbackTest && !minimized && !model.Testing)
+            {
+                if (!Settings.UpdateCheckPrompted)
+                {
+                    PromptUpdateConsent();
+                }
+                else if (Settings.AutoCheckUpdates)
+                {
+                    _ = CheckForUpdateNoticeAsync();
+                }
+            }
         };
         Closing += async (_, e) =>
         {
@@ -564,6 +575,43 @@ public sealed partial class Shell : Window
 #if WINDOWS
             if (receiver != null) await receiver.TogglePlayerRecording();
 #endif
+        }
+    }
+
+    private void PromptUpdateConsent()
+    {
+        Details(T("UpdateConsentTitle"), Stack(
+            Label(T("UpdateConsentBody")),
+            Row(
+                ActionButton(T("EnableUpdateChecks"), () =>
+                {
+                    Settings.AutoCheckUpdates = true;
+                    Settings.UpdateCheckPrompted = true;
+                    TrySave();
+                    CloseDetails();
+                    if (page == "Settings") Refresh();
+                    _ = CheckForUpdateNoticeAsync();
+                }, true),
+                ActionButton(T("KeepUpdatesOff"), () =>
+                {
+                    Settings.AutoCheckUpdates = false;
+                    Settings.UpdateCheckPrompted = true;
+                    TrySave();
+                    CloseDetails();
+                    if (page == "Settings") Refresh();
+                }))));
+    }
+
+    private async Task CheckForUpdateNoticeAsync()
+    {
+        try
+        {
+            var release = await updates.Check(Settings.BetaUpdates, lifetime.Token);
+            if (release != null && !lifetime.IsCancellationRequested)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => Notify("UpdateAvailable"));
+        }
+        catch
+        {
         }
     }
 

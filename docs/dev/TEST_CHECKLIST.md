@@ -144,3 +144,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `ReceiverOptionsTests` verified `DisplayProfile.ComputeWindowOrigin` (primary centering, negative-X secondary centering, oversized clamping), `TargetMonitor` persistence, and `--window-x`/`--window-y` scrcpy args.
 - [ ] On a multi-monitor PC, select a secondary display under **Preferred monitor for device windows** in Settings and confirm newly connected AirPlay (without prior saved placement) and Android windows open centered on that monitor.
+
+## R9
+
+- [x] `ReceiverOptionsTests` verified `AutoCheckUpdates` and `UpdateCheckPrompted` default `false` and round-trip cleanly. Full `./scripts/run-all-tests.ps1` and `linux-x64` cross-publish passed (`0` network checks in smoke/loopback/minimized modes).
+- [ ] Launch Mirror Deck with a fresh config directory and confirm the **Optional update checks** consent drawer appears once without network calls beforehand; choose **Enable update checks** and verify update availability is notified without automatic download.
