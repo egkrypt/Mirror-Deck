@@ -27,13 +27,26 @@ internal partial class AndroidWindow : Window
     private static extern bool SetWindowText(nint hwnd, string text);
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
+    private readonly HotkeyRegistry hotkeys;
     private void OnShortcut(object sender, KeyEventArgs e)
     {
         // Hotkey applies to this control panel. Typing in scrcpy always reaches Android.
-        if (session != null && e.Key == Key.H && Keyboard.Modifiers == ModifierKeys.None)
+        if (session == null) return;
+        Key rawKey = e.Key == Key.System ? e.SystemKey : e.Key;
+        string? normalized = KeyChord.NormalizeKey(rawKey.ToString());
+        if (normalized == null) return;
+        var mods = Keyboard.Modifiers;
+        var chord = new KeyChord(normalized, mods.HasFlag(ModifierKeys.Control), mods.HasFlag(ModifierKeys.Alt), mods.HasFlag(ModifierKeys.Shift));
+        switch (hotkeys.Match(chord, isFullscreen: false, controllingDevice: controlling))
         {
-            ToggleName(sender, e);
-            e.Handled = true;
+            case HotkeyAction.ToggleHeader:
+                ToggleName(sender, e);
+                e.Handled = true;
+                break;
+            case HotkeyAction.TogglePin:
+                TogglePin(sender, e);
+                e.Handled = true;
+                break;
         }
     }
     private void ToggleName(object sender, RoutedEventArgs e)
@@ -63,6 +76,7 @@ internal partial class AndroidWindow : Window
     private bool closed;
     public AndroidWindow(string directory)
     {
+        hotkeys = new HotkeyRegistry(new SettingsStore(directory).Load().Hotkeys);
         preferencesPath = Path.Combine(directory, "player.json");
         preferences = PlayerPreferences.Load(preferencesPath);
         tools = new AndroidTools(directory);

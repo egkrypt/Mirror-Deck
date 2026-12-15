@@ -26,7 +26,7 @@ public sealed partial class Shell
             WindowPlacement? saved = null;
             using var cast = sessions.TryStart<AndroidViewer>(request.Target.LocalId, SessionKind.Android, request.Target.Model, new())
                 ?? throw new InvalidOperationException("Viewer test needs a free session.");
-            var viewer = cast.Window = new AndroidViewer(request, null, placement => saved = placement, cast.Stop);
+            var viewer = cast.Window = new AndroidViewer(request, null, placement => saved = placement, cast.Stop, new HotkeyRegistry(Settings.Hotkeys));
             if (!viewer.TryAttach(child)) throw new InvalidOperationException("Attachment failed.");
             await Task.Delay(180);
             cast.Connected();
@@ -56,14 +56,18 @@ public sealed partial class Shell
         private readonly Action disconnect;
         private readonly Action<WindowPlacement> persist;
         private readonly Control header;
+        private readonly HotkeyRegistry hotkeys;
+        private readonly bool controlling;
         private ViewerSurface? surface;
         private WindowPlacement placement;
         private bool ending;
 
-        internal AndroidViewer(CastRequest request, WindowPlacement? saved, Action<WindowPlacement> persist, Action disconnect)
+        internal AndroidViewer(CastRequest request, WindowPlacement? saved, Action<WindowPlacement> persist, Action disconnect, HotkeyRegistry? registry = null)
         {
             this.persist = persist;
             this.disconnect = disconnect;
+            hotkeys = registry ?? new HotkeyRegistry();
+            controlling = request.Control;
             Title = request.Target.Model + " · " + T(request.Control ? "Controlling" : "MirrorOnly");
             WindowDecorations = WindowDecorations.BorderOnly;
             Background = VideoBg;
@@ -117,15 +121,22 @@ public sealed partial class Shell
             };
             KeyDown += (_, e) =>
             {
-                if (e.Key == Key.F11 || (e.Key == Key.Escape && WindowState == WindowState.FullScreen)) ToggleFull();
-                else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.W) Close();
-                else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.H) Hide();
-                else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.M)
+                string? normalized = KeyChord.NormalizeKey(e.Key.ToString());
+                if (normalized == null) return;
+                var mods = e.KeyModifiers;
+                var chord = new KeyChord(normalized, mods.HasFlag(KeyModifiers.Control), mods.HasFlag(KeyModifiers.Alt), mods.HasFlag(KeyModifiers.Shift));
+                switch (hotkeys.Match(chord, WindowState == WindowState.FullScreen, controllingDevice: controlling))
                 {
-                    if (WindowState == WindowState.FullScreen) Hide();
-                    else WindowState = WindowState.Minimized;
+                    case HotkeyAction.ToggleFullscreen: ToggleFull(); break;
+                    case HotkeyAction.CloseViewer: Close(); break;
+                    case HotkeyAction.HideViewer: Hide(); break;
+                    case HotkeyAction.MinimizeViewer:
+                        if (WindowState == WindowState.FullScreen) Hide();
+                        else WindowState = WindowState.Minimized;
+                        break;
+                    case HotkeyAction.TogglePin: Topmost = !Topmost; break;
+                    default: return;
                 }
-                else return;
                 e.Handled = true;
             };
             Closing += (_, _) =>

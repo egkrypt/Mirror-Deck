@@ -99,6 +99,7 @@ public sealed partial class Shell
         if (Platform.Available)
             controls.Children.Add(Card(Stack(Label(T("Network"), Heading, true), Label(T(Platform.PrivateNetwork ? "Private" : "Public")),
                 Label(T("AdvancedHint")), ActionButton(T("Advanced"), () => _ = Receive(ReceiverAction.Advanced)))));
+        controls.Children.Add(ShortcutsPanel());
         if (Platform is MirrorDeck.Platform.Linux.LinuxPlatform linux)
         {
             var auto = Toggle("Autostart", linux.Enabled);
@@ -126,5 +127,102 @@ public sealed partial class Shell
         controls.Children.Add(Card(Stack(Label(T("About"), Heading, true), Label(T("License")),
             ActionButton(T("AboutLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/blob/main/THIRD-PARTY-NOTICES.md")))));
         return controls;
+    }
+
+    private Control ShortcutsPanel()
+    {
+        var registry = new HotkeyRegistry(Settings.Hotkeys);
+        var feedback = Label("", Caption, false, WarningBrush);
+        feedback.IsVisible = false;
+        var list = Stack();
+        var buttons = new Dictionary<HotkeyAction, Button>();
+
+        void SaveHotkeys()
+        {
+            Settings.Hotkeys = registry.ExportOverrides();
+            TrySave();
+#if WINDOWS
+            if (receiver != null) _ = receiver.ApplyHotkeys(Settings.Hotkeys);
+#endif
+        }
+
+        void RefreshLabels()
+        {
+            foreach (var binding in registry.All)
+                if (buttons.TryGetValue(binding.Action, out var btn))
+                    btn.Content = binding.Chord.Format();
+        }
+
+        foreach (var binding in registry.All)
+        {
+            var action = binding.Action;
+            Button? chordButton = null;
+            bool capturing = false;
+            chordButton = ActionButton(binding.Chord.Format(), () =>
+            {
+                capturing = true;
+                feedback.IsVisible = false;
+                chordButton!.Content = T("ShortcutPress");
+                chordButton.Focus();
+            });
+            chordButton.MinWidth = 132;
+            chordButton.LostFocus += (_, _) =>
+            {
+                if (!capturing) return;
+                capturing = false;
+                chordButton.Content = registry.Format(action);
+            };
+            chordButton.KeyDown += (_, e) =>
+            {
+                if (!capturing) return;
+                e.Handled = true;
+                if (e.Key == Avalonia.Input.Key.Escape && e.KeyModifiers == Avalonia.Input.KeyModifiers.None)
+                {
+                    capturing = false;
+                    chordButton.Content = registry.Format(action);
+                    return;
+                }
+                string? keyName = KeyChord.NormalizeKey(e.Key.ToString());
+                if (keyName == null) return;
+                var mods = e.KeyModifiers;
+                var candidate = new KeyChord(keyName,
+                    mods.HasFlag(Avalonia.Input.KeyModifiers.Control),
+                    mods.HasFlag(Avalonia.Input.KeyModifiers.Alt),
+                    mods.HasFlag(Avalonia.Input.KeyModifiers.Shift));
+                var result = registry.TryRebind(action, candidate);
+                capturing = false;
+                if (!result.Succeeded)
+                {
+                    feedback.Text = result.Error ?? T("Failed");
+                    feedback.IsVisible = true;
+                    chordButton.Content = registry.Format(action);
+                    return;
+                }
+                feedback.IsVisible = false;
+                chordButton.Content = registry.Format(action);
+                SaveHotkeys();
+            };
+            buttons[action] = chordButton;
+
+            var reset = ActionButton(T("Reset"), () =>
+            {
+                capturing = false;
+                feedback.IsVisible = false;
+                registry.Reset(action);
+                RefreshLabels();
+                SaveHotkeys();
+            });
+            list.Children.Add(Split(Label(binding.Label), Row(chordButton, reset)));
+        }
+
+        var resetAll = ActionButton(T("ResetShortcuts"), () =>
+        {
+            feedback.IsVisible = false;
+            registry.ResetAll();
+            RefreshLabels();
+            SaveHotkeys();
+        });
+
+        return Card(Stack(Split(Label(T("Shortcuts"), Heading, true), resetAll), Label(T("ShortcutsHint"), Body, false, Sub), feedback, list));
     }
 }

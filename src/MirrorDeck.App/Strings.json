@@ -239,5 +239,10 @@
   "ViewerFallback": "The viewer could not be attached. Use the scrcpy window instead.",
   "Logs": "Diagnostic logs",
   "LogsHint": "Rotating local logs stay on this PC and omit names, IP addresses and device IDs.",
-  "OpenLogs": "Open logs folder"
+  "OpenLogs": "Open logs folder",
+  "Shortcuts": "Keyboard shortcuts",
+  "ShortcutsHint": "Viewer shortcuts apply when the device window is focused. Unmodified letter keys pass through to controlled Android phones.",
+  "ShortcutPress": "Press keys… (Esc)",
+  "Reset": "Reset",
+  "ResetShortcuts": "Reset all"
 }

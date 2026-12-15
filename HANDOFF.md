@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 18:02 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: add58f6 feat(theme): unify shared theme tokens across desktop and receiver
+Last updated: 2026-12-15 18:07 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 2b7908c feat(logging): add rotating privacy-filtered app logs and settings folder action
 
 ## Resume here
-- Current task: A5 — shortcut registry — NOT STARTED
-- Exact next step: Implement src/MirrorDeck.Core/HotkeyManager.cs (HotkeyAction, KeyChord, HotkeyRegistry with conflict detection and control-mode guard), persist Hotkeys in AppSettings, wire PlayerWindow/AndroidWindow/AndroidViewer and Settings rebinding UI, and add HotkeyTests.cs + WindowTests shortcut coverage.
+- Current task: T1 — tray icon and taskbar jump list — NOT STARTED
+- Exact next step: Implement TrayMenuModel.cs in Core, CloseToTray settings in SettingsStore.cs, TaskbarJumpList.cs and DesktopReceiver session/tray bridges in Receiver, and TrayController.cs + CloseToTray handling in MirrorDeck.App, then add TrayTests.cs and verify smoke/loopback tests.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -57,7 +57,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | A2 | Settings migration | DONE (not tested on real device) | Version 2 preserves global fields and saves hashed per-device views. See SettingsStore.cs, DeviceSettings.cs and SettingsTests.cs. |
 | A3 | Theme tokens | DONE (not tested on real device) | ThemeTokens.cs, Design.cs, WindowChrome.cs, AndroidViewer.cs, ThemeManager.cs, App.xaml, PlayerOverlayWindow.xaml, ThemeTests.cs. OS High Contrast & live receiver theme switch pending manual check. |
 | A4 | Private logs | DONE (not tested on real device) | AppLog.cs, MainWindow.xaml.cs, ShellModel.cs, Shell.cs, Receiving.cs, Sessions.cs, Preferences.cs, LogTests.cs. Manual "Open logs folder" & live receiver log review pending. |
-| A5 | Shortcut registry | NOT STARTED | |
+| A5 | Shortcut registry | DONE (not tested on real device) | HotkeyManager.cs, SettingsStore.cs, PlayerWindow.cs, PlayerOverlayWindow.xaml/.cs, AndroidWindow.xaml.cs, AndroidViewer.cs, Preferences.cs, HotkeyTests.cs, WindowTests. Manual Settings capture & phone control-mode typing pending. |
 | T1 | Tray and jump list | NOT STARTED | |
 | F1 | Fix connection | PARTIAL | ConnectionHelp.cs provides troubleshooting and retry. Detailed individual checks and redacted export pending. |
 | V1 | Viewer toolbar | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 18:07 — Gemini
+- Did: Implemented A5 central shortcut registry (`src/MirrorDeck.Core/HotkeyManager.cs`) with conflict detection, reserved OS chord guards, control-mode unmodified-key pass-through, and persistence in `AppSettings.Hotkeys`. Wired `PlayerWindow.cs`, `PlayerOverlayWindow.xaml/.cs` (dynamic tooltip updates + `ToggleMute`/`ToggleRecording` bindings), `MainWindow.xaml.cs`, `DesktopReceiver.cs`, `AndroidWindow.xaml.cs`, `AndroidViewer.cs`, `Sessions.cs`, and added the rebindable "Keyboard shortcuts" card in `Preferences.cs` (`Strings.json`). Added `tests/MirrorDeck.Core.Tests/HotkeyTests.cs` and rebound-shortcut coverage in `tests/MirrorDeck.WindowTests/Program.cs`.
+- Verified how: Release solution built with 0 warnings/errors. `Core.Tests` (including `HotkeyTests`), `App.Tests`, `MirrorDeck.Tests`, `WindowTests` (rebound `TogglePin` verification on a real `PlayerWindow`), and `linux-x64` cross-publish passed.
+- Not done / left: Manual interactive key-capture in Settings and typing into a controlled Android phone while viewer shortcuts are bound remain in `TEST_CHECKLIST.md`. Next task is T1.
 ### 2026-12-15 18:02 — Gemini
 - Did: Implemented A4 rotating privacy-filtered logger in `src/MirrorDeck.Core/AppLog.cs` (1 MiB rotation, up to 3 archives, IPv4/IPv6/MAC/hex-hash/user-path/email/control-char scrubbing, allowlisted field keys, non-throwing I/O failure tracking). Wired into `MirrorDeck.Receiver/MainWindow.xaml.cs` (`AppendLogLine`), `MirrorDeck.App/ShellModel.cs`, `Shell.cs`, `Receiving.cs`, `Sessions.cs`, and added "Open logs folder" in `Preferences.cs` (`Strings.json`). Added `tests/MirrorDeck.Core.Tests/LogTests.cs`.
 - Verified how: Release solution built with 0 warnings/errors. `Core.Tests` (including `LogTests` rotation, directory-collision and file-lock failure handling, and redaction), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed.

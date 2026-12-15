@@ -106,7 +106,7 @@
                 CornerRadius="{DynamicResource Radius}" Padding="10,6">
 
             <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="Header" ToolTip="Show or hide device name (H)" Click="OnHeaderClick" Style="{DynamicResource OverlayButton}"/>
+                <Button x:Name="HeaderBtn" Content="Header" ToolTip="Show or hide device name (H)" Click="OnHeaderClick" Style="{DynamicResource OverlayButton}"/>
                 <Button Content="Record" x:Name="RecordButton" ToolTip="Record video only to Videos / MirrorDeck" Click="OnRecordClick" Style="{DynamicResource OverlayButton}"/>
                 <Button x:Name="FullscreenBtn" Content="⛶ Fullscreen" Click="OnFullscreenClick"
                         Style="{DynamicResource OverlayButton}" ToolTip="Toggle Fullscreen (F11)"
@@ -115,9 +115,9 @@
                         Style="{DynamicResource OverlayButton}" ToolTip="Cycle Fit, Fill and Stretch (Ctrl+F). Drag the picture to move, or drag an edge to resize."
                         AutomationProperties.Name="Cycle Fit Fill and Stretch" />
                 <StackPanel Orientation="Horizontal">
-                    <Button Content="−" Style="{DynamicResource OverlayButton}" Click="ZoomOut" ToolTip="Zoom out (Ctrl+−)" AutomationProperties.Name="Zoom out"/>
+                    <Button x:Name="ZoomOutBtn" Content="−" Style="{DynamicResource OverlayButton}" Click="ZoomOut" ToolTip="Zoom out (Ctrl+−)" AutomationProperties.Name="Zoom out"/>
                     <Button x:Name="ZoomBtn" Content="100%" Style="{DynamicResource OverlayButton}" Click="ZoomReset" ToolTip="Reset zoom (Ctrl+0)" AutomationProperties.Name="Reset zoom"/>
-                    <Button Content="+" Style="{DynamicResource OverlayButton}" Click="ZoomIn" ToolTip="Zoom in (Ctrl++)" AutomationProperties.Name="Zoom in"/>
+                    <Button x:Name="ZoomInBtn" Content="+" Style="{DynamicResource OverlayButton}" Click="ZoomIn" ToolTip="Zoom in (Ctrl++)" AutomationProperties.Name="Zoom in"/>
                 </StackPanel>
                 <Button x:Name="TopmostBtn" Content="📌 Pin" Click="OnTopmostClick"
                         Style="{DynamicResource OverlayButton}" ToolTip="Pin above normal windows (Ctrl+T). Other topmost windows, exclusive fullscreen and security prompts can cover the player."
@@ -152,7 +152,7 @@
                     <TextBlock Width="42" VerticalAlignment="Center" Foreground="{DynamicResource OverlayTextBrush}" Text="{Binding ElementName=VolumeSlider, Path=Value, StringFormat={}{0:0}%}"/>
                 </StackPanel>
 
-                <Button Content="Disconnect" Click="OnDisconnectClick"
+                <Button x:Name="DisconnectBtn" Content="Disconnect" Click="OnDisconnectClick"
                         Style="{DynamicResource DangerOverlayButton}" ToolTip="Disconnect (Ctrl+W)"
                         AutomationProperties.Name="Disconnect" />
             </WrapPanel>

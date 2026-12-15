@@ -23,6 +23,7 @@ internal sealed partial class PlayerWindow : Window
     private readonly string modeLabel;
 
     private readonly PlayerPreferences preferences;
+    private HotkeyRegistry hotkeys = new();
     private bool recording;
     public event EventHandler<string>? RecordRequested;
     private bool isFullscreen;
@@ -457,66 +458,48 @@ internal sealed partial class PlayerWindow : Window
         }
     }
 
+    public void UpdateHotkeys(HotkeyRegistry registry)
+    {
+        hotkeys = registry;
+        overlay.ApplyShortcutLabels(hotkeys);
+    }
+
+    public bool HandleKeyChord(KeyChord chord)
+    {
+        var action = hotkeys.Match(chord, isFullscreen, controllingDevice: false);
+        if (action == null) return false;
+        switch (action.Value)
+        {
+            case HotkeyAction.MinimizeViewer: MinimizeDevice(); break;
+            case HotkeyAction.HideViewer: HideDevice(); break;
+            case HotkeyAction.ToggleHeader: overlay.ToggleHeader(); break;
+            case HotkeyAction.ToggleFullscreen: ToggleFullscreen(); break;
+            case HotkeyAction.ZoomIn: ChangeZoom(10); break;
+            case HotkeyAction.ZoomOut: ChangeZoom(-10); break;
+            case HotkeyAction.ZoomReset: ChangeZoom(0); break;
+            case HotkeyAction.ToggleFillMode: ToggleFillMode(); break;
+            case HotkeyAction.TogglePin: ToggleTopmost(); break;
+            case HotkeyAction.RotateView: Rotate90(); break;
+            case HotkeyAction.Screenshot: TriggerScreenshot(); break;
+            case HotkeyAction.ToggleRecording: ToggleRecording(); break;
+            case HotkeyAction.ToggleStats: overlay.ToggleStats(); break;
+            case HotkeyAction.ToggleMute: overlay.ToggleMute(); break;
+            case HotkeyAction.CloseViewer:
+                DisconnectRequested?.Invoke(this, EventArgs.Empty);
+                Close();
+                break;
+        }
+        return true;
+    }
+
     private void OnPlayerKeyDown(object sender, KeyEventArgs e)
     {
-        bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
-        if (ctrl && e.Key is Key.M or Key.H)
-        {
-            if (e.Key == Key.M) MinimizeDevice();
-            else HideDevice();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.H && Keyboard.Modifiers == ModifierKeys.None)
-        {
-            overlay.ToggleHeader();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.F11)
-        {
-            ToggleFullscreen();
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Escape && isFullscreen)
-        {
-            ToggleFullscreen();
-            e.Handled = true;
-        }
-        else if (ctrl && e.Key is Key.Add or Key.OemPlus or Key.Subtract or Key.OemMinus or Key.D0 or Key.NumPad0)
-        {
-            ChangeZoom(e.Key is Key.D0 or Key.NumPad0 ? 0 : e.Key is Key.Add or Key.OemPlus ? 10 : -10);
-            e.Handled = true;
-        }
-        else if (ctrl && e.Key == Key.F)
-        {
-            ToggleFillMode();
-            e.Handled = true;
-        }
-        else if (ctrl && e.Key == Key.T)
-        {
-            ToggleTopmost();
-            e.Handled = true;
-        }
-        else if (ctrl && e.Key == Key.R)
-        {
-            Rotate90();
-            e.Handled = true;
-        }
-        else if (ctrl && e.Key == Key.S)
-        {
-            TriggerScreenshot();
-            e.Handled = true;
-        }
-        else if (ctrl && e.Key == Key.I)
-        {
-            overlay.ToggleStats();
-            e.Handled = true;
-        }
-        else if (ctrl && e.Key == Key.W)
-        {
-            DisconnectRequested?.Invoke(this, EventArgs.Empty);
-            Close();
-            e.Handled = true;
-        }
+        Key rawKey = e.Key == Key.System ? e.SystemKey : e.Key;
+        string? normalized = KeyChord.NormalizeKey(rawKey.ToString());
+        if (normalized == null) return;
+        var mods = Keyboard.Modifiers;
+        var chord = new KeyChord(normalized, mods.HasFlag(ModifierKeys.Control), mods.HasFlag(ModifierKeys.Alt), mods.HasFlag(ModifierKeys.Shift));
+        if (HandleKeyChord(chord)) e.Handled = true;
     }
 
     private sealed partial class SurfaceHost : HwndHost

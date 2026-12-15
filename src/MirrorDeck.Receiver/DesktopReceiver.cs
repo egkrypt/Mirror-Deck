@@ -53,6 +53,12 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyThemePreference(theme));
     }
 
+    public async Task ApplyHotkeys(Dictionary<string, string> hotkeys)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyHotkeysPreference(hotkeys));
+    }
+
     public async Task Shutdown()
     {
         if (finished.Task.IsCompleted) return;
@@ -222,6 +228,12 @@ public partial class MainWindow
         ThemeManager.ApplyToApp(pref);
         ThemeManager.ApplyWindowBackdrop(this, pref);
         if (activePlayer != null) ThemeManager.ApplyWindowBackdrop(activePlayer, pref);
+    }
+
+    internal void ApplyHotkeysPreference(Dictionary<string, string> hotkeys)
+    {
+        settings.Hotkeys = new Dictionary<string, string>(hotkeys, StringComparer.Ordinal);
+        activePlayer?.UpdateHotkeys(new HotkeyRegistry(settings.Hotkeys));
     }
 
     internal async Task FinishDesktop()

@@ -109,7 +109,7 @@ public sealed partial class Shell
                             {
                                 try { store.SaveWindowPlacement(device.LocalId, placement); }
                                 catch { tip.Text = T("Failed"); }
-                            }, cast.Stop);
+                            }, cast.Stop, new HotkeyRegistry(Settings.Hotkeys));
                             bool attached;
                             try { attached = viewer.TryAttach(process); }
                             catch { viewer.Finish(); throw; }

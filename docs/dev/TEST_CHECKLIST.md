@@ -62,3 +62,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `LogTests` verified 1 MiB-style archive rotation, directory-collision and file-lock write failures without throwing, and redaction of IPv4, IPv6, MAC, 64-hex hashes, user paths, emails, newline injection, and non-allowlisted fields.
 - [ ] In Settings, click **Open logs folder** and inspect `mirrordeck.log` after AirPlay and Android sessions to confirm no device names, serials, PINs, or IP addresses are recorded.
+
+## A5
+
+- [x] `HotkeyTests` verified parsing (`Ctrl++`, `Ctrl+-`, `Ctrl+0`, `NumPad0`, `OemPlus`), reserved-chord rejection (`Alt+F4`, `Ctrl+Alt+Delete`), conflict detection, single/all reset, `SettingsStore` round-trip, fullscreen `Esc`, and control-mode suppression of unmodified printable keys. `MirrorDeck.WindowTests` verified live `UpdateHotkeys` rebinding on `PlayerWindow`.
+- [ ] In Settings → **Keyboard shortcuts**, rebind a viewer shortcut, verify conflict warning when choosing an existing chord, test the new shortcut in `PlayerWindow` and `AndroidViewer`, and confirm typing letters in a controlled Android session still reaches the phone.

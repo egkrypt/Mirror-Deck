@@ -395,12 +395,34 @@ public partial class PlayerOverlayWindow : Window
     private void OnStatsClick(object sender, RoutedEventArgs e) => ToggleStats();
     private void OnDisconnectClick(object sender, RoutedEventArgs e) => DisconnectRequested?.Invoke(this, EventArgs.Empty);
 
-    private void OnMuteClick(object sender, RoutedEventArgs e)
+    internal void ToggleMute()
     {
         IsMuted = !IsMuted;
         MuteBtn.Content = IsMuted ? "🔇" : "🔊";
         AudioChanged?.Invoke(this, (IsMuted, (float)(VolumeSlider.Value / 100)));
     }
+
+    internal void ApplyShortcutLabels(HotkeyRegistry hotkeys)
+    {
+        MinimizeDevice.ToolTip = $"Minimize ({hotkeys.Format(HotkeyAction.MinimizeViewer)})";
+        HideDevice.ToolTip = $"Hide without disconnecting ({hotkeys.Format(HotkeyAction.HideViewer)})";
+        CloseDevice.ToolTip = $"Disconnect this device ({hotkeys.Format(HotkeyAction.CloseViewer)})";
+        HeaderBtn.ToolTip = $"Show or hide device name ({hotkeys.Format(HotkeyAction.ToggleHeader)})";
+        RecordButton.ToolTip = $"Record video only to Videos / MirrorDeck ({hotkeys.Format(HotkeyAction.ToggleRecording)})";
+        FullscreenBtn.ToolTip = $"Toggle Fullscreen ({hotkeys.Format(HotkeyAction.ToggleFullscreen)})";
+        FillModeBtn.ToolTip = $"Cycle Fit, Fill and Stretch ({hotkeys.Format(HotkeyAction.ToggleFillMode)}). Drag the picture to move, or drag an edge to resize.";
+        ZoomOutBtn.ToolTip = $"Zoom out ({hotkeys.Format(HotkeyAction.ZoomOut)})";
+        ZoomBtn.ToolTip = $"Reset zoom ({hotkeys.Format(HotkeyAction.ZoomReset)})";
+        ZoomInBtn.ToolTip = $"Zoom in ({hotkeys.Format(HotkeyAction.ZoomIn)})";
+        TopmostBtn.ToolTip = $"Pin above normal windows ({hotkeys.Format(HotkeyAction.TogglePin)}). Other topmost windows, exclusive fullscreen and security prompts can cover the player.";
+        RotateBtn.ToolTip = $"Rotate View 90° ({hotkeys.Format(HotkeyAction.RotateView)})";
+        ScreenshotBtn.ToolTip = $"Save Screenshot ({hotkeys.Format(HotkeyAction.Screenshot)})";
+        StatsBtn.ToolTip = $"Toggle Stats Overlay ({hotkeys.Format(HotkeyAction.ToggleStats)})";
+        MuteBtn.ToolTip = $"Mute / Unmute ({hotkeys.Format(HotkeyAction.ToggleMute)})";
+        DisconnectBtn.ToolTip = $"Disconnect ({hotkeys.Format(HotkeyAction.CloseViewer)})";
+    }
+
+    private void OnMuteClick(object sender, RoutedEventArgs e) => ToggleMute();
 
     private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {

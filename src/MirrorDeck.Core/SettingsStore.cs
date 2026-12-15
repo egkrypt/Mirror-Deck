@@ -28,6 +28,7 @@ public sealed partial class AppSettings
     public bool FullscreenHover { get; set; } = true;
     public bool BetaUpdates { get; set; }
     public int SettingsVersion { get; set; }
+    public Dictionary<string, string> Hotkeys { get; set; } = new();
 
     // Audio
     public bool AudioEnabled { get; set; } = true;
@@ -158,6 +159,7 @@ public sealed class SettingsStore : ISettingsStore
                     if (!Enum.IsDefined(loaded.Theme)) loaded.Theme = ThemePreference.Dark;
                     loaded.AdbPath ??= "";
                     loaded.ScrcpyPath ??= "";
+                    loaded.Hotkeys ??= new();
                     loaded.RequireApproval = true;
                     if (loaded.AirPlayPinMode == AirPlayPinMode.Off) loaded.AirPlayPinMode = AirPlayPinMode.FirstTime;
                     return loaded;

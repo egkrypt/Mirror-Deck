@@ -131,6 +131,16 @@ class Check
                if (!pl.Topmost) throw new Exception("lost pin");
                ov = (PlayerOverlayWindow)type.GetField("overlay", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(pl);
                if (((Border)ov.FindName("TopBar")).Visibility != Visibility.Collapsed) throw new Exception("header lost");
+               var customKeys = new HotkeyRegistry();
+               customKeys.TryRebind(HotkeyAction.TogglePin, new KeyChord("P", Ctrl: true));
+               type.GetMethod("UpdateHotkeys").Invoke(pl, [customKeys]);
+               bool pinWas = pl.Topmost;
+               var handleChord = type.GetMethod("HandleKeyChord");
+               if ((bool)handleChord.Invoke(pl, [new KeyChord("T", Ctrl: true)]) || pl.Topmost != pinWas)
+                   throw new Exception("Old pin shortcut should no longer match after rebind");
+               if (!(bool)handleChord.Invoke(pl, [new KeyChord("P", Ctrl: true)]) || pl.Topmost == pinWas)
+                   throw new Exception("Rebound pin shortcut did not toggle Topmost");
+               handleChord.Invoke(pl, [new KeyChord("P", Ctrl: true)]);
                pl.Close();
                Console.WriteLine("Player pin, restore and header persistence OK");
                void Shot(string name, params (string target, double dx, double dy)[] markers)
