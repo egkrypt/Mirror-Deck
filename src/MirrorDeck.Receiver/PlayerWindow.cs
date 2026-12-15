@@ -28,6 +28,7 @@ internal sealed partial class PlayerWindow : Window
     private readonly PlayerPreferences preferences;
     private HotkeyRegistry hotkeys = new();
     private bool recording;
+    private string? lastRecordingPath;
     public event EventHandler<string>? RecordRequested;
     private bool isFullscreen;
     private bool restoreMaximized;
@@ -351,15 +352,14 @@ internal sealed partial class PlayerWindow : Window
         if (recording) { RecordRequested?.Invoke(this, ""); return; }
         try
         {
-            var videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-            if (string.IsNullOrEmpty(videos)) throw new IOException();
-            string dir = Directory.CreateDirectory(Path.Combine(videos, "MirrorDeck")).FullName;
-            string path = Path.Combine(dir, $"MirrorDeck-{DateTime.Now:yyyyMMdd-HHmmss-fff}.mp4");
+            string path = RecordingPathFactory?.Invoke()
+                ?? MediaPaths.RecordingFile(null, AppContext.BaseDirectory, deviceName);
+            lastRecordingPath = path;
             RecordRequested?.Invoke(this, path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowToast("Cannot write to Videos. Check folder access.");
+            ShowToast("Cannot write recording. Check folder access.");
         }
     }
 
@@ -367,8 +367,13 @@ internal sealed partial class PlayerWindow : Window
     {
         recording = active;
         overlay.SetRecording(active);
-        ShowToast(!success ? "Recording failed. Check for video, disk space and Windows Media Features." :
-            active ? "Recording video only" : "Saved to Videos / MirrorDeck");
+        string? folder = lastRecordingPath != null ? Path.GetDirectoryName(lastRecordingPath) : null;
+        if (!success)
+            ShowToast("Recording stopped or failed. Check disk space and Windows Media Features.", folder);
+        else if (active)
+            ShowToast("Recording MP4 (H.264 + AAC)");
+        else
+            ShowToast($"Saved recording: {Path.GetFileName(lastRecordingPath ?? "recording.mp4")}", folder);
     }
 
     public void Rotate90()

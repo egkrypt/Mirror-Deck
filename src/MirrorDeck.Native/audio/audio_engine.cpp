@@ -85,6 +85,11 @@ void AudioEngine::set_buffer_ms(int milliseconds) {
     playout_.set_target_ms(buffer_ms_);
 }
 
+void AudioEngine::set_pcm_tap(std::function<void(const float*, int)> tap) {
+    std::lock_guard lock(tap_mutex_);
+    pcm_tap_ = std::move(tap);
+}
+
 md_audio_settings_t AudioEngine::settings() const {
     std::lock_guard lock(settings_mutex_);
     return settings_;
@@ -238,6 +243,10 @@ void AudioEngine::convert_and_buffer(const uint8_t** data, int frames) {
     auto* destination = reinterpret_cast<uint8_t*>(pcm_scratch_.data());
     const int converted = swr_convert(swr_ctx_, &destination, capacity, data, frames);
     if (converted <= 0) return;
+    {
+        std::lock_guard tap_lock(tap_mutex_);
+        if (pcm_tap_) pcm_tap_(pcm_scratch_.data(), converted);
+    }
     std::lock_guard lock(ring_mutex_);
     playout_.push(pcm_scratch_.data(), static_cast<size_t>(converted));
     update_rate_correction(converted);

@@ -11,6 +11,7 @@ extern "C" {
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -28,6 +29,7 @@ public:
 
     void set_settings(const md_audio_settings_t& settings);
     void set_buffer_ms(int milliseconds);
+    void set_pcm_tap(std::function<void(const float*, int)> tap);
     md_audio_settings_t settings() const;
 
     bool start();
@@ -75,6 +77,8 @@ private:
 
     std::mutex ring_mutex_;
     AudioPlayoutBuffer playout_;
+    std::mutex tap_mutex_;
+    std::function<void(const float*, int)> pcm_tap_;
     static constexpr int kOutputSampleRate = AudioPlayoutBuffer::sample_rate;
     static constexpr int kOutputChannels = AudioPlayoutBuffer::channels;
 

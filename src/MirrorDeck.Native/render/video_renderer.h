@@ -49,6 +49,7 @@ public:
 
     // Captures the last presented video frame as PNG using Windows Imaging Component (WIC).
     bool record(const wchar_t* path);
+    void submit_audio(const float* stereo_float, int frames);
     bool save_screenshot(const wchar_t* png_path);
 
     // Recovers from DXGI_ERROR_DEVICE_REMOVED / DXGI_ERROR_DEVICE_RESET.

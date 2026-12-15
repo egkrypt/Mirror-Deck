@@ -34,7 +34,7 @@ public sealed partial class Shell
                 Control = controlling, Pin = !vr && pin.IsChecked == true,
                 Audio = audio.IsVisible && audio.IsChecked == true && (!vr || Headset.Detect(device.Model)?.Vendor != "Meta"),
                 Auto = adapt.IsChecked == true,
-                Recording = record.IsChecked == true ? MediaFile(".mp4") : null,
+                Recording = record.IsChecked == true ? MediaPaths.RecordingFile(Settings.RecordingsFolder, Platform.DataPath, device.Model) : null,
                 Crop = vr && eye.SelectedIndex > 0 ? crop.Text : null
             };
             using var cast = sessions.TryStart<AndroidViewer>(device.LocalId,
@@ -161,7 +161,23 @@ public sealed partial class Shell
             }
             sessionPanel.Children.Add(navigation);
         }
-        if (request.Recording != null) sessionPanel.Children.Add(Label(request.Recording, Caption, false, Sub));
+        DispatcherTimer? recTimer = null;
+        if (request.Recording != null)
+        {
+            var recLabel = Label("", Caption, true, DangerBrush);
+            var recStarted = DateTime.UtcNow;
+            void TickRec()
+            {
+                var d = DateTime.UtcNow - recStarted;
+                recLabel.Text = "● REC " + (d.TotalHours >= 1 ? d.ToString(@"hh\:mm\:ss") : d.ToString(@"mm\:ss"));
+            }
+            TickRec();
+            recTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            recTimer.Tick += (_, _) => TickRec();
+            recTimer.Start();
+            sessionPanel.Children.Add(Row(recLabel, Label(Path.GetFileName(request.Recording), Caption, false, Sub),
+                ActionButton(T("OpenFolder"), TrayOpenRecordingsFolder)));
+        }
         form.IsVisible = false;
         stop.Focus();
         bool saved = false;
@@ -175,6 +191,7 @@ public sealed partial class Shell
                 if (sample.Reduced) tip.Text = T("Adapted");
                 if (!sample.Started || saved) return;
                 cast.Connected();
+                if (request.Recording != null) cast.RecordingChanged(true);
                 RefreshTray();
                 saved = true;
                 status.Text = T("ConnectedName", device.Model) + " · " + T(request.Control ? "Controlling" : "MirrorOnly");
@@ -190,6 +207,7 @@ public sealed partial class Shell
         catch (Exception e) { failure = e; }
         finally
         {
+            recTimer?.Stop();
             cast.Window?.Finish();
             cast.Stop();
             try { await discovery!.Restore(); }

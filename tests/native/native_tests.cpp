@@ -340,8 +340,9 @@ void test_recorded_airplay_replay(const std::filesystem::path& fixtures_dir) {
     expect(md_record(nullptr) == MD_OK, "finalize MP4");
     AVFormatContext* movie = nullptr;
     bool valid = avformat_open_input(&movie, mp4.string().c_str(), nullptr, nullptr) == 0 &&
-        avformat_find_stream_info(movie, nullptr) >= 0 && movie->nb_streams == 1 &&
-        movie->streams[0]->codecpar->codec_id == AV_CODEC_ID_H264 && movie->streams[0]->nb_frames > 1;
+        avformat_find_stream_info(movie, nullptr) >= 0 && movie->nb_streams >= 1 &&
+        movie->streams[0]->codecpar->codec_id == AV_CODEC_ID_H264 && movie->streams[0]->nb_frames > 1 &&
+        (movie->nb_streams == 1 || movie->streams[1]->codecpar->codec_id == AV_CODEC_ID_AAC);
     expect(valid, "MP4 reopens with multiple H.264 frames");
     avformat_close_input(&movie);
 

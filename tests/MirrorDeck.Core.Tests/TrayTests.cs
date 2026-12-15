@@ -29,11 +29,14 @@ internal static class TrayTests
             RecordingState.Active);
         var active = empty with { AirPlayState = "Ready", ActiveSessions = [session] };
         string tip = TrayMenuModel.BuildTooltip(active);
-        Check(tip == "Mirror Deck — AirPlay: Ready · 1 device", "Active tooltip");
+        Check(tip == "Mirror Deck — AirPlay: Ready · 1 device · ● REC", "Active recording tooltip");
         Check(!tip.Contains("Alice") && !tip.Contains("192.168.1.42"), "Tooltip leaked device name or IP");
         Check(tip.Length <= TrayMenuModel.MaxTooltipLength, "Tooltip exceeded Win32 limit");
-        Check(TrayMenuModel.BuildHeaderText(active) == "Mirror Deck 1.1.0-beta.1 — 1 active session", "Active header");
+        Check(TrayMenuModel.BuildHeaderText(active) == "Mirror Deck 1.1.0-beta.1 — 1 active session · ● REC", "Active recording header");
         Check(!TrayMenuModel.SessionLabel(session).Contains("192.168.1.42"), "Session submenu label leaked IP");
+
+        var notRec = empty with { AirPlayState = "Ready", ActiveSessions = [session with { Recording = RecordingState.Off }] };
+        Check(TrayMenuModel.BuildTooltip(notRec) == "Mirror Deck — AirPlay: Ready · 1 device", "Non-recording tooltip");
 
         // 3. Linux unavailable state
         var linux = new TraySnapshot(

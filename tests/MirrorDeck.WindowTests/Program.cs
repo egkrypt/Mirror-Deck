@@ -90,6 +90,13 @@ class Check
                if (((Button)ov.FindName("ToastOpenBtn")).Visibility != Visibility.Visible) throw new Exception("Toast Open folder missing");
                type.GetMethod("ShowToast").Invoke(pl, ["Zoom · 100%", null]);
                if (((Button)ov.FindName("ToastOpenBtn")).Visibility == Visibility.Visible) throw new Exception("Toast Open folder leaked");
+               type.GetMethod("RecordingChanged").Invoke(pl, [true, true]);
+               if (((TextBlock)ov.FindName("RecordingBadge")).Visibility != Visibility.Visible ||
+                   ((TextBlock)ov.FindName("RecordingElapsed")).Visibility != Visibility.Visible)
+                   throw new Exception("Recording indicator or elapsed timer missing");
+               type.GetMethod("RecordingChanged").Invoke(pl, [true, false]);
+               if (((TextBlock)ov.FindName("RecordingElapsed")).Visibility == Visibility.Visible)
+                   throw new Exception("Recording elapsed timer stayed visible after stop");
                foreach (var (delta, label) in new[] { (500, "400%"), (-500, "50%"), (0, "100%") })
                {
                    type.GetMethod("ChangeZoom").Invoke(pl, [delta]);

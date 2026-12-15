@@ -90,8 +90,23 @@ public sealed partial class Shell
             text.TextTrimming = TextTrimming.CharacterEllipsis;
             text.TextWrapping = TextWrapping.NoWrap;
             var badge = Label(T(request.Target.Wireless ? "Wifi" : "USB"), Caption, true, Purple);
-            var name = Split(Design.Icon("Android"), Split(text, badge), "Auto,*");
-            if (request.Recording != null) badge.Text += " ●";
+            var recTimerLabel = Label("", Caption, true, DangerBrush);
+            recTimerLabel.IsVisible = request.Recording != null;
+            DispatcherTimer? recTimer = null;
+            if (request.Recording != null)
+            {
+                var startedAt = DateTime.UtcNow;
+                void UpdateRec()
+                {
+                    var d = DateTime.UtcNow - startedAt;
+                    recTimerLabel.Text = "● " + (d.TotalHours >= 1 ? d.ToString(@"hh\:mm\:ss") : d.ToString(@"mm\:ss"));
+                }
+                UpdateRec();
+                recTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                recTimer.Tick += (_, _) => UpdateRec();
+                recTimer.Start();
+            }
+            var name = Split(Design.Icon("Android"), Split(text, Row(recTimerLabel, badge)), "Auto,*");
             var drag = new Border { Padding = new(10, 0), Child = name, Background = HeaderBg };
             drag.PointerPressed += (_, e) =>
             {
@@ -141,6 +156,7 @@ public sealed partial class Shell
             };
             Closing += (_, _) =>
             {
+                recTimer?.Stop();
                 if (surface != null)
                     persist(placement with { Maximized = WindowState == WindowState.Maximized, Fullscreen = WindowState == WindowState.FullScreen });
                 surface?.Dispose();

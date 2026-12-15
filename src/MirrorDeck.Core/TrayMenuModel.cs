@@ -25,7 +25,8 @@ public static class TrayMenuModel
             1 => "1 device",
             int n => $"{n} devices"
         };
-        string tip = $"Mirror Deck — {airplay} · {devices}";
+        string rec = s.ActiveSessions.Any(x => x.Recording != RecordingState.Off) ? " · ● REC" : "";
+        string tip = $"Mirror Deck — {airplay} · {devices}{rec}";
         return tip.Length <= MaxTooltipLength ? tip : tip[..MaxTooltipLength];
     }
 
@@ -37,7 +38,8 @@ public static class TrayMenuModel
             > 1 => $"{s.ActiveSessions.Count} active sessions",
             _ => s.AirPlaySupported ? $"AirPlay {s.AirPlayState}" : "Ready"
         };
-        return $"Mirror Deck {s.AppVersion} — {status}";
+        string rec = s.ActiveSessions.Any(x => x.Recording != RecordingState.Off) ? " · ● REC" : "";
+        return $"Mirror Deck {s.AppVersion} — {status}{rec}";
     }
 
     public static string NoDevicesLabel() => "No devices connected";

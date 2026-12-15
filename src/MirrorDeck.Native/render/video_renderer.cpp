@@ -984,6 +984,10 @@ bool VideoRenderer::record(const wchar_t* path) {
     return has_frame_ && recorder_.start(path, intermediate_tex_.Get(), context_.Get());
 }
 
+void VideoRenderer::submit_audio(const float* stereo_float, int frames) {
+    recorder_.submit_audio(stereo_float, frames);
+}
+
 bool VideoRenderer::save_screenshot(const wchar_t* png_path) {
     if (!png_path || !png_path[0]) {
         return false;

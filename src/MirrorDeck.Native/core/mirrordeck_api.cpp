@@ -79,6 +79,9 @@ MD_API int32_t md_init(const char* device_name, const char* data_dir, const md_c
             }
         };
         st.decoder.set_callbacks(std::move(vcb));
+        st.audio.set_pcm_tap([](const float* pcm, int frames) {
+            engine().renderer.submit_audio(pcm, frames);
+        });
         st.airplay.configure_identity(st.device_name, st.data_dir, st.callbacks);
         st.initialized = true;
         return MD_OK;
@@ -90,6 +93,7 @@ MD_API int32_t md_init(const char* device_name, const char* data_dir, const md_c
 MD_API void md_shutdown(void) {
     try {
         auto& st = engine();
+        st.audio.set_pcm_tap(nullptr);
         st.airplay.stop();
         st.audio.stop();
         st.decoder.close_raw();

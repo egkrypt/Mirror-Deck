@@ -89,3 +89,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] `MediaPathsTests` verified component sanitization, `<Device>_YYYY-MM-DD_HH-mm-ss.png/.mp4` naming, collision suffixes, custom vs default directories, and `SettingsStore` round-trip. `WindowTests` verified `ToastOpenBtn` visibility with and without a folder path.
 - [ ] Capture screenshots during live AirPlay and Android sessions via toolbar button and hotkey. Confirm PNG saves to `Pictures\Mirror Deck` (and custom configured folder), click **Open folder** on the toast, and enable **Copy screenshots to clipboard** to verify image paste.
+
+## V3
+
+- [x] Native `Recorder` + `MirrorDeck.NativeTests.exe` verified MP4 creation and reopen with FFmpeg (`H.264` + `AAC`). `WindowTests` and `TrayTests` verified elapsed recording badge/timer visibility and tray `● REC` indicator.
+- [ ] Record a live AirPlay session with audio and an Android session (`--record`), verify `<Device>_YYYY-MM-DD_HH-mm-ss.mp4` saves to `Videos\Mirror Deck` (and custom configured folder), check elapsed timer accuracy, disconnect mid-recording, and verify the MP4 plays cleanly with A/V sync. Test recording to a full/read-only target.

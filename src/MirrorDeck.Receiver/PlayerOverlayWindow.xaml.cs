@@ -13,6 +13,8 @@ public partial class PlayerOverlayWindow : Window
 {
     private readonly DispatcherTimer hideTimer;
     private readonly DispatcherTimer toastTimer;
+    private readonly DispatcherTimer recordTimer;
+    private DateTime recordStartedUtc;
     private bool toolbarVisible;
     private bool suppressVolumeEvent;
     private bool suppressZoomEvent;
@@ -83,8 +85,10 @@ public partial class PlayerOverlayWindow : Window
             TopBar.Visibility = Visibility.Visible;
             ShowToolbarTemporarily();
         };
+        recordTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        recordTimer.Tick += (_, _) => UpdateRecordingElapsed();
         singleClick.Tick += (_, _) => { singleClick.Stop(); ToggleHeader(); };
-        Closed += (_, _) => { hover.Stop(); hideTimer.Stop(); toastTimer.Stop(); singleClick.Stop(); };
+        Closed += (_, _) => { hover.Stop(); hideTimer.Stop(); toastTimer.Stop(); recordTimer.Stop(); singleClick.Stop(); };
         ShowToolbarTemporarily();
     }
 
@@ -110,6 +114,25 @@ public partial class PlayerOverlayWindow : Window
     {
         RecordButton.Content = active ? "Stop recording" : "Record";
         RecordingBadge.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        RecordingElapsed.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
+        if (active)
+        {
+            recordStartedUtc = DateTime.UtcNow;
+            UpdateRecordingElapsed();
+            recordTimer.Start();
+        }
+        else
+        {
+            recordTimer.Stop();
+            RecordingElapsed.Text = string.Empty;
+        }
+    }
+
+    private void UpdateRecordingElapsed()
+    {
+        var elapsed = DateTime.UtcNow - recordStartedUtc;
+        if (elapsed < TimeSpan.Zero) elapsed = TimeSpan.Zero;
+        RecordingElapsed.Text = elapsed.TotalHours >= 1 ? elapsed.ToString(@"hh\:mm\:ss") : elapsed.ToString(@"mm\:ss");
     }
 
     private void HeaderBoundsChanged(object sender, SizeChangedEventArgs e)
