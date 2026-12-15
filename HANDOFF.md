@@ -1,11 +1,11 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 22:03 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: ead24da docs(features): update README, add FEATURES.md, What's new dialog and About Features view (before this entry)
+Last updated: 2026-12-15 22:07 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 82c1d0e docs: resume 1.2 from Gemini's Wiki drafts (before this entry)
 
 ## Resume here
-- Current task: D2 — Wiki — PARTIAL
-- Exact next step: Review and test the existing Wiki drafts and publishing script. Check the GitHub Wiki and record the outcome. Then prepare D3.
-- Uncommitted or stashed work: Gemini's docs/wiki/*.md and scripts/publish-wiki.ps1, retained for D2. No stash.
+- Current task: D3 — release preparation — NOT STARTED
+- Exact next step: Update 1.2 version metadata, update-test fixtures, release scripts and workflow. Check 0adc0e5 for 1.1 notes. Keep public release pending owner testing.
+- Uncommitted or stashed work: none
 
 ## Start here if you are taking over
 
@@ -35,14 +35,10 @@ dotnet run --project tests/MirrorDeck.App.Tests -c Release
 
 ## What to work on next
 
-| Order | Start in | Next action and evidence |
-| --- | --- | --- |
-| Hardware as soon as available | [Device checklist](docs/dev/TEST_CHECKLIST.md) | Run the staged preview on a private LAN. Check AirPlay approval and audio, Samsung USB and Wi-Fi, disconnect, reconnect, fullscreen and per-device view choices. Reopen B1, B2 or B3 for failures and record the reproduction with no personal data. |
-| A3 · Themes | [Avalonia design](src/MirrorDeck.App/Design.cs), [WPF palette](src/MirrorDeck.Receiver/App.xaml), [theme manager](src/MirrorDeck.Receiver/ThemeManager.cs) | Capture the existing default look first. Map the two palettes to shared named values in Core. Preserve OS high contrast and the light sidebar. Replace inline colors and control dimensions in both viewer headers. Compare screenshots and run window tests. |
-| A4 · Logs | [Receiver](src/MirrorDeck.Receiver/MainWindow.xaml.cs), [Settings panel](src/MirrorDeck.App/Preferences.cs) | Reuse the 1 MiB rotation behavior in AppendLogLine. Share a bounded logger with the desktop. Allow only safe fields, add Open logs folder and test rotation, access failure and redaction. |
-| A5 · Shortcuts | [Desktop viewer](src/MirrorDeck.App/AndroidViewer.cs), [Windows player](src/MirrorDeck.Receiver/PlayerWindow.cs), [settings](src/MirrorDeck.Core/SettingsStore.cs) | Move shortcut handling to a shared action registry with configurable bindings, conflicts, reset and focus tests. Avoid sending viewer shortcuts to a controlled phone. |
-| T1, then F1 | [IPC](src/MirrorDeck.App/InstanceChannel.cs), [commands](src/MirrorDeck.App/Receiving.cs), [connection help](src/MirrorDeck.App/ConnectionHelp.cs) | Reuse existing forwarded actions and the current session snapshot. Keep only one tray icon. Cover empty state, hide, restore, quit, launch forwarding and private diagnostics. |
-| Later | [Roadmap §§6–17](docs/dev/ROADMAP_1.2.md) | Continue V, R, C, M, N, W, X, Z, D in order. Preserve 1.0 and 1.1 functionality. Defer version bump, Wiki publication and releases until their assigned tasks and acceptance checks. |
+1. Start at **Resume here**. Use the [1.2 roadmap](docs/dev/ROADMAP_1.2.md) for the requirements and the table for the actual state. Gemini's A3 through D1 commits follow the earlier Codex entries. Previous A3 setup advice is now historical.
+2. For D2, the [Wiki source](docs/wiki/Home.md) is usable in the branch. Validate with `./scripts/test-wiki.ps1`. After the first Wiki page exists, run `./scripts/publish-wiki.ps1 -DryRun`, inspect the staged pages, then run `./scripts/publish-wiki.ps1` and verify Home and the sidebar online. Use PowerShell 7.4 or later.
+3. For owner testing, run `artifacts/1.2/preview/MirrorDeck.App.exe` and follow [the test checklist](docs/dev/TEST_CHECKLIST.md). Begin with B1 through B3 and A1/A2. Also try the session grid with two sources. It currently arranges session controls and separate windows. A composited live video grid remains open.
+4. Before publishing, check Windows and Linux packages, installed upgrades, privacy, the hosted workflow, checksums and release notes. Keep the published 1.0 assets.
 
 ## Task status
 
@@ -81,7 +77,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | C5 | Import and reload | DONE (not tested on real device) | CustomizeStore.cs, CustomizePage.cs, Shell.cs, Strings.json, CustomizeTests.cs. Supports JSON Import/Export, Open folder, debounced FileSystemWatcher hot-reload, remote-URL/size guards, and Default fallback + diagnostics banner; GUI picker & external edit watch check pending. |
 | C6 | Live application | DONE (not tested on real device) | TrayMenuModel.cs, Design.cs, Shell.cs, Devices.cs, TrayController.cs, CustomizePage.cs, AndroidViewer.cs, ThemeManager.cs, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, DesktopReceiver.cs. Live switches themes/layouts across Avalonia main shell, tray menus, Android viewer, and WPF receiver + Win11 backdrop/compact header without restart; interactive multi-window visual check pending. |
 | M1 | Concurrent devices | DONE (not tested on real device) | SessionManager.cs, Processes.cs, Casting.cs (Core + App), Sessions.cs, Shell.cs, Receiving.cs, CustomizePage.cs, Preferences.cs, TrayController.cs, SessionTests.cs, docs/dev/research/multi-airplay.md. Supports concurrent Android/VR serials alongside AirPlay/Miracast while rejecting duplicate DeviceId and AirPlay+Miracast conflicts; multi-AirPlay single-engine constraint documented; physical multi-phone hardware run pending. |
-| M2 | Grid | DONE (not tested on real device) | GridLayoutMath.cs, AndroidViewer.cs, SessionGridWindow.cs, Shell.cs, Devices.cs, Sessions.cs, CustomizePage.cs, TrayController.cs, Strings.json, MultiDeviceTests.cs. Multi-device session grid window with `auto`/`1x2`/`2x2`/`focusStrip` presets, **Tile separate windows**, Focus selector, per-tile controls, and live theme updates; multi-device visual check pending. |
+| M2 | Grid | PARTIAL | SessionGridWindow.cs arranges control cards and separate Android windows. No live video in the tiles. Physical validation pending. |
 | M3 | Per-session options | DONE (not tested on real device) | SessionManager.cs, Casting.cs (Core + App), DesktopReceiver.cs, Sessions.cs, SessionGridWindow.cs, Shell.cs, TrayController.cs, Strings.json, MultiDeviceTests.cs. Per-session quality preset override (`CastRequest.FromPreset`), initial & live 90° rotation (`--display-orientation`), mute/unmute, and independent per-device MP4 recording across active session cards, grid tiles, and tray submenus; physical multi-device test pending. |
 | N1 | History and reconnect | DONE (not tested on real device) | SettingsStore.cs, SessionHistory.cs, AndroidExtras.cs, Devices.cs, Casting.cs, Sessions.cs, Preferences.cs, Strings.json, AndroidExtrasTests.cs. Connection history shows sanitized device model + quick Open Android action; opt-in `AutoReconnectKnownAndroid` re-arms only after disconnect/unplug via `AutoReconnectTracker`; real USB/Wi-Fi plug-in test pending. |
 | N2 | Wireless pairing and QR | DONE (not tested on real device) | QrCodeGenerator.cs, AndroidExtras.cs, Discovery.cs, Casting.cs, Shell.cs, Strings.json, AndroidExtrasTests.cs. Generates ISO/IEC 18004 Version 4-M `WIFI:T:ADB;S:...;P:...;;` QR code alongside 6-digit code pairing, polls `adb mdns services` on private Wi-Fi, and pairs via stdin `adb pair`; physical Android 11+ camera scan check pending. |
@@ -98,7 +94,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | Z3 | Secure screens | SKIPPED (protect secure content) | Research in docs/dev/research/android-secure-windows.md. No bypass. |
 | Z4 | Audio return research | DONE (verified) | Research only in docs/dev/research/pc-audio-to-phone.md. No return channel. |
 | D1 | Features | DONE (not tested on real device) | README.md, FEATURES.md, SettingsStore.cs, Shell.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Updated README feature categories & security notes, created FEATURES.md status table, added first-launch "What's new in 1.2" drawer (`LastSeenWhatsNewVersion`), and About → Features summary; interactive first-run UI check pending. |
-| D2 | Wiki | PARTIAL | 38 untracked Markdown files and publisher inherited. Reviewing them. |
+| D2 | Wiki | PARTIAL | 38 Wiki source files validated. GitHub Wiki unavailable. See Needs the user. |
 | D3 | Release | NOT STARTED | |
 
 ## Decisions (what, why, source)
@@ -115,8 +111,13 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Known issues / bugs found
 - B1 reproduced before edits. On 0adc0e5 open Devices → Start receiving, then close the Windows receiver. An isolated source copy with temp data, loopback and timed close recorded the same shell PID 6116 visible → hidden → visible and receiver counts 0 → 1 → 0 (artifacts/1.2/repro/out/trace.txt). Shell.Receive explicitly hid Avalonia, awaited WindowsPlatform.OpenAsync launching Receiver.exe --receive-airplay, then showed Avalonia. No UAC or restart was needed.
 ## Needs the user (hardware tests, manual steps, confirmations)
+- D2: GitHub reports Wiki enabled, but the Wiki Git remote returned repository not found. Open [Wiki](https://github.com/egkrypt/Mirror-Deck/wiki), choose **Create the first page**, save Home, then retry the publisher. If a page exists already, verify Wiki write access instead.
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 22:07 — Codex
+- Did: Reviewed Gemini's 38 Wiki drafts, corrected shortcuts, theme defaults, architecture, setup and limitations. Added scripts/test-wiki.ps1. Updated the publisher to use fresh directories without deleting prior work. Corrected M2 after reviewing SessionGridWindow.cs.
+- Verified how: Release build, Core and App tests passed. Wiki checks passed for 38 files, 54 links and both schema examples. A local bare remote received all 38 files. Dry run left the remote unchanged and the second publish produced no commit.
+- Not done / left: Ran scripts/publish-wiki.ps1 against GitHub. Clone failed with repository not found. The source is in the development branch. Follow Needs the user for the Wiki.
 ### 2026-12-15 22:03 — Codex
 - Started by Codex, state found: local and remote ead24da, no stashes. Gemini's D2 work was on disk but absent from the last handoff. Preserved the untracked draft files.
 - Verified how: Release solution built with no warnings or errors. Core and App tests passed including W1 flags and D1 preference persistence. D1 uses UpdateService.Current, which still needs the D3 version change. The Wiki Git remote returned repository not found. GitHub reports has_wiki enabled.

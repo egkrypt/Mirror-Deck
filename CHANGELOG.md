@@ -18,6 +18,8 @@
 
 ### Added
 
+- Added a 1.2 Wiki source tree covering installation, device guides, customization and development.
+
 - Windows receiver device header with a transport badge, recording indicator, minimize, hide and disconnect. Drag the bar to move, double-click it to maximize or restore, and use Alt+drag for the older floating label behavior. Restore hidden sessions from the desktop. Ctrl+M, Ctrl+H and Ctrl+W affect the player.
 - Fullscreen fits the picture and hides the header. The optional top-edge controls overlay the video. Remembered devices store fullscreen and placement.
 - Android has optional experimental Windows viewer controls. The default scrcpy window remains available. Device hotkeys while scrcpy owns focus and physical-device behavior still need validation.

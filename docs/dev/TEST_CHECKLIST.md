@@ -244,3 +244,8 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] Release build (0 warnings), `Core.Tests` (`LastSeenWhatsNewVersion` persistence), `App.Tests`, `MirrorDeck.Tests`, and `linux-x64` cross-publish passed; updated `README.md` and created `FEATURES.md`.
 - [ ] Launch the staged preview with a fresh settings directory to verify the **What's new** drawer triggers cleanly (after optional update consent) and doesn't repeat on next launch; inspect **Settings → About → Features** and **Tray → About**.
+
+## D2
+
+- [x] Validate the Wiki sidebar, page links and theme/layout examples with scripts/test-wiki.ps1. Exercise the publisher against a temporary local bare Git repository, including dry run, initial push and repeated run.
+- [ ] Initialize or enable access to the GitHub Wiki, publish and check rendered Home, sidebar links, code blocks and the architecture diagram. GitHub clone failed with repository not found.
