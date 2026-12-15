@@ -194,9 +194,9 @@
 
                             <TextBlock Text="Preset" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
                             <ComboBox x:Name="PresetCombo" Width="344" HorizontalAlignment="Left" Margin="0,6,0,14" SelectionChanged="OnQualityChanged">
-                                <ComboBoxItem Content="Performance (720p · 30 fps)" Tag="Performance" />
+                                <ComboBoxItem Content="Low latency — Gaming (720p · 30 fps)" Tag="Performance" />
                                 <ComboBoxItem Content="Balanced — Recommended (1080p · 60 fps)" Tag="Balanced" />
-                                <ComboBoxItem Content="Quality (1440p · 60 fps · H.265)" Tag="Quality" />
+                                <ComboBoxItem Content="Quality — Presentation (1440p · 60 fps · H.265)" Tag="Quality" />
                                 <ComboBoxItem Content="Ultra (4K · 60 fps · H.265)" Tag="Ultra" />
                                 <ComboBoxItem Content="Custom" Tag="Custom" />
                             </ComboBox>

@@ -50,7 +50,33 @@ static class ViewerToolsTests
         }
         finally { dir.Delete(true); }
 
-        Console.WriteLine("ViewerTools & Clean Feed settings tests passed.");
+        // V5 full quality presets mapping across all 9 engine parameters
+        var ps = new AppSettings();
+        ps.ApplyPreset(QualityPreset.Performance);
+        Check(ps.Preset == QualityPreset.Performance && ps.VideoMbps == 6 && ps.VideoBufferMs == 0 &&
+              ps.MaxWidth == 1280 && ps.MaxHeight == 720 && ps.MaxFps == 30 && !ps.AllowH265 &&
+              ps.LowLatency && ps.Scaling == ScalingMode.Bilinear && ps.AirPlayAudioBufferMs == 150);
+
+        ps.ApplyPreset(QualityPreset.Balanced);
+        Check(ps.Preset == QualityPreset.Balanced && ps.VideoMbps == 12 && ps.VideoBufferMs == 50 &&
+              ps.MaxWidth == 1920 && ps.MaxHeight == 1080 && ps.MaxFps == 60 && !ps.AllowH265 &&
+              ps.LowLatency && ps.Scaling == ScalingMode.Bicubic && ps.AirPlayAudioBufferMs == 220);
+
+        ps.ApplyPreset(QualityPreset.Quality);
+        Check(ps.Preset == QualityPreset.Quality && ps.VideoMbps == 24 && ps.VideoBufferMs == 90 &&
+              ps.MaxWidth == 2560 && ps.MaxHeight == 1440 && ps.MaxFps == 60 && ps.AllowH265 &&
+              !ps.LowLatency && ps.Scaling == ScalingMode.Lanczos && ps.AirPlayAudioBufferMs == 260);
+
+        ps.ApplyPreset(QualityPreset.Ultra);
+        Check(ps.Preset == QualityPreset.Ultra && ps.VideoMbps == 40 && ps.VideoBufferMs == 120 &&
+              ps.MaxWidth == 3840 && ps.MaxHeight == 2160 && ps.MaxFps == 60 && ps.AllowH265 &&
+              !ps.LowLatency && ps.Scaling == ScalingMode.Lanczos && ps.AirPlayAudioBufferMs == 300);
+
+        ps.VideoMbps = 18; ps.MaxHeight = 900;
+        ps.ApplyPreset(QualityPreset.Custom);
+        Check(ps.Preset == QualityPreset.Custom && ps.VideoMbps == 18 && ps.MaxHeight == 900);
+
+        Console.WriteLine("ViewerTools, Clean Feed & QualityPreset tests passed.");
     }
 
     private static void Check(bool condition)

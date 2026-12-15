@@ -51,6 +51,9 @@ public sealed partial class Shell
             side.Children.Insert(0, perf);
         }
         else Refresh();
+#if WINDOWS
+        if (receiver != null) _ = receiver.ApplyQualitySettings(Settings);
+#endif
         if (!model.Testing) TrySave();
     }
 

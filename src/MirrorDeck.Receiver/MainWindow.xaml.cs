@@ -1040,12 +1040,7 @@ public partial class MainWindow : Window
             Enum.TryParse<QualityPreset>(pItem.Tag?.ToString(), out var preset))
         {
             settings.ApplyPreset(preset);
-            loadingUi = true;
-            SelectComboByTag(ResolutionCombo, $"{settings.MaxWidth}x{settings.MaxHeight}");
-            SelectComboByTag(FpsCombo, settings.MaxFps.ToString());
-            AllowH265Toggle.IsChecked = settings.AllowH265;
-            CustomQualityRow.Visibility = preset == QualityPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
-            loadingUi = false;
+            SyncQualityUiFromSettings();
         }
         else if (sender == ResolutionCombo && ResolutionCombo.SelectedItem is ComboBoxItem rItem &&
                  rItem.Tag?.ToString()?.Split('x') is [var wStr, var hStr] &&

@@ -70,16 +70,20 @@ public sealed partial class AppSettings
         switch (preset)
         {
             case QualityPreset.Performance:
-                VideoMbps = 6; VideoBufferMs = 0; MaxWidth = 1280; MaxHeight = 720; MaxFps = 30; AllowH265 = false;
+                VideoMbps = 6; VideoBufferMs = 0; MaxWidth = 1280; MaxHeight = 720; MaxFps = 30;
+                AllowH265 = false; LowLatency = true; Scaling = ScalingMode.Bilinear; AirPlayAudioBufferMs = 150;
                 break;
             case QualityPreset.Balanced:
-                VideoMbps = 12; VideoBufferMs = 50; MaxWidth = 1920; MaxHeight = 1080; MaxFps = 60; AllowH265 = false;
+                VideoMbps = 12; VideoBufferMs = 50; MaxWidth = 1920; MaxHeight = 1080; MaxFps = 60;
+                AllowH265 = false; LowLatency = true; Scaling = ScalingMode.Bicubic; AirPlayAudioBufferMs = 220;
                 break;
             case QualityPreset.Quality:
-                VideoMbps = 24; VideoBufferMs = 90; MaxWidth = 2560; MaxHeight = 1440; MaxFps = 60; AllowH265 = true;
+                VideoMbps = 24; VideoBufferMs = 90; MaxWidth = 2560; MaxHeight = 1440; MaxFps = 60;
+                AllowH265 = true; LowLatency = false; Scaling = ScalingMode.Lanczos; AirPlayAudioBufferMs = 260;
                 break;
             case QualityPreset.Ultra:
-                VideoMbps = 40; VideoBufferMs = 120; MaxWidth = 3840; MaxHeight = 2160; MaxFps = 60; AllowH265 = true;
+                VideoMbps = 40; VideoBufferMs = 120; MaxWidth = 3840; MaxHeight = 2160; MaxFps = 60;
+                AllowH265 = true; LowLatency = false; Scaling = ScalingMode.Lanczos; AirPlayAudioBufferMs = 300;
                 break;
             case QualityPreset.Custom:
                 break;

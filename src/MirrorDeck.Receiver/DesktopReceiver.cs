@@ -114,6 +114,12 @@ public sealed class DesktopReceiver
         await window.Dispatcher.InvokeAsync(() => window.ApplyCleanFeedPreferencesAsync(width, height, chroma)).Task.Unwrap();
     }
 
+    public async Task ApplyQualitySettings(AppSettings updated)
+    {
+        var window = await ready.Task;
+        await window.Dispatcher.InvokeAsync(() => window.ApplyQualityPresetPreferenceAsync(updated)).Task.Unwrap();
+    }
+
     public async Task DisconnectActive()
     {
         var window = await ready.Task;
@@ -353,6 +359,40 @@ public partial class MainWindow
             if (cw.SurfaceHandle != 0)
                 await engineHost.AttachCleanFeedAsync(cw.SurfaceHandle, opts.ChromaRgb);
         }
+    }
+
+    private void SyncQualityUiFromSettings()
+    {
+        loadingUi = true;
+        SelectComboByTag(PresetCombo, settings.Preset.ToString());
+        SelectComboByTag(ResolutionCombo, $"{settings.MaxWidth}x{settings.MaxHeight}");
+        SelectComboByTag(FpsCombo, settings.MaxFps.ToString());
+        SelectComboByTag(ScalingCombo, settings.Scaling.ToString());
+        AllowH265Toggle.IsChecked = settings.AllowH265;
+        LowLatencyToggle.IsChecked = settings.LowLatency;
+        CustomQualityRow.Visibility = settings.Preset == QualityPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
+        ShowMix();
+        loadingUi = false;
+    }
+
+    internal async Task ApplyQualityPresetPreferenceAsync(AppSettings updated)
+    {
+        bool restartAirPlay = settings.MaxWidth != updated.MaxWidth ||
+            settings.MaxHeight != updated.MaxHeight ||
+            settings.MaxFps != updated.MaxFps ||
+            settings.AllowH265 != updated.AllowH265;
+        settings.Preset = updated.Preset;
+        settings.VideoMbps = updated.VideoMbps;
+        settings.VideoBufferMs = updated.VideoBufferMs;
+        settings.MaxWidth = updated.MaxWidth;
+        settings.MaxHeight = updated.MaxHeight;
+        settings.MaxFps = updated.MaxFps;
+        settings.AllowH265 = updated.AllowH265;
+        settings.LowLatency = updated.LowLatency;
+        settings.Scaling = updated.Scaling;
+        settings.AirPlayAudioBufferMs = updated.AirPlayAudioBufferMs;
+        SyncQualityUiFromSettings();
+        await ApplyQualityAndRestartIfNeededAsync(restartAirPlay);
     }
     internal Task DisconnectActiveSessionFromTrayAsync() => DisconnectActiveSessionAsync();
 

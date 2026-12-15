@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 18:45 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 57ad61a feat(recording): add H.264+AAC MP4 recording, elapsed timer and disk-full finalization
+Last updated: 2026-12-15 18:54 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: e7b7de4 feat(clean-feed): add borderless OBS clean feed window with chroma background
 
 ## Resume here
-- Current task: V5 — quality presets — NOT STARTED
-- Exact next step: Expand AppSettings.ApplyPreset (Low latency / Balanced / Quality / Ultra) to configure all engine quality/latency/scaling/audio buffer flags, update preset labels, forward live preset changes from Preferences.cs to DesktopReceiver/MainWindow.xaml.cs, add unit tests, and run full ./scripts/run-all-tests.ps1 + linux-x64 publish.
+- Current task: R1 — keep PC awake during sessions — NOT STARTED
+- Exact next step: Add PowerAwakeGuard in MirrorDeck.Core/PowerAwake.cs, KeepAwakeDuringSessions in SettingsStore.cs, SetThreadExecutionState wrapper in MirrorDeck.Platform.Windows/PowerAwakeWindows.cs, wire into Shell.cs and Preferences.cs (Strings.json), and add ReceiverOptionsTests.cs in Core.Tests.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -64,7 +64,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | V2 | Screenshots | DONE (not tested on real device) | MediaPaths.cs, SettingsStore.cs, Preferences.cs, Shell.cs, Sessions.cs, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, MainWindow.xaml.cs, MediaPathsTests.cs, WindowTests. Real-device PNG save, Open folder & clipboard paste pending. |
 | V3 | Recording | DONE (not tested on real device) | recorder.h/.cpp, audio_engine.h/.cpp, mirrordeck_api.cpp, PlayerOverlayWindow.xaml/.cs, PlayerWindow.cs, AndroidViewer.cs, Sessions.cs, TrayMenuModel.cs. Real-device audio+video MP4 playback & disk-full check pending. |
 | V4 | Clean feed | DONE (not tested on real device) | ViewerTools.cs, SettingsStore.cs, Casting.cs, EngineProtocol.cs, SessionManager.cs, video_renderer.h/.cpp, mirrordeck_api.cpp, CleanFeedWindow.cs, MainWindow.xaml.cs, DesktopReceiver.cs, TrayController.cs, Shell.cs, Preferences.cs, ViewerToolsTests.cs, WindowTests. Real OBS capture & live resolution/chroma switch check pending. |
-| V5 | Quality presets | NOT STARTED | |
+| V5 | Quality presets | DONE (not tested on real device) | SettingsStore.cs, MainWindow.xaml/.cs, DesktopReceiver.cs, Preferences.cs, Strings.json, ViewerToolsTests.cs. Maps Performance (Low latency), Balanced, Quality (Presentation), and Ultra to bitrate, buffer, size, FPS, H.265, LowLatency, Scaling, and AirPlayAudioBufferMs with live receiver sync. Real-stream perceptual & scrcpy latency check pending. |
 | R1 | Keep awake | NOT STARTED | |
 | R2 | Audio-only AirPlay | NOT STARTED | |
 | R3 | Advertised size and refresh | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 18:54 — Gemini
+- Did: Implemented V5 full Quality presets (`SettingsStore.cs`, `MainWindow.xaml/.cs`, `DesktopReceiver.cs`, `Preferences.cs`, `Strings.json`) mapping Low latency (gaming) / Balanced / Quality (presentation) / Ultra across all 9 parameters (`VideoMbps`, `VideoBufferMs`, `MaxWidth`, `MaxHeight`, `MaxFps`, `AllowH265`, `LowLatency`, `Scaling`, `AirPlayAudioBufferMs`) with live forwarding from Avalonia Settings to the Windows WPF receiver (`ApplyQualitySettings`) and full `SyncQualityUiFromSettings` refresh. Added comprehensive preset assertions to `ViewerToolsTests.cs`.
+- Verified how: Release build (0 warnings, 0 errors), `Core.Tests` (including full `QualityPreset` tests), `App.Tests`, full `./scripts/run-all-tests.ps1` (`ALL AUTOMATED CHECKS PASSED.`), and `linux-x64` cross-publish all passed.
+- Not done / left: Physical iPhone/Android latency & visual verification comparing Low latency vs Balanced vs Quality presets remains in `TEST_CHECKLIST.md`. Phase P5 (`V1–V5`) is now complete; next is R1.
 ### 2026-12-15 18:45 — Gemini
 - Did: Implemented V4 Clean feed window for OBS across `ViewerTools.cs` (`CleanFeedOptions`), `SettingsStore.cs`, `Casting.cs` (Android clean-feed toggle sharing `CleanFeedOptions.WindowTitle` and resolution with VR Deck without duplicating logic), `video_renderer.h/.cpp` & `mirrordeck_api.cpp` (dedicated secondary DXGI swapchain `clean_` via `md_attach_clean_feed`/`md_detach_clean_feed` rendering Fit/1.0x/rotation onto configurable Black/Chroma Green/Chroma Blue background), `EngineProtocol.cs`/`EngineHost.cs`/`Engine`, `CleanFeedWindow.cs`, `MainWindow.xaml.cs`/`DesktopReceiver.cs`, `TrayController.cs`/`Shell.cs` (active checkbox in device tray submenu), and `Preferences.cs` (`Strings.json`). Added `ViewerToolsTests.cs`, `CleanFeedWindow` test in `WindowTests`, and headless check in `native_tests.cpp`.
 - Verified how: Native build (`MirrorDeck.Native.dll`) + `MirrorDeck.NativeTests.exe` (ALL NATIVE TESTS PASSED), Release managed build (0 warnings, 0 errors), `Core.Tests`, `App.Tests`, `MirrorDeck.Tests`, `MirrorDeck.WindowTests`, and `linux-x64` cross-publish all passed.
