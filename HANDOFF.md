@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 17:30 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: f7fd006 feat(viewer): add movable device chrome and experimental Windows Android hosting (before this entry)
+Last updated: 2026-12-15 17:35 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: a4a9c5a docs: record 1.2 clean clone checks and device acceptance handoff (before this entry)
 
 ## Resume here
-- Current task: B3 — device window — PARTIAL
-- Exact next step: For device testing, run artifacts/1.2/preview/MirrorDeck.App.exe after closing older versions. Check the B2/B3 rows in docs/dev/TEST_CHECKLIST.md. If hardware is unavailable, continue A1 in src/MirrorDeck.Core using a session registry shared by Shell.RunSession in Sessions.cs and the Windows receiver in DesktopReceiver.cs. Keep Android cancellation, placement, trust revocation and WPF dispatcher ownership scoped to the session. Add tests for stale events and duplicate IDs before enabling concurrent sessions.
+- Current task: A1 — session manager — NOT STARTED
+- Exact next step: Read Shell.RunSession in src/MirrorDeck.App/Sessions.cs and MainWindow.OpenLivePlayerAsync in src/MirrorDeck.Receiver. Share a session registry, guard delayed callbacks from previous connections and test duplicate IDs. Leave B2/B3 hardware checks open.
 - Uncommitted or stashed work: none
 
 ## Project facts
@@ -75,11 +75,16 @@ Branch: dev/1.2-beta · Last commit: f7fd006 feat(viewer): add movable device ch
 - [DNS-SD registration](https://learn.microsoft.com/en-us/windows/win32/api/windns/nf-windns-dnsserviceregister) is asynchronous. Keep context alive across timeout and use [registration cancellation](https://learn.microsoft.com/en-us/windows/win32/api/windns/nf-windns-dnsserviceregistercancel) for pending registrations. See the native publisher and tests.
 - Reused the WPF surface and separate overlay. For external Android windows see [SetParent](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setparent) and [SetWindowPos](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos). The child must belong to the newly launched scrcpy process. Cross-process DPI behavior is hardware-sensitive, so retain a separate-window fallback.
 
+
 ## Known issues / bugs found
 - B1 reproduced before edits. On 0adc0e5 open Devices → Start receiving, then close the Windows receiver. An isolated source copy with temp data, loopback and timed close recorded the same shell PID 6116 visible → hidden → visible and receiver counts 0 → 1 → 0 (artifacts/1.2/repro/out/trace.txt). Shell.Receive explicitly hid Avalonia, awaited WindowsPlatform.OpenAsync launching Receiver.exe --receive-airplay, then showed Avalonia. No UAC or restart was needed.
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 17:35 — Codex
+- Started by Codex, state found: clean dev/1.2-beta at a4a9c5a, no stashes. The pasted 17:30 handoff matches the repository. No new remote commits.
+- Verified how: Release solution build passed with zero warnings and errors. App tests passed, including the child job check. Ten native AirPlay loopback cycles passed in 12.495 s using the existing preview.
+- Not done / left: Hardware acceptance is still pending. Continuing with A1.
 ### 2026-12-15 17:30 — Codex
 - Did: Pushed B1, B2 and B3 checkpoints and built a fresh shallow GitHub clone at f7fd006 in artifacts/1.2/clean-f7fd006. Main and release tags are untouched. All 50 roadmap rows are in the table.
 - Verified how: Fresh managed solution build had zero errors and warnings. Core and App test programs passed with the locally prepared SDK and NuGet cache. Full native and media tests ran separately in the original checkout. The new guide in docs/BUILD.md records the commands.
