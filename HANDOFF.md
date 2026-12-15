@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 21:02 Kuwait by Gemini
-Branch: dev/1.2-beta · Last commit: 38278ed docs(research): document Windows MiracastReceiver API and packaging constraints (Z2)
+Last updated: 2026-12-15 21:08 Kuwait by Gemini
+Branch: dev/1.2-beta · Last commit: 6b46d91 docs(research): document Android FLAG_SECURE behavior and no-DRM-bypass policy (Z3)
 
 ## Resume here
-- Current task: Z4 — Research only: PC audio & microphone routed to phone — NOT STARTED
-- Exact next step: Write `docs/dev/research/pc-audio-to-phone.md` evaluating ADB `AudioTrack` loopback, Bluetooth HFP/A2DP, USB AOA, and Android microphone injection limits; update `HANDOFF.md`, commit & push, then hand back to plan Phase P13–P15 (`D1–D3`).
+- Current task: D1 — Features list (README.md, FEATURES.md, What's new dialog, About → Features) — NOT STARTED
+- Exact next step: Update `README.md`, create `FEATURES.md`, add `LastSeenWhatsNewVersion` in `SettingsStore.cs`, wire "What's new in 1.2" & "Features" drawers in `Shell.cs`/`Preferences.cs`/`Strings.json`, extend `ReceiverOptionsTests.cs`, verify, commit & push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -96,7 +96,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | Z1 | Cast research | DONE (not implemented) | docs/dev/research/google-cast.md. Official Google Cast senders require Cast Root CA TLS attestation (`tp.deviceauth`); deferred to avoid unauthorized certificate spoofing. |
 | Z2 | Miracast | DONE (not tested on real device) | src/MirrorDeck.Miracast/MiracastController.cs, docs/dev/research/miracast.md. Evaluated `Windows.Media.Miracast.MiracastReceiver` capability probe, Windows Wireless Display conflict detection, and `0x80073D54` package identity behavior; physical Miracast Wi-Fi hardware test pending. |
 | Z3 | Secure screens | DONE (not implemented) | docs/dev/research/android-secure-windows.md. Researched Android 12+ `SurfaceFlinger` `FLAG_SECURE` enforcement; intentionally not implemented to preserve banking/authenticator security and never defeat DRM. |
-| Z4 | Audio return research | NOT STARTED | |
+| Z4 | Audio return research | DONE (research only) | docs/dev/research/pc-audio-to-phone.md. Evaluated ADB `AudioTrack` loopback, Bluetooth A2DP/HFP, and USB UAC/AOA; confirmed virtual microphone injection on stock non-rooted Android has no public API. |
 | D1 | Features | NOT STARTED | |
 | D2 | Wiki | NOT STARTED | |
 | D3 | Release | NOT STARTED | |
@@ -117,6 +117,10 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 ## Needs the user (hardware tests, manual steps, confirmations)
 - iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
 ## Session log (newest first)
+### 2026-12-15 21:08 — Gemini
+- Did: Completed Z4 research spike (`docs/dev/research/pc-audio-to-phone.md`) covering PC audio and microphone routing to Android phones (companion `AudioTrack` over `adb reverse`, Bluetooth A2DP/HFP limits, USB AOA deprecation, and why stock Android blocks virtual microphone injection).
+- Verified how: Protocol/platform review; no code changes required.
+- Not done / left: Research only per Roadmap §13. Next task is D1.
 ### 2026-12-15 21:02 — Gemini
 - Did: Completed Z3 Android `FLAG_SECURE` research spike (`docs/dev/research/android-secure-windows.md`) documenting Android 12+ `SurfaceFlinger` restrictions and our explicit no-DRM-bypass / no-root-hook policy.
 - Verified how: Architecture & security review; no code changes required.
