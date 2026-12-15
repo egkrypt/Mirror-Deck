@@ -42,10 +42,13 @@ await CastTests.Run();
 Release[] releases = [
     new("v2.0.0", true, false, []),
     new("v1.2.0-beta.2", false, true, []),
-    new("v1.1.0", false, false, [new("MirrorDeck-1.1.0-Setup.exe", "uploaded", 500, "sha256:" + new string('a', 64))]),
+    new("v1.2.0", false, false, [new("MirrorDeck-1.2.0-Setup.exe", "uploaded", 500, "sha256:" + new string('a', 64))]),
     new("v1.2.0/evil", false, false, [])
 ];
-Check(UpdateService.Select(releases, false)?.Setup != null);
-Check(UpdateService.Select(releases, true)?.Tag == "v1.2.0-beta.2");
+Check(UpdateService.Select(releases, false)?.Setup?.Name == "MirrorDeck-1.2.0-Setup.exe");
+Check(UpdateService.Select(releases, true)?.Tag == "v1.2.0");
+Check(UpdateService.Select(releases.Where(r => r.Prerelease), true)?.Tag == "v1.2.0-beta.2");
+Check(UpdateService.Select(releases.Where(r => r.Prerelease), false) == null);
+Check(UpdateService.Select([new("v" + UpdateService.Current, false, true, [])], true) == null);
 Check(UpdateService.Select([new("v1.1.0-beta.1", false, true, [])], true) == null);
 Console.WriteLine("Stable, beta, draft and invalid update filtering passed.");

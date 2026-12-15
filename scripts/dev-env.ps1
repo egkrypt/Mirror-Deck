@@ -11,4 +11,4 @@ $env:TEMP=Join-Path $repoRoot 'artifacts/temp'
 $env:TMP=$env:TEMP
 $env:DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE='true'
 $env:DOTNET_GENERATE_ASPNET_CERTIFICATE='false'
-New-Item -ItemType Directory -Force $env:TEMP, $env:DOTNET_CLI_HOME, "$repoRoot/artifacts/1.1" | Out-Null
+New-Item -ItemType Directory -Force $env:TEMP, $env:DOTNET_CLI_HOME, "$repoRoot/artifacts/1.2" | Out-Null

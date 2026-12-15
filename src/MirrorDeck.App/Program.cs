@@ -15,6 +15,7 @@ public sealed class DesktopApp : Application
         if (OperatingSystem.IsWindows())
             installLock = new Mutex(false, @"Local\MirrorDeck.KryptTechnologies.Running");
         bool test = args.Contains("--smoke");
+        // Share the same mutex across desktop upgrades so an older viewer cannot run alongside this one.
         using var instance = new Mutex(true, test ? null : Shell.loopbackTest ? "MirrorDeck.LoopbackTest" : "MirrorDeck.Desktop.1.1", out bool first);
         if (!first) return OperatingSystem.IsWindows() ? InstanceChannel.Forward(args.Where(a => a != "--airplay-loopback-test").ToArray()) : 1;
         return AppBuilder.Configure<DesktopApp>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);

@@ -2,12 +2,12 @@ name: MirrorDeck CI
 
 on:
   push:
-    branches: [ main, master, release/1.1.0-beta ]
+    branches: [ main, master, release/1.1.0-beta, dev/1.2-beta ]
   pull_request:
   workflow_dispatch:
     inputs:
       draft:
-        description: Prepare an unpublished draft from the approved v1.1.0-beta.1 tag
+        description: Prepare an unpublished draft from the approved v1.2.0-beta.1 tag
         type: boolean
         default: false
 
@@ -40,6 +40,11 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Verify Wiki and release metadata
+        if: runner.os == 'Windows'
+        run: |
+          ./scripts/test-wiki.ps1
+          ./scripts/test-version.ps1
       - name: Restore desktop
         run: dotnet restore src/MirrorDeck.App
       - name: Build desktop
@@ -118,10 +123,10 @@ jobs:
       - name: Windows packages and smoke
         if: runner.os == 'Windows'
         env:
-          WINDOWS_SIGN_PFX: ${{ github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.1.0-beta.1' && secrets.WINDOWS_SIGN_PFX || '' }}
-          WINDOWS_SIGN_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.1.0-beta.1' && secrets.WINDOWS_SIGN_PASSWORD || '' }}
+          WINDOWS_SIGN_PFX: ${{ github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.2.0-beta.1' && secrets.WINDOWS_SIGN_PFX || '' }}
+          WINDOWS_SIGN_PASSWORD: ${{ github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.2.0-beta.1' && secrets.WINDOWS_SIGN_PASSWORD || '' }}
         run: |
-          ./scripts/build-release.ps1 -Source:($env:GITHUB_REF -eq 'refs/tags/v1.1.0-beta.1')
+          ./scripts/build-release.ps1 -Source:($env:GITHUB_REF -eq 'refs/tags/v1.2.0-beta.1')
           foreach ($name in 'App','Receiver') {
             $p = Start-Process "artifacts/windows-stage/MirrorDeck.$name.exe" -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
             if (!$p.WaitForExit(30000) -or $p.ExitCode) { throw "$name smoke failed" }
@@ -133,7 +138,7 @@ jobs:
           if-no-files-found: error
 
   draft:
-    if: github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.1.0-beta.1' && github.repository == 'egkrypt/Mirror-Deck'
+    if: github.event_name == 'workflow_dispatch' && inputs.draft && github.ref == 'refs/tags/v1.2.0-beta.1' && github.repository == 'egkrypt/Mirror-Deck'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -154,8 +159,8 @@ jobs:
         working-directory: out
         run: |
           set -euo pipefail
-          base=MirrorDeck-1.1.0-beta.1
-          files=("$base-Setup.exe" "$base-win-x64.zip" "$base-source.zip" "$base-linux-x64.AppImage" "$base-linux-x64.tar.gz" "mirrordeck_1.1.0~beta.1_amd64.deb")
+          base=MirrorDeck-1.2.0-beta.1
+          files=("$base-Setup.exe" "$base-win-x64.zip" "$base-source.zip" "$base-linux-x64.AppImage" "$base-linux-x64.tar.gz" "mirrordeck_1.2.0~beta.1_amd64.deb")
           test "$(find . -type f | wc -l)" -eq "${#files[@]}"
           sha256sum "${files[@]}" > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
@@ -167,4 +172,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
-            --title 'Mirror Deck 1.1.0-beta.1' --notes-file docs/RELEASE-NOTES-1.1.0-beta.1.md out/*
+            --title 'Mirror Deck 1.2.0-beta.1' --notes-file docs/releases/v1.2.0-beta.1.md out/*

@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- WiX v5 MSI installer authoring for MirrorDeck.
      Build after choosing MSI vs MSIX (item 4.3) with:
-       wix build installer/wix/MirrorDeck.wxs -ext WixToolset.Firewall.wixext -d PublishDir=artifacts/dist/MirrorDeck-1.0.0-win-x64 -o artifacts/dist/MirrorDeck-1.0.0-win-x64.msi
+       wix build installer/wix/MirrorDeck.wxs -ext WixToolset.Firewall.wixext -d PublishDir=artifacts/dist/MirrorDeck-1.2.0-beta.1-win-x64 -o artifacts/dist/MirrorDeck-1.2.0-beta.1-win-x64.msi
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
   <Package Name="MirrorDeck"
-           Manufacturer="MirrorDeck Contributors"
-           Version="1.0.0.0"
+           Manufacturer="Krypt Technologies"
+           Version="1.2.0.0"
            UpgradeCode="7B64C5A1-6E79-4E37-A14E-3165B92C7B01"
            Scope="perMachine">
     <MajorUpgrade DowngradeErrorMessage="A newer version of MirrorDeck is already installed." />

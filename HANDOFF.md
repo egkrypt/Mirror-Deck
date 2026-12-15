@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 22:07 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 82c1d0e docs: resume 1.2 from Gemini's Wiki drafts (before this entry)
+Last updated: 2026-12-15 22:14 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 3b8c721 docs(wiki): validate and complete the 1.2 user and developer guides (before this entry)
 
 ## Resume here
-- Current task: D3 — release preparation — NOT STARTED
-- Exact next step: Update 1.2 version metadata, update-test fixtures, release scripts and workflow. Check 0adc0e5 for 1.1 notes. Keep public release pending owner testing.
+- Current task: D3 — release verification — PARTIAL
+- Exact next step: Check the branch workflow after push and build a fresh clone. Review the theme image path validation in ThemeDocument.cs before distributing builds. Keep main and existing assets unchanged.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -93,9 +93,9 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | Z2 | Miracast | DONE (not tested on real device) | src/MirrorDeck.Miracast/MiracastController.cs, docs/dev/research/miracast.md. Evaluated `Windows.Media.Miracast.MiracastReceiver` capability probe, Windows Wireless Display conflict detection, and `0x80073D54` package identity behavior; physical Miracast Wi-Fi hardware test pending. |
 | Z3 | Secure screens | SKIPPED (protect secure content) | Research in docs/dev/research/android-secure-windows.md. No bypass. |
 | Z4 | Audio return research | DONE (verified) | Research only in docs/dev/research/pc-audio-to-phone.md. No return channel. |
-| D1 | Features | DONE (not tested on real device) | README.md, FEATURES.md, SettingsStore.cs, Shell.cs, Preferences.cs, Strings.json, ReceiverOptionsTests.cs. Updated README feature categories & security notes, created FEATURES.md status table, added first-launch "What's new in 1.2" drawer (`LastSeenWhatsNewVersion`), and About → Features summary; interactive first-run UI check pending. |
+| D1 | Features | DONE (not tested on real device) | README, FEATURES, actual Windows UI screenshots and first-run decline, welcome and Features smoke. Hardware results pending. |
 | D2 | Wiki | PARTIAL | 38 Wiki source files validated. GitHub Wiki unavailable. See Needs the user. |
-| D3 | Release | NOT STARTED | |
+| D3 | Release | PARTIAL | Version, CI, changelog, preview and release notes prepared. Pending owner acceptance, hosted packaging, tag, final hashes, installation and publication. |
 
 ## Decisions (what, why, source)
 - The new brief supersedes the previous development branch and authorizes development pushes. Started at origin/main bd58690 then fast-forwarded the new branch to local 0adc0e5 to keep 1.1. Preserve main, old tags and release assets. Existing approval and hardware evidence still matter for release quality.
@@ -112,8 +112,55 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 - B1 reproduced before edits. On 0adc0e5 open Devices → Start receiving, then close the Windows receiver. An isolated source copy with temp data, loopback and timed close recorded the same shell PID 6116 visible → hidden → visible and receiver counts 0 → 1 → 0 (artifacts/1.2/repro/out/trace.txt). Shell.Receive explicitly hid Avalonia, awaited WindowsPlatform.OpenAsync launching Receiver.exe --receive-airplay, then showed Avalonia. No UAC or restart was needed.
 ## Needs the user (hardware tests, manual steps, confirmations)
 - D2: GitHub reports Wiki enabled, but the Wiki Git remote returned repository not found. Open [Wiki](https://github.com/egkrypt/Mirror-Deck/wiki), choose **Create the first page**, save Home, then retry the publisher. If a page exists already, verify Wiki write access instead.
-- iPhone, iPad, Android, VR and capture tests are pending. No remote 1.1 tag at start. gh absent from PATH. The wiki remote returned repository not found on 15 December. If the Wiki tab has no pages, enable Wiki and save its first page before D2 publication. Check permissions first if a page already exists.
+- D3: Test with the owner before release. iPhone, iPad, Android, VR, capture, clean Windows upgrade, Linux desktop and signed installer checks remain open. Confirm the historical 1.1 target and review the release steps below. GitHub CLI is absent from PATH.
+## Release steps for the owner and next maintainer
+
+GitHub CLI was absent on this machine. The public API and Git refs showed only [v1.0.0-beta.1](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.0.0-beta.1). Check again, including private drafts, before any release action. Use a signed-in maintainer account. These are separate steps with checks between them.
+
+```powershell
+gh auth status
+gh release list --repo egkrypt/Mirror-Deck --limit 100
+git fetch origin --tags
+git ls-remote origin refs/heads/main refs/heads/dev/1.2-beta 'refs/tags/v1.*'
+```
+
+1.1 is an untagged historical build. Its version commit is 0adc0e5699732f208b3b38b38b0791e62e3bb503. Confirm that target with the owner. If 1.1 exists already, edit only its notes with `gh release edit v1.1.0-beta.1 --notes-file docs/releases/v1.1.0-beta.1.md`. If only the approved tag exists, create the draft with `--verify-tag` instead of `--target`. If neither exists and the historical target is approved, use the following command. Do not reuse 1.2 packages.
+
+```powershell
+gh release create v1.1.0-beta.1 --draft --prerelease --target 0adc0e5699732f208b3b38b38b0791e62e3bb503 --title 'Mirror Deck 1.1.0-beta.1' --notes-file docs/releases/v1.1.0-beta.1.md
+```
+
+For 1.2 first run the [device checklist](docs/dev/TEST_CHECKLIST.md) with the owner and review branch CI. Check for an existing PR before creating another one. Review the diff and require passing tests before merging.
+
+```powershell
+gh pr list --head dev/1.2-beta --base main
+gh pr create --draft --base main --head dev/1.2-beta --title 'Mirror Deck 1.2.0-beta.1' --body-file docs/releases/v1.2.0-beta.1.md
+gh pr checks dev/1.2-beta --watch
+```
+
+After owner acceptance, resolve the draft and merge the reviewed commit. Stop on failure, an unexpected SHA or an existing release/tag. Use the actual merged PR commit, even if main has since advanced.
+
+```powershell
+gh pr ready dev/1.2-beta
+gh pr merge dev/1.2-beta --merge --match-head-commit (git rev-parse HEAD)
+git fetch origin main
+$accepted = gh pr view dev/1.2-beta --json mergeCommit --jq '.mergeCommit.oid'
+if (!$accepted -or (git rev-parse origin/main) -ne $accepted) { throw 'Review accepted SHA' }
+git tag -a v1.2.0-beta.1 $accepted -m 'Mirror Deck 1.2.0-beta.1'
+if ($LASTEXITCODE) { throw 'Check for an existing tag' }
+git push origin refs/tags/v1.2.0-beta.1
+if ($LASTEXITCODE) { throw 'Tag push failed' }
+gh workflow run ci.yml --ref v1.2.0-beta.1 -f draft=true
+gh run list --workflow ci.yml --event workflow_dispatch --limit 5
+```
+
+The workflow creates a draft prerelease only after the tagged builds, smoke tests, six-file inventory, SHA-256 checks and attestations succeed. Inspect the exact run with `gh run watch <run-id> --exit-status`. Test the actual installer in a clean Windows environment and review the draft assets, signing and Linux behavior with the owner. Never publish failed builds. The owner can publish the reviewed prerelease from GitHub. Do not move tags or replace assets.
+
 ## Session log (newest first)
+### 2026-12-15 22:14 — Codex
+- Did: Set 1.2.0-beta.1 and 1.2.0.0 in the desktop, updater, receiver, Windows and Linux packaging and draft workflow. Kept the legacy desktop mutex name for single-instance compatibility. Updated tests for stable vs beta ordering, added metadata checks and enabled CI on dev/1.2-beta. Updated README with real UI screenshots, FEATURES, CHANGELOG, Wiki and 1.1/1.2 release notes. Added release commands above.
+- Verified how: Release solution, full Windows suite, Core, App, receiver and window tests, two 240/240 4K replays, native fuzz, standalone recovery, desktop and Android fixture smoke and 10 loopback toggles passed. The new smoke declines update checks and opens Features via What's New with temporary data. No app, adb or scrcpy process remained at inspection. Linux x64 cross-publish, actionlint, shell syntax, metadata and transitive NuGet checks passed. The signed Inno compiler produced a local QA-only installer with the expected version and publisher. It was not installed or distributed. See artifacts/1.2/d3-verified.log, d3-build.log, d3-linux.log, d3-audit.log and d3-windows-ui.
+- Not done / left: No owner hardware acceptance, real Linux desktop, signed setup, clean Windows install, public release, default branch merge or tag. The GitHub CLI is absent. The Wiki remote is still unavailable. The CI-only distribution workflow computes final release checksums after tagged builds.
 ### 2026-12-15 22:07 — Codex
 - Did: Reviewed Gemini's 38 Wiki drafts, corrected shortcuts, theme defaults, architecture, setup and limitations. Added scripts/test-wiki.ps1. Updated the publisher to use fresh directories without deleting prior work. Corrected M2 after reviewing SessionGridWindow.cs.
 - Verified how: Release build, Core and App tests passed. Wiki checks passed for 38 files, 54 links and both schema examples. A local bare remote received all 38 files. Dry run left the remote unchanged and the second publish produced no commit.

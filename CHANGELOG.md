@@ -4,8 +4,12 @@
 
 ### Changed
 
+- The Windows shell, embedded receiver, installers and package workflow use 1.2.0-beta.1. The numeric Windows version is 1.2.0.0.
+- Startup update checks remain optional. The stable channel excludes pre-releases. The desktop shows a version-specific overview after the update consent choice.
+- The Windows receiver and Avalonia desktop share theme values. Viewer shortcuts can be changed in Settings. The tray can restore hidden windows and route device actions.
+
 - Remembered AirPlay and Miracast devices keep separate zoom, rotation and Fit, Fill or Stretch choices on Windows. Forgetting the device clears its view preferences. The settings screen warns when a newer version owns the file.
-- A single session now owns each cast's window and tracks its connection, audio and recording state. While a cast is starting or stopping, a second request cannot claim its slot.
+- A single session now owns each cast's window and tracks its connection, audio and recording state. A duplicate Android serial cannot claim the same session. AirPlay and Miracast share a receiver slot.
 
 ### Fixed
 
@@ -24,19 +28,46 @@
 - Fullscreen fits the picture and hides the header. The optional top-edge controls overlay the video. Remembered devices store fullscreen and placement.
 - Android has optional experimental Windows viewer controls. The default scrcpy window remains available. Device hotkeys while scrcpy owns focus and physical-device behavior still need validation.
 
-## 1.1.0-beta.1 (in development)
+- Customize includes five themes and five layouts, a visual editor, JSON import and export, and file watching.
+- Added per-device Android and VR sessions, a control grid, window tiling and per-session settings. The grid does not render a combined video wall.
+- Added Android wireless QR pairing, file and APK transfer, clipboard actions, display and power options, key mapping and camera mode.
+- Added an OBS clean feed, configurable media folders and recording controls. The Windows recorder targets H.264 and AAC. Android uses scrcpy's selected codecs.
+- Added audio-only AirPlay, access policies, audio routing, monitor selection, keep-awake options, diagnostics, rotating logs and a startup preference.
 
+### Known issues
+
+- Verify real-device pairing, recording, rapid reconnects, audio/video synchronization, experimental Android viewer focus, and Linux desktop behavior. See [the hardware checklist](docs/dev/TEST_CHECKLIST.md).
+- The embedded AirPlay engine can bring down the shell on a fatal native failure. Some events lack per-run identifiers.
+- AirPlay URL playback, simultaneous AirPlay senders and a built-in virtual webcam are unavailable. Use Screen Mirroring and the OBS Virtual Camera guide.
+
+## 1.1.0-beta.1 (development preview)
+
+### Added
+
+- Added manual update checks with an optional beta channel, Windows download verification, packaging and a draft workflow.
 - New Avalonia shell with a dedicated Windows receiver for existing AirPlay, Smart View, capture, Android and advanced settings. Existing settings and paired devices remain in place.
 - Added grouped device cards, a shared details drawer, theme and receiver preferences, a quick performance menu, history and remembered-device actions.
 - Updated the Windows title bar, added the VR Deck setup guide, 11 headset profiles, local capture controls, custom tool paths and Android pairing. Hardware validation is pending.
 - Added a Linux x64 preview for Android and VR Deck with native decorations, separate configuration and data, optional user autostart and a consent-based Quest USB rule. Windows-only methods show an explanation.
+
+### Changed
+
 - The Windows title bar uses the square logo and theme colors. Restore and maximize have distinct icons. Caption controls stay usable over the details drawer. Windows 11 receiver windows also request matching caption colors.
+
+### Fixed
+
 - Device selection waits for the chosen device after disconnect. Changing targets clears Android control. Presets preserve cast options. Vision Pro has a separate AirPlay guide.
-- Added manual checks for stable and opt-in beta updates and verified Windows installer downloads. Added self-contained packaging for Windows and Linux x64, draft-only CI and versioned notices. Release verification is pending.
+
+### Known issues
+
+- Headset validation, Linux desktop testing and release verification were still pending. No 1.1 release was found at the 1.2 preparation checkpoint.
 
 ## 1.0.0-beta.1 · December 13, 2026
 
 First public Windows x64 testing build from Krypt Technologies.
+
+### Added
+
 - AirPlay, compatible Smart View receivers, Android through scrcpy and HDMI capture.
 - Approval prompts, remembered devices, local history, private-network checks and Windows-protected pairing data.
 - Resizable mirroring window with Fit, Fill, Stretch, zoom, rotation, screenshots, pinning and local recording.

@@ -1,4 +1,5 @@
 using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Styling;
@@ -217,6 +218,24 @@ public sealed partial class Shell : Window
             image.Render(this);
             image.Save(Path.Combine(output, name + ".png"), new PngBitmapEncoderOptions());
         }
+        // Exercise the first-run choice without contacting GitHub or touching real settings.
+        Go("Settings");
+        PromptUpdateConsent();
+        await Task.Delay(150);
+        void Choose(string key) => drawer!.GetVisualDescendants().OfType<Button>()
+            .Single(b => Equals(b.Content, T(key)))
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Choose("KeepUpdatesOff");
+        await Task.Delay(180);
+        if (Settings.AutoCheckUpdates || !Settings.UpdateCheckPrompted ||
+            Settings.LastSeenWhatsNewVersion != UpdateService.Current ||
+            !drawer!.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == T("WhatsNewTitle", UpdateService.Current)))
+            throw new InvalidOperationException("Release welcome or consent mismatch");
+        Choose("AllFeaturesBtn");
+        await Task.Delay(180);
+        if (!drawer!.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == T("AllFeaturesTitle")))
+            throw new InvalidOperationException("Features drawer did not open");
+        CloseDetails();
         Width = MinWidth;
         Height = MinHeight;
         Settings.Theme = ThemePreference.Light;

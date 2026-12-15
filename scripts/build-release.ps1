@@ -4,7 +4,7 @@ param([switch]$Source)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
-$version = '1.1.0-beta.1'
+$version = '1.2.0-beta.1'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Use stage-preview.ps1 for local builds.' }
 $out = (New-Item -ItemType Directory -Path artifacts/packages -Force).FullName
 $stage = (New-Item -ItemType Directory -Path artifacts/windows-stage).FullName
@@ -26,7 +26,7 @@ foreach ($file in 'MirrorDeck.Native','avcodec-61','avformat-61','avutil-59','sw
 }
 Copy-Item -LiteralPath LICENSE, README.md, CHANGELOG.md, PRIVACY.md, SECURITY.md, THIRD_PARTY_NOTICES.md, THIRD-PARTY-NOTICES.md, scripts/configure-firewall.ps1 -Destination $stage
 New-Item -Type Directory "$stage/docs" | Out-Null
-Copy-Item -LiteralPath docs/TOOLS.md, docs/RELEASE-NOTES-1.1.0-beta.1.md, docs/TEST-REPORT-1.1.md -Destination "$stage/docs"
+Copy-Item -LiteralPath docs/TOOLS.md, docs/releases/v1.2.0-beta.1.md, docs/dev/TEST_CHECKLIST.md -Destination "$stage/docs"
 Get-VerifiedFile 'https://api.nuget.org/v3-flatcontainer/tools.innosetup/7.1.1/tools.innosetup.7.1.1.nupkg' '.deps/inno.zip' '116CC1548C861F2F9BB9AEF9B3017ED834E49804B6435853A8B6BA2E8F76BA67'
 Expand-Archive .deps/inno.zip -DestinationPath .deps/InnoTool
 $compiler = "$root/.deps/InnoTool/tools/ISCC.exe"

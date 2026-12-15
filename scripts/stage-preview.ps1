@@ -15,6 +15,6 @@ try {
     Copy-Item -LiteralPath 'scripts/configure-firewall.ps1' -Destination $dest
     Copy-Item -LiteralPath LICENSE, PRIVACY.md, SECURITY.md, THIRD_PARTY_NOTICES.md, THIRD-PARTY-NOTICES.md -Destination $dest
     New-Item -ItemType Directory -Path "$dest/docs" -Force | Out-Null
-    Copy-Item -LiteralPath docs/TOOLS.md, docs/RELEASE-NOTES-1.1.0-beta.1.md, docs/TEST-REPORT-1.1.md -Destination "$dest/docs"
+    Copy-Item -LiteralPath docs/TOOLS.md, docs/releases/v1.2.0-beta.1.md, docs/dev/TEST_CHECKLIST.md -Destination "$dest/docs"
     Write-Output "Preview staged in $dest"
 } finally { Pop-Location }

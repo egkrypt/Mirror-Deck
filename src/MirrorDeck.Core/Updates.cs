@@ -21,7 +21,7 @@ public sealed class UpdateService : IUpdateService
 {
     private const string Repo = "https://github.com/egkrypt/Mirror-Deck/releases/download/";
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromMinutes(3) };
-    public const string Current = "1.1.0-beta.1";
+    public const string Current = "1.2.0-beta.1";
 
     private static (int, int, int, int)? Key(string tag)
     {

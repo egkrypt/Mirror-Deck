@@ -7,7 +7,7 @@ Record the exact revision, platform, source model, connection type and observed 
 - [x] Fresh shallow GitHub clone of dev/1.2-beta at f7fd006. The release configuration of MirrorDeck.sln built with no warnings or errors. Core and App tests passed in the clone using the prepared local SDK and NuGet cache. See artifacts/1.2/clean-build.log in the development checkout.
 - [x] The complete Windows suite ran in the prepared development checkout with native tools and media fixtures. The clean clone check covered managed projects only.
 - [x] Linux x64 cross-publish succeeded. Real Linux runtime tests are pending.
-- [ ] Repeat the fresh-clone build with native prerequisites on a clean Windows machine before packaging. The executable still reports the inherited 1.1 version until D3.
+- [ ] Repeat the fresh-clone build with native prerequisites on a clean Windows machine before packaging. D3 now reports 1.2.0-beta.1.
 
 ## B1
 
@@ -249,3 +249,12 @@ Record the exact revision, platform, source model, connection type and observed 
 
 - [x] Validate the Wiki sidebar, page links and theme/layout examples with scripts/test-wiki.ps1. Exercise the publisher against a temporary local bare Git repository, including dry run, initial push and repeated run.
 - [ ] Initialize or enable access to the GitHub Wiki, publish and check rendered Home, sidebar links, code blocks and the architecture diagram. GitHub clone failed with repository not found.
+
+## D3
+
+- [x] Build the Release solution, run scripts/test-version.ps1, scripts/test-wiki.ps1, actionlint, PowerShell parsing and Linux packaging syntax checks. Confirm the Windows App, Engine and Receiver report 1.2.0.0, product 1.2.0-beta.1, Krypt Technologies.
+- [x] Run scripts/run-all-tests.ps1 with scrcpy 5.1 available. Smoke includes declining update checks with temporary settings, checking the welcome version and opening Features. Windows Devices and Customize images are in docs/images.
+- [x] Cross-publish self-contained linux-x64 and run a transitive NuGet vulnerability check. No listed vulnerable packages at the checkpoint.
+- [ ] Check CI results on Windows and Linux and verify the release tag archive, licenses, SHA256SUMS.txt, artifact attestations and actual signing status. Keep previews separate from release assets.
+- [ ] On a clean Windows x64 test system install the tagged setup, launch, test upgrade over 1.0, verify existing preferences and approval state, then uninstall. Verify user recordings remain intact.
+- [ ] Test the three Linux formats on Ubuntu and Fedora including X11 and Wayland. Check missing tools, USB permission handling and desktop integration.

@@ -10,12 +10,12 @@
 
   <Identity Name="MirrorDeck.Receiver"
             Publisher="CN=MirrorDeckDev"
-            Version="1.0.0.0"
+            Version="1.2.0.0"
             ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>MirrorDeck</DisplayName>
-    <PublisherDisplayName>MirrorDeck Contributors</PublisherDisplayName>
+    <PublisherDisplayName>Krypt Technologies</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
