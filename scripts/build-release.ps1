@@ -69,14 +69,15 @@ Set-ReleaseSignature "$out/MirrorDeck-$version-Setup.exe"
 [IO.Compression.ZipFile]::CreateFromDirectory($stage,"$out/MirrorDeck-$version-win-x64.zip")
 if ($Source) {
     $tag = "v$version"
-    if ($env:GITHUB_REF -ne "refs/tags/$tag" -or (git rev-list -1 $tag) -ne (git rev-parse HEAD)) { throw 'Require exact tag.' }
-    $source = "$out/MirrorDeck-$version-source.zip"
-    git archive --format=zip --output=$source $tag
+    $tagCommit = git rev-parse --verify "refs/tags/$tag^{commit}"
+    if ($LASTEXITCODE -or !$tagCommit -or $tagCommit -ne (git rev-parse HEAD)) { throw 'Require exact tag.' }
+    $sourceZip = "$out/MirrorDeck-$version-source.zip"
+    git archive --format=zip --output=$sourceZip $tag
     if ($LASTEXITCODE) { throw 'Git archive failed' }
     # Reuse only the checked corresponding third-party sources for the unchanged native dependencies.
     Get-VerifiedFile 'https://github.com/egkrypt/Mirror-Deck/releases/download/v1.0.0-beta.1/MirrorDeck-1.0.0-beta.1-source.zip' '.deps/upstream.zip' 'e9b8dd433168ded5c7dfc8895673ba8ed84b663692fd0f759f63f3b6a05c1ae4'
     $up = [IO.Compression.ZipFile]::OpenRead("$root/.deps/upstream.zip")
-    $archive = [IO.Compression.ZipFile]::Open($source,'Update')
+    $archive = [IO.Compression.ZipFile]::Open($sourceZip,'Update')
     try {
         foreach ($entry in $up.Entries | Where-Object { $_.FullName.StartsWith('third_party_sources/') -and $_.Name }) {
             $to = $archive.CreateEntry($entry.FullName).Open()

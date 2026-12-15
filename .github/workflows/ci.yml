@@ -15,6 +15,9 @@ on:
 env:
   NUGET_PACKAGES: ${{ github.workspace }}/.deps/nuget
   DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  RELEASE_TAG: v1.2.0-beta.1
+  # A single retry from the first main push after the failed 8b73e16 archive.
+  RETRY_ARCHIVE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '8b73e161b33acac548b8dcfe28f856887ab5713c' && github.repository == 'egkrypt/Mirror-Deck' }}
 
 permissions:
   contents: read
@@ -35,6 +38,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Rebuild the unchanged tag with the corrected packaging script
+        if: env.RETRY_ARCHIVE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" = "8b73e161b33acac548b8dcfe28f856887ab5713c"
+          git checkout --detach "refs/tags/$RELEASE_TAG"
+          git restore --source="$GITHUB_SHA" -- scripts/build-release.ps1
+          git diff --exit-code HEAD -- . ':!scripts/build-release.ps1'
 
       - name: Setup .NET 10 SDK
         uses: actions/setup-dotnet@v5
@@ -130,10 +143,10 @@ jobs:
       - name: Windows packages and smoke
         if: runner.os == 'Windows'
         env:
-          WINDOWS_SIGN_PFX: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1' && secrets.WINDOWS_SIGN_PFX || '' }}
-          WINDOWS_SIGN_PASSWORD: ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1' && secrets.WINDOWS_SIGN_PASSWORD || '' }}
+          WINDOWS_SIGN_PFX: ${{ (env.RETRY_ARCHIVE == 'true' || ((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1')) && secrets.WINDOWS_SIGN_PFX || '' }}
+          WINDOWS_SIGN_PASSWORD: ${{ (env.RETRY_ARCHIVE == 'true' || ((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1')) && secrets.WINDOWS_SIGN_PASSWORD || '' }}
         run: |
-          ./scripts/build-release.ps1 -Source:($env:GITHUB_REF -eq 'refs/tags/v1.2.0-beta.1')
+          ./scripts/build-release.ps1 -Source:($env:RETRY_ARCHIVE -eq 'true' -or $env:GITHUB_REF -eq 'refs/tags/v1.2.0-beta.1')
           foreach ($name in 'App','Receiver') {
             $p = Start-Process "artifacts/windows-stage/MirrorDeck.$name.exe" -ArgumentList '--smoke' -WindowStyle Hidden -PassThru
             if (!$p.WaitForExit(30000) -or $p.ExitCode) { throw "$name smoke failed" }
@@ -145,7 +158,10 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) && github.ref == 'refs/tags/v1.2.0-beta.1' && github.repository == 'egkrypt/Mirror-Deck'
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '8b73e161b33acac548b8dcfe28f856887ab5713c' && github.repository == 'egkrypt/Mirror-Deck') ||
+      ((github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.draft)) &&
+      github.ref == 'refs/tags/v1.2.0-beta.1' && github.repository == 'egkrypt/Mirror-Deck')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -187,14 +203,14 @@ jobs:
           set -euo pipefail
           endpoint="repos/$GITHUB_REPOSITORY/releases"
           gh api "$endpoint?per_page=100" --paginate --jq '.[].tag_name' > existing-tags.txt
-          if grep -Fxq "$GITHUB_REF_NAME" existing-tags.txt; then
+          if grep -Fxq "$RELEASE_TAG" existing-tags.txt; then
             echo 'Release or draft already exists. Preserve it and inspect manually.'
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" --verify-tag --draft --prerelease \
+          gh release create "$RELEASE_TAG" --verify-tag --draft --prerelease \
             --title 'Mirror Deck 1.2.0-beta.1' --notes-file docs/releases/v1.2.0-beta.1.md out/*
           gh api "$endpoint?per_page=100" | jq -e '
-            [.[] | select(.tag_name == env.GITHUB_REF_NAME)] |
+            [.[] | select(.tag_name == env.RELEASE_TAG)] |
             if length == 1 and .[0].draft and .[0].prerelease then .[0] else error("Expected one new beta draft") end
           ' > draft.json
           (cd out && sha256sum *) | LC_ALL=C sort > local-hashes.txt
@@ -208,4 +224,4 @@ jobs:
           set -euo pipefail
           id=$(jq -er '.id | numbers' draft.json)
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -F prerelease=true -f make_latest=false |
-            jq -e 'select(.tag_name == env.GITHUB_REF_NAME and .draft == false and .prerelease == true) | .html_url'
+            jq -e 'select(.tag_name == env.RELEASE_TAG and .draft == false and .prerelease == true) | .html_url'

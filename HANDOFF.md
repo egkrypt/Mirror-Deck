@@ -1,10 +1,10 @@
 # Mirror Deck 1.2 — AI Handoff Log
-Last updated: 2026-12-15 22:46 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 3b7183c fix(release): match Windows runtime and notices to the source bundle (before this entry)
+Last updated: 2026-12-15 22:56 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 8b73e16 release: publish Mirror Deck 1.2.0-beta.1 after verifying tagged packages (before this entry)
 
 ## Resume here
-- Current task: D3 — owner-approved beta release — PARTIAL
-- Exact next step: Watch the exact tag workflow on GitHub. Check both jobs, attestation, digests, published prerelease flag and assets. Never retag or replace a release. Continue hardware tests with the owner.
+- Current task: D3 — verify tagged packaging retry — PARTIAL
+- Exact next step: Check the main push immediately following 8b73e16. It checks out the immutable tag for both builds, uses the repaired packaging script only, and publishes after the digest comparison. Verify the release API and download checksums.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -95,7 +95,7 @@ The table tracks new 1.2 requirements. Some rows marked NOT STARTED already have
 | Z4 | Audio return research | DONE (verified) | Research only in docs/dev/research/pc-audio-to-phone.md. No return channel. |
 | D1 | Features | DONE (not tested on real device) | README, FEATURES, actual Windows UI screenshots and first-run decline, welcome and Features smoke. Hardware results pending. |
 | D2 | Wiki | PARTIAL | 38 Wiki source files validated. GitHub Wiki unavailable. See Needs the user. |
-| D3 | Release | PARTIAL | Owner authorized beta publication. Tagged workflow verifies the draft before publishing. Check the latest session log for the release result. |
+| D3 | Release | PARTIAL | Original tag 8b73e16 preserved. Packaging-only retry after PowerShell switch collision. Verify release assets and flags. |
 
 ## Decisions (what, why, source)
 - The new brief supersedes the previous development branch and authorizes development pushes. Started at origin/main bd58690 then fast-forwarded the new branch to local 0adc0e5 to keep 1.1. Preserve main, old tags and release assets. Existing approval and hardware evidence still matter for release quality.
@@ -133,6 +133,10 @@ gh release create v1.1.0-beta.1 --draft --prerelease --target 0adc0e5699732f208b
 The owner authorized releasing 1.2.0-beta.1 on December 15. The branch history is linear with no existing pull requests. Fast-forward main and create the annotated beta tag together. The exact tag push runs the Windows and Linux CI matrix, then the release job. Branch builds cannot publish. A manual run with draft enabled remains draft only. Do not repeat the tag push or move the tag. Verify the run on [GitHub Actions](https://github.com/egkrypt/Mirror-Deck/actions) and check [the beta release](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.2.0-beta.1). If CI stops after creating a draft, inspect the existing draft, compare all seven digests, and preserve uploaded assets. Never republish or overwrite a previously published release. Keep the earlier 1.1 decision separate.
 
 ## Session log (newest first)
+### 2026-12-15 22:56 — Codex
+- Did: Published the annotated tag and fast-forwarded main to 8b73e16. [First tag job](https://github.com/egkrypt/Mirror-Deck/actions/runs/49631483016) passed native tests, then failed packaging because PowerShell treated $source as the $Source switch. No draft was created. Fixed the variable name and added a retry restricted to the first main push after the approved SHA. It checks out the original tag, restores only the corrected script, and rejects other tracked changes.
+- Verified how: Ran the repaired archive step on the actual tag with the pinned historical source bundle. Confirmed the archive comment, all 288 Git file paths and 12 dependency entries. Checked the release notes, workflow with actionlint, version, Wiki, and the 66-commit Gitleaks scan. No existing tag or release was replaced.
+- Not done / left: Verify the retry and all public files. Retire the one-time trigger after success. Tests with the owner and Wiki activation remain open.
 ### 2026-12-15 22:46 — Codex
 - Did: Owner requested release after the successful [pinned build](https://github.com/egkrypt/Mirror-Deck/actions/runs/49629271591). Added a publishing path scoped to this exact beta tag. It verifies source entries, builds the two package sets and six-file hash list, attests them, checks for an existing release, uploads a draft and compares all seven asset digests before publication. Manual dispatch stays draft only. Updated release and install notes.
 - Verified how: Prior pinned CI and local suite passed. Actionlint, Wiki validation and release version checks passed. main was an ancestor and only v1.0.0-beta.1 was published. The public 1.0 source digest matches the CI pin. Sources: https://docs.github.com/en/rest/releases/releases and https://cli.github.com/manual/gh_release_create.
