@@ -5,6 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../installer/linux/70-mirrordeck-quest.rules" LogicalName="Quest.rules" />
     <ProjectReference Include="../MirrorDeck.Core/MirrorDeck.Core.csproj"/>
 
   </ItemGroup>

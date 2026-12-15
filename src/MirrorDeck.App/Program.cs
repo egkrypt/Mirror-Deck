@@ -31,8 +31,9 @@ public sealed class DesktopApp : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            IPlatform platform = new WindowsPlatform();
             var smoke = desktop.Args?.Contains("--smoke") == true;
+            IPlatform platform = OperatingSystem.IsLinux() || (smoke && desktop.Args!.Contains("--linux-layout"))
+                ? new MirrorDeck.Platform.Linux.LinuxPlatform() : new WindowsPlatform();
             var vm = new ShellModel(platform, smoke ? Path.Combine(Path.GetTempPath(), "md-smoke-" + Guid.NewGuid()) : null);
             desktop.MainWindow = new Shell(vm, smoke, desktop.Args?.Contains("--minimized") == true);
         }

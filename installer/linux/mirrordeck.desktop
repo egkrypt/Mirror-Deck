@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Mirror Deck
+Comment=Mirror Android devices and VR headsets
+Exec=MirrorDeck.App
+Icon=mirrordeck
+Categories=AudioVideo;Video;
+Terminal=false
+StartupWMClass=MirrorDeck.App

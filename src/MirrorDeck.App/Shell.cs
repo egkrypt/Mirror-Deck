@@ -24,8 +24,16 @@ public sealed partial class Shell : Window
     {
         model = vm;
         PropertyChanged += (_, e) => { if (e.Property == WindowStateProperty) UpdateCaption(); };
-        locator = new MirrorDeck.Platform.Windows.WindowsTools(Platform.DataPath);
-        runner = new ProcessRunner(p => p.CloseMainWindow());
+        if (Platform is MirrorDeck.Platform.Linux.LinuxPlatform)
+        {
+            locator = new MirrorDeck.Platform.Linux.LinuxTools(Platform.DataPath);
+            runner = new ProcessRunner(MirrorDeck.Platform.Linux.LinuxPlatform.Interrupt);
+        }
+        else
+        {
+            locator = new MirrorDeck.Platform.Windows.WindowsTools(Platform.DataPath);
+            runner = new ProcessRunner(p => p.CloseMainWindow());
+        }
         poll.Tick += async (_, _) => await Scan();
         Title = T("App");
         smart = smoke || !Platform.Available ? false : null;

@@ -43,7 +43,7 @@ public sealed partial class Shell
         if (!Platform.Available || smart != true)
         {
             var why = ActionButton(T("Why"), () => Details(T("UnavailableTitle"), Stack(
-                Label(T(Platform.Available ? "SmartDetails" : "Missing")),
+                Label(T(Platform.Available ? "SmartDetails" : Platform.CustomTitleBar ? "Missing" : "LinuxIntro")),
                 ActionButton(T("Retry"), () => { CloseDetails(); smart = null; Refresh(); _ = Probe(); }))));
             content.Children.Add(Split(Row(Label(T("UnavailableTitle"), Body, true),
                 Label(Platform.Available ? T("Smart") : T("Wireless") + " · " + T("HDMI"), Caption, false, Sub),

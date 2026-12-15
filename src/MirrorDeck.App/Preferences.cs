@@ -79,6 +79,22 @@ public sealed partial class Shell
         if (Platform.Available)
             controls.Children.Add(Card(Stack(Label(T("Network"), Heading, true), Label(T(Platform.PrivateNetwork ? "Private" : "Public")),
                 Label(T("AdvancedHint")), ActionButton(T("Advanced"), () => _ = Receive(ReceiverAction.Advanced)))));
+        if (Platform is MirrorDeck.Platform.Linux.LinuxPlatform linux)
+        {
+            var auto = Toggle("Autostart", linux.Enabled);
+            auto.IsCheckedChanged += (_, _) =>
+            {
+                try { linux.Enabled = auto.IsChecked == true; Notify("Saved"); }
+                catch { Notify("Failed"); }
+            };
+            controls.Children.Add(Card(Stack(Label(T("Network"), Heading, true), Label(T("LinuxNetwork")), auto,
+                Label(T("AutoStartHint"), Caption, false, Sub), ActionButton(T("UsbFix"), () =>
+                    Confirm("UsbConfirm", async () =>
+                    {
+                        await linux.InstallUsbRule(runner, lifetime.Token);
+                        Notify("UsbReady");
+                    })))));
+        }
         controls.Children.Add(ToolsPanel());
         controls.Children.Add(Card(Stack(Label(T("About"), Heading, true), Label(T("License")),
             ActionButton(T("AboutLink"), () => Link("https://github.com/egkrypt/Mirror-Deck/blob/main/THIRD-PARTY-NOTICES.md")))));

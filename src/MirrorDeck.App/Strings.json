@@ -192,5 +192,13 @@
   "RestoreManual": "I have restarted the headset",
   "Service": "Devices",
   "Testing": "Test",
-  "Monitor": "For Quest, keep the headset awake and wear it while casting."
+  "Monitor": "For Quest, keep the headset awake and wear it while casting.",
+  "LinuxIntro": "AirPlay, Smart View and HDMI capture are not available on Linux yet. Use Android or VR Deck with USB or paired Wi-Fi.",
+  "LinuxNetwork": "Linux · Android and VR Deck use adb. No inbound firewall rules are needed for USB. AirPlay receiving is disabled.",
+  "UsbFix": "Fix USB permissions",
+  "UsbConfirm": "Request administrator access through pkexec to install one udev rule for Quest 2 and 3 (2833:0186). This allows the active local user to access that USB device. Only continue if the IDs match lsusb. Reconnect after installation.",
+  "UsbReady": "Rule written. Reconnect the headset. If necessary restart Linux.",
+  "Autostart": "Open Mirror Deck when I sign in",
+  "AutoStartHint": "Starts the app only. You still choose when to cast.",
+  "ManualTool": "Get tools"
 }
