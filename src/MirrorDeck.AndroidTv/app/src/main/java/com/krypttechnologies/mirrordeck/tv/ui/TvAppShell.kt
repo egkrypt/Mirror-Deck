@@ -85,6 +85,7 @@ fun TvAppShell(
     customThemes: List<ThemeDocument>,
     customLayouts: List<LayoutDocument>,
     actions: TvShellActions,
+    fullscreenContent: @Composable (TvThemeTokens) -> Unit = {},
     gridContent: @Composable (TvThemeTokens) -> Unit = { tokens ->
         TvSectionCard("Multi-Device Video Grid", tokens) {
             Text(
@@ -221,7 +222,8 @@ fun TvAppShell(
                     }
                 }
 
-                TvOverlayPriority.FULLSCREEN_VIEWER, TvOverlayPriority.NONE -> Unit
+                TvOverlayPriority.FULLSCREEN_VIEWER -> fullscreenContent(tokens)
+                TvOverlayPriority.NONE -> Unit
             }
         }
     }

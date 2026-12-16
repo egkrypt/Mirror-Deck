@@ -77,7 +77,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14:** Complete D-pad navigation using only the Haier TV remote (no dead focus traps, readable at 10-foot viewing distance, clean 5% overscan margins), **Approve / Remember / Deny / Block** modal, 4-digit PIN overlay, Fixed Password, and live theme/layout switching without restarting active AirPlay.
 
 ### TV-10 — Viewer Overlay, Screenshots, MP4 Recording & Clean Feed
-- [ ] **Automated / CI:** `MediaMuxer` monotonic PTS test, filename sanitization, low-storage guard, Clean Feed chroma state, and shortcut conflict tests pass.
+- [x] **Automated / CI:** `ViewerToolsAndRecordingTest` (`3/3`) + `MediaPaths` tests pass for `MonotonicPtsFilter` (duplicate/backward PTS clamping per track), `StorageSpaceGuard` (`< 200 MiB` floor), rotation/zoom/scale wrapping, 4 s HUD auto-hide, Clean Feed HUD/toast suppression + chroma hex, and `HotkeyRegistry` + control-mode passthrough (`2026-12-16`).
 - [ ] **Physical Haier TV 14:** Remote `OK`/`MENU` reveals auto-hide HUD; Rotate 90°, Zoom 50–400%, Fit/Fill/Stretch/1:1 work live; `PixelCopy` PNG screenshots save cleanly to `Pictures/Mirror Deck`; MP4 recordings play with intact audio & sync in Android TV gallery/VLC (including stop on disconnect); Clean Feed displays zero UI with Black/Green/Blue chroma.
 
 ### TV-11 — Live Concurrent Multi-Device Video Grid

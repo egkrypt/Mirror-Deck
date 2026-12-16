@@ -16,6 +16,7 @@ import com.krypttechnologies.mirrordeck.tv.adb.AdbPairingResult
 import com.krypttechnologies.mirrordeck.tv.adb.AndroidSessionHistory
 import com.krypttechnologies.mirrordeck.tv.core.AppSettings
 import com.krypttechnologies.mirrordeck.tv.core.CustomizeStore
+import com.krypttechnologies.mirrordeck.tv.core.HotkeyRegistry
 import com.krypttechnologies.mirrordeck.tv.core.LayoutDocument
 import com.krypttechnologies.mirrordeck.tv.core.SettingsStore
 import com.krypttechnologies.mirrordeck.tv.core.ThemeDocument
@@ -24,6 +25,7 @@ import com.krypttechnologies.mirrordeck.tv.core.VrProfileCatalog
 import com.krypttechnologies.mirrordeck.tv.media.KeepAwakeController
 import com.krypttechnologies.mirrordeck.tv.network.NetworkMonitor
 import com.krypttechnologies.mirrordeck.tv.scrcpy.VrEyeMode
+import com.krypttechnologies.mirrordeck.tv.ui.FullscreenViewerScreen
 import com.krypttechnologies.mirrordeck.tv.ui.TvAppShell
 import com.krypttechnologies.mirrordeck.tv.ui.TvDestination
 import com.krypttechnologies.mirrordeck.tv.ui.TvShellActions
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity() {
             val approval by ReceiverController.pendingApproval.collectAsState()
             val pin by ReceiverController.displayedPin.collectAsState()
             val nowPlaying by ReceiverController.nowPlaying.collectAsState()
+            val videoStats by ReceiverController.videoStats.collectAsState()
             val discoveredAdb by adbDiscovery.services.collectAsState()
 
             var uiState by remember {
@@ -206,11 +209,33 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            val hotkeyRegistry = remember(merged.settings.hotkeys) { HotkeyRegistry(merged.settings.hotkeys) }
+            val activeDeviceName = when (val st = rxState) {
+                is ReceiverLifecycleState.Connected -> st.deviceName
+                else -> merged.settings.receiverName
+            }
+
             TvAppShell(
                 state = merged,
                 customThemes = customizeStore.listCustomThemes(),
                 customLayouts = customizeStore.listCustomLayouts(),
-                actions = actions
+                actions = actions,
+                fullscreenContent = { tokens ->
+                    FullscreenViewerScreen(
+                        deviceName = activeDeviceName,
+                        videoDecoder = ReceiverController.videoDecoder,
+                        stats = videoStats,
+                        tokens = tokens,
+                        initialChroma = merged.settings.cleanFeedChroma,
+                        hotkeyRegistry = hotkeyRegistry,
+                        onMuteChanged = { muted -> ReceiverController.audioEngine.setUserVolume(1f, muted) },
+                        onDisconnect = {
+                            NativeBridge.disconnectAirPlayClient()
+                            actions.onOpenFullscreenViewer(false)
+                        },
+                        onCloseViewer = { actions.onOpenFullscreenViewer(false) }
+                    )
+                }
             )
         }
     }

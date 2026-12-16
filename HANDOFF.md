@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 17:38 by Antigravity
-Branch: dev/1.2-beta · Last commit: a8b1d95 feat(android-tv): implement TV-8 Companion web bridge and LAN JSON API (before this entry)
+Last updated: 2026-12-16 17:52 by Antigravity
+Branch: dev/1.2-beta · Last commit: 2a7f673 feat(android-tv): implement TV-9 10-foot Compose TV UI shell, themes, and access overlays (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-10 — Fullscreen viewer overlay, `PixelCopy` PNG screenshots, `MediaMuxer` MP4 recording, Clean Feed & shortcuts — NOT STARTED
-- Exact next step: Implement `viewer/` (`ViewerState.kt` with `AndroidKeyEventMapper`, `TvScreenshotCapturer.kt`, `TvMp4Recorder.kt` with `MonotonicPtsFilter` + `StorageSpaceGuard` 200 MiB guard) and `ui/FullscreenViewerScreen.kt`, wire into `TvAppShell.kt` & `MainActivity.kt`, add `ViewerToolsAndRecordingTest.kt`, verify build/tests/lint/APK checks, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
+- Current task: TV-11 — Live concurrent Multi-Device Video Grid on TV (`Auto`, `1×2`, `2×2`, `Focus + Strip`) — NOT STARTED
+- Exact next step: Implement `grid/MultiDeviceGridController.kt` (concurrent `SurfaceView` + `HardwareVideoDecoder` tile tracking, `GridCodecAdmissionGuard` using `maxSupportedInstances` + recommended cap scaling, `GridAudioFocusMode` Solo/Mix), `ui/MultiDeviceGridScreen.kt`, wire into `TvAppShell.kt` & `MainActivity.kt`, add `MultiDeviceGridTest.kt`, verify build/tests/lint/APK checks, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -59,7 +59,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-7 | Windows/Linux/Browser PC → TV & experimental UVC capture | DONE (not tested on real device) | `pccast/` (`LocalTlsIdentity`, `WebSocketFrameCodec`, `LanSdpFilter`, `PcCastProtocol`, `PcBrowserCastServer` `:8765`, `DirectLanStreamServer` `:8764` `_mirrordeck-tv._tcp`), `assets/pccast/index.html` (WebCodecs screen+audio cast), `uvc/ExternalCaptureController.kt` (`LENS_FACING_EXTERNAL`), `PcCastAndProtocolTest` (`4/4`) |
 | TV-8 | Mirror Deck Companion Web Bridge & JSON API | DONE (not tested on real device) | `companion/` (`CompanionAuth`, `DefaultCompanionHostBridge`, `SafeMediaPathResolver`, `CompanionHttpServer` `:8766` `_mirrordeck-companion._tcp`), `assets/companion/index.html`, opt-in LAN lifecycle wired in `ReceiverForegroundService.kt`, `CompanionApiTest` (`1/1`) |
 | TV-9 | 10-foot Compose TV UI shell, themes/layouts & Access Control overlays | DONE (not tested on real device) | `ui/` (`TvThemeTokens.kt`, `TvNavigationModel.kt`, `TvAppShell.kt`), `MainActivity.kt`, `TvUiModelAndThemeTest` (`2/2`) |
-| TV-10 | Fullscreen viewer overlay, `PixelCopy` screenshots, `MediaMuxer` recording & Clean Feed | NOT STARTED | Viewer HUD, Rotate/Zoom/Fit/Fill/Stretch/1:1, `MediaStore` PNG & zero-reencode MP4 (`IS_PENDING` + `<200 MB` guard), Clean Feed chroma, hotkeys |
+| TV-10 | Fullscreen viewer overlay, `PixelCopy` screenshots, `MediaMuxer` recording & Clean Feed | DONE (not tested on real device) | `viewer/` (`ViewerState.kt`, `TvScreenshotCapturer.kt`, `TvMp4Recorder.kt`), `ui/FullscreenViewerScreen.kt`, `ViewerToolsAndRecordingTest` (`3/3`) |
 | TV-11 | Live concurrent Multi-Device Video Grid on TV | NOT STARTED | Concurrent hardware `MediaCodec` tile grid (`Auto`, `1×2`, `2×2`, `Focus + Strip`), per-tile solo audio/rotate/record/disconnect, `maxSupportedInstances` guard |
 | TV-12 | TV Fix Connection diagnostics & opt-in GitHub update check | NOT STARTED | Ethernet/Wi-Fi/VPN/NSD+mDNS/Port/Codec/Battery-opt checks, redacted diagnostic QR/export, opt-in update check (default off) |
 | TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | NOT STARTED | Full `:app:testDebugUnitTest`, `:app:lintDebug`, native tests, `verify-android-apk.sh`, headless API 34 Android TV emulator CI job |
@@ -82,6 +82,11 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 17:52 — Antigravity
+- Did: Implemented **TV-10** fullscreen viewer overlay, `PixelCopy` PNG screenshots, `MediaMuxer` MP4 recording, Clean Feed, and remote/keyboard shortcuts: created `viewer/ViewerState.kt` (`ViewerTransformState` with rotation/zoom/scale/4s auto-hide/Clean Feed suppression & `AndroidKeyEventMapper` dispatching through `HotkeyRegistry`), `viewer/TvScreenshotCapturer.kt` (`PixelCopy` → `MediaStore.Images` `Pictures/Mirror Deck`), `viewer/TvMp4Recorder.kt` (zero-reencode video + AAC audio `MediaMuxer` → `MediaStore.Video` `Movies/Mirror Deck` with `IS_PENDING`, `MonotonicPtsFilter`, and `< 200 MiB` `StorageSpaceGuard`), `ui/FullscreenViewerScreen.kt`, wired into `TvAppShell.kt` & `MainActivity.kt`, and added `ViewerToolsAndRecordingTest.kt`.
+- Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` passed with zero warnings and zero lint errors (`44/44` JUnit 5 tests across 15 suites including `3/3` in `ViewerToolsAndRecordingTest`, `0` skipped); `verify-android-apk.sh` verified both debug & release APKs; `test-android-version.ps1` and `test-version.ps1` passed.
+- Not done / left: Live TV `PixelCopy` PNG capture, `MediaMuxer` MP4 playback/audio sync, Clean Feed chroma capture, and remote HUD auto-hide checks on physical Haier TV (`TEST_CHECKLIST_ANDROID_TV.md`). Next task is `TV-11` (Live concurrent Multi-Device Video Grid on TV).
+
 ### 2026-12-16 17:38 — Antigravity
 - Did: Implemented **TV-9** 10-foot Jetpack Compose for TV UI shell: created `ui/TvThemeTokens.kt` (live `ThemeDocument` → Compose tokens, 5% overscan `48dp`/`27dp`, `QrCodeCard`), `ui/TvNavigationModel.kt` (6 destinations, `TvShellNavigator` left/right/hidden sidebar, strict overlay priority modal > PIN > dialogs, live theme/layout switching without receiver restart), and `ui/TvAppShell.kt` (Home toggles + Now Playing + QR connect, Android QR/6-digit/11 VR profiles + Show More, live Customize + WCAG check, Settings/About + What's New & Features drawer, Access Control modals); wired into `MainActivity.kt`; added `TvUiModelAndThemeTest.kt`.
 - Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` passed with zero warnings and zero lint errors (`41/41` JUnit 5 tests across 14 suites including `2/2` in `TvUiModelAndThemeTest`, `0` skipped); `verify-android-apk.sh` verified both debug & release APKs; `test-android-version.ps1` and `test-version.ps1` passed.
