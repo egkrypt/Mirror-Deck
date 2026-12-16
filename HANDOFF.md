@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 15:48 by Antigravity
-Branch: dev/1.2-beta · Last commit: 30dfb02 feat(android-tv): scaffold TV-0 Gradle/Compose/NDK project, toolchain script, and CI (before this entry)
+Last updated: 2026-12-16 16:07 by Antigravity
+Branch: dev/1.2-beta · Last commit: 7e0f4c5 feat(android-tv): implement TV-1 Kotlin core architecture, schemas, and tests (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-2 — Native NDK deps (OpenSSL 3.6.5, libplist 2.7.0, Apple ALAC, UxPlay 1.74) & JNI bridge — NOT STARTED
-- Exact next step: Implement `scripts/build-android-native-deps.sh` + `scripts/build-android-native-deps.ps1` (compiling pinned OpenSSL 3.6.5 static libs and staging pinned libplist 2.7.0, Apple ALAC Apache-2.0, and UxPlay 1.74 `dcbeb07` for `armeabi-v7a`, `arm64-v8a`, and `x86_64`), wire `src/MirrorDeck.AndroidTv/app/src/main/cpp/` (`CMakeLists.txt`, `libplist-2.0.so` shared library for LGPL compliance, `protected_crypto.c` Keystore bridge, `socket_guard_android.cpp`, `airplay_bridge.cpp`, `airplay_jni.cpp`, `alac_decoder_jni.cpp`) and `NativeBridge.kt` + TXT/JNI unit tests, update `.github/workflows/android-tv.yml`, `scripts/verify-android-apk.sh`, and `THIRD_PARTY_NOTICES_ANDROID.md`, verify debug & release APKs build cleanly, then update `HANDOFF.md` and push.
+- Current task: TV-3 — Android 14 discovery (`NsdManager` + `mdnsd`), LAN monitor & foreground service — NOT STARTED
+- Exact next step: Implement `network/NetworkMonitor.kt` (supporting both `TRANSPORT_ETHERNET` and `TRANSPORT_WIFI`, preferring private RFC 1918 IPv4 and detecting VPNs), `airplay/AirPlayDiscoveryPublisher.kt` (`NsdManager` API 33+ `setNetwork()` primary publishing UxPlay TXT records + 10s registration timeout, plus `WifiManager.MulticastLock` + native `mdnsd` fallback), `ReceiverForegroundService.kt` full `mediaPlayback` lifecycle controller + `BootReceiver.kt` (off by default), plus `NetworkAndDiscoveryTest.kt` unit tests. Verify build/lint/tests/APK checks pass, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -51,7 +51,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 |----|------|--------|-------------------|
 | TV-0 | Toolchain, Android TV scaffold & CI workflow | DONE (verified) | `src/MirrorDeck.AndroidTv/`, `scripts/setup-android-toolchain.ps1`, `scripts/verify-android-apk.sh`, `scripts/test-android-version.ps1`, `.github/workflows/android-tv.yml` |
 | TV-1 | Core Kotlin architecture, schemas & VR profiles | DONE (verified) | `core/` (`SessionManager`, `SettingsStore`, `SecureStorage`/`TrustStore`, `AppLog`, `Customization`, `VrProfileCatalog`, `MediaPaths`, `HotkeyRegistry`, `GridLayoutMath`) + 5 unit test suites (`15/15` passing) |
-| TV-2 | Native NDK deps (OpenSSL/libplist/ALAC/UxPlay) & JNI bridge | NOT STARTED | `scripts/build-android-native-deps.sh`, `app/src/main/cpp/` (`CMakeLists.txt`, `protected_crypto`, `socket_guard_android.cpp`, `airplay_bridge.cpp`, `airplay_jni.cpp`, `alac_decoder_jni.cpp`) |
+| TV-2 | Native NDK deps (OpenSSL/libplist/ALAC/UxPlay) & JNI bridge | DONE (not tested on real device) | `scripts/build-android-native-deps.sh/.ps1`, `app/src/main/cpp/` (`CMakeLists.txt`, `socket_guard_android.cpp`, `android_key_bridge.cpp`, `airplay_bridge.cpp`, `alac_decoder_jni.cpp`, `airplay_jni.cpp`), `NativeBridge.kt`, `AirPlayNativeModels.kt`, `DnsSdTxtAndBridgeTest.kt`, `THIRD_PARTY_NOTICES_ANDROID.md` |
 | TV-3 | Android 14 discovery (`NsdManager`+`mdnsd`), LAN monitor & foreground service | NOT STARTED | `NetworkMonitor`, `AirPlayDiscoveryPublisher`, `ReceiverForegroundService` (`mediaPlayback`), `BootReceiver` |
 | TV-4 | Zero-copy 4K60 `HardwareVideoDecoder` & `AirPlayAudioEngine` + Audio-only | NOT STARTED | `DisplayCapabilityProbe`, `HardwareVideoDecoder`, `AirPlayAudioEngine` (LPCM/ALAC/AAC-LC/AAC-ELD), `AudioOnlyNowPlaying`, `KeepAwakeController` |
 | TV-5 | Built-in ADB client (QR + 6-digit pairing, USB OTG, push/APK, history) | NOT STARTED | `adb/` (OpenSSL SPAKE2/TLSv1.3, Keystore RSA key, `WIFI:T:ADB` QR, `UsbManager`, shell/battery/push/install, `SessionHistory`, opt-in auto-reconnect) |
@@ -83,6 +83,11 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 16:07 — Antigravity
+- Did: Implemented **TV-2** NDK cross-compile & UxPlay 1.74 JNI bridge: added `scripts/build-android-native-deps.sh` & `.ps1` (bootstrapped MSYS2 Perl into `.deps/msys64`, built static OpenSSL `3.6.5` in `/tmp` for `armeabi-v7a`/`arm64-v8a`/`x86_64`, verified SHA-256 for OpenSSL `3.6.5`, libplist `2.7.0`, Apple ALAC `c38887c`, and pinned UxPlay `1.74` `dcbeb07`), wired `CMakeLists.txt` (shared LGPL `libplist-2.0.so` + static `alac_static` + UxPlay 1.74 with Keystore-bridged `protected_crypto.c` + shared `libmirrordeck_airplay.so`), implemented `socket_guard_android.cpp`, `android_key_bridge.cpp`, `airplay_bridge.cpp`, `alac_decoder_jni.cpp`, `airplay_jni.cpp`, `AirPlayNativeModels.kt` + `NativeBridge.kt` + `DnsSdTxtAndBridgeTest.kt`, created `THIRD_PARTY_NOTICES_ANDROID.md`, and updated `verify-android-apk.sh` + `.github/workflows/android-tv.yml`.
+- Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` passed (`18/18` JUnit 5 tests across 7 suites, `0` skipped, `0` lint errors, all 3 NDK ABIs compiled); `verify-android-apk.sh` verified both `libmirrordeck_airplay.so` and `libplist-2.0.so` inside both debug & release APKs; `actionlint`, `test-android-version.ps1`, and desktop `test-version.ps1` passed.
+- Not done / left: Live JNI/UxPlay execution on Android TV emulator & physical Haier TV (`TV-3`, `TV-4`, `TV-13`). Next task is `TV-3`.
+
 ### 2026-12-16 15:48 — Antigravity
 - Did: Implemented **TV-1** Core Kotlin architecture under `src/MirrorDeck.AndroidTv/app/src/main/java/com/krypttechnologies/mirrordeck/tv/core/` (`SessionManager.kt`, `SettingsStore.kt`, `SecureStorage.kt`, `AppLog.kt`, `Customization.kt`, `VrProfileCatalog.kt`, `MediaPaths.kt`, `HotkeyRegistry.kt`, `GridLayoutMath.kt`) with full desktop schema/redaction/preset parity and 5 JUnit 5 test suites (`SessionManagerTest`, `SettingsAndTrustStoreTest`, `AppLogTest`, `CustomizationTest`, `VrMediaHotkeyGridTest`).
 - Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` passed (`15/15` JUnit 5 tests across 6 suites, `0` skipped, `0` lint errors); `verify-android-apk.sh`, `test-android-version.ps1`, and desktop `test-version.ps1` passed cleanly. Note: `AndroidKeystoreCipher` uses OS KeyStore at runtime and is covered in JVM tests via `SoftwareAesGcmCipher`; Android instrumentation tests on TV/emulator will cover KeyStore hardware integration in `TV-13`.

@@ -6,6 +6,7 @@ on:
     paths:
       - 'src/MirrorDeck.AndroidTv/**'
       - 'src/MirrorDeck.Core/Profiles/**'
+      - 'scripts/build-android-native-deps.sh'
       - 'scripts/verify-android-apk.sh'
       - 'scripts/test-android-version.ps1'
       - '.github/workflows/android-tv.yml'
@@ -14,6 +15,7 @@ on:
     paths:
       - 'src/MirrorDeck.AndroidTv/**'
       - 'src/MirrorDeck.Core/Profiles/**'
+      - 'scripts/build-android-native-deps.sh'
       - 'scripts/verify-android-apk.sh'
       - 'scripts/test-android-version.ps1'
       - '.github/workflows/android-tv.yml'
@@ -63,6 +65,16 @@ jobs:
           y
           EOF
           yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1" >/dev/null
+
+      - name: Cache Android native deps
+        uses: actions/cache@v4
+        with:
+          path: .deps/android-native
+          key: android-native-ndk27-openssl3.6.5-${{ hashFiles('scripts/build-android-native-deps.sh') }}
+
+      - name: Stage & Cross-Compile Android Native Dependencies
+        run: |
+          bash scripts/build-android-native-deps.sh
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4

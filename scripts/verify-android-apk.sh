@@ -36,8 +36,11 @@ require_entry() {
 
 require_entry "lib/armeabi-v7a/libmirrordeck_airplay.so"
 require_entry "lib/arm64-v8a/libmirrordeck_airplay.so"
+require_entry "lib/armeabi-v7a/libplist-2.0.so"
+require_entry "lib/arm64-v8a/libplist-2.0.so"
 if [[ "$mode" == "debug" ]]; then
   require_entry "lib/x86_64/libmirrordeck_airplay.so"
+  require_entry "lib/x86_64/libplist-2.0.so"
 fi
 
 profile_count="$(grep -Ec '^assets/profiles/[^/]+\.json$' <<<"$entries" || true)"

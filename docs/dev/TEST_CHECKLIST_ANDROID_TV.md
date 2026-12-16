@@ -44,8 +44,8 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [x] **Automated / CI:** Unit tests pass (`15/15` across 6 suites, `0` skipped) for `SessionManager` 32-thread contention, `SettingsStore` v2 unknown-version & higher-schema preservation + hashed `devices`, encrypted `TrustStore`, `AppLog` redaction & rotation, `ThemeDocument`/`LayoutDocument`/`KeyMappingProfile` schema & URL/traversal rejection, `VrProfileCatalog` loading all 11 `assets/profiles/*.json`, `MediaPaths`, `HotkeyRegistry`, and `GridLayoutMath` (`2026-12-16`).
 
 ### TV-2 — Native NDK & UxPlay 1.74 JNI Bridge
-- [ ] **Automated / CI:** OpenSSL 3.6.5, libplist 2.7.0, Apple ALAC, and UxPlay 1.74 (`dcbeb07`) compile cleanly with NDK r27 across `armeabi-v7a`, `arm64-v8a`, and `x86_64` with verified SHA-256 tarballs.
-- [ ] **Automated / CI:** Native C++/JNI unit tests pass (TXT parse, ALAC cookie decode, Android Keystore key storage wrapper, `cb_conn_feedback` stability).
+- [x] **Automated / CI:** OpenSSL 3.6.5 (`a2157c...`), libplist 2.7.0 (`libplist-2.0.so`, `7ac423...`), Apple ALAC (`98635e...`), and UxPlay 1.74 (`dcbeb07`) compile cleanly with NDK r27 across `armeabi-v7a`, `arm64-v8a`, and `x86_64`, verified in both debug and release APKs (`2026-12-16`).
+- [ ] **Automated / CI:** Kotlin TXT parser & config unit tests (`DnsSdTxtAndBridgeTest`: `3/3`) passed; live JNI/ALAC/Keystore instrumentation execution awaits Android TV emulator / physical TV in `TV-13`.
 
 ### TV-3 — Android 14 Discovery, Networking & Foreground Service
 - [ ] **Automated / CI:** Unit & emulator tests verify `NsdManager` + `mdnsd`/`MulticastLock` fallback TXT records, RFC 1918 Ethernet+Wi-Fi filter, and API 34 `foregroundServiceType="mediaPlayback"` service start/stop without exception.
