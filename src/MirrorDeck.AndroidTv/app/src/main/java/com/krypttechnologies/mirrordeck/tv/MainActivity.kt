@@ -94,6 +94,17 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
+            // Open once per new mirror. Back must leave the viewer closed until a new session.
+            androidx.compose.runtime.LaunchedEffect(rxState) {
+                val stream = rxState as? ReceiverLifecycleState.Connected
+                uiState = uiState.copy(fullscreenViewerOpen = stream != null && !stream.audioOnly)
+            }
+            androidx.compose.runtime.LaunchedEffect(approval) {
+                if (approval != null) {
+                    kotlinx.coroutines.delay(30_000)
+                    if (ReceiverController.pendingApproval.value === approval) ReceiverController.updateApproval(null)
+                }
+            }
             val merged = uiState.copy(
                 receiverState = rxState,
                 lanState = lanState,

@@ -22,6 +22,23 @@ data class ViewerTransformState(
     val toastMessage: String? = null,
     val toastExpiresMs: Long = 0L
 ) {
+    /** Scale a viewport-sized video before rotating it about its center. */
+    fun scales(viewWidth: Int, viewHeight: Int, videoWidth: Int, videoHeight: Int): Pair<Float, Float> {
+        val zoom = zoomPercent / 100f
+        if (minOf(viewWidth, viewHeight, videoWidth, videoHeight) <= 0) return zoom to zoom
+        val sideways = rotation % 180 != 0
+        val x = (if (sideways) viewHeight else viewWidth).toFloat() / videoWidth
+        val y = (if (sideways) viewWidth else viewHeight).toFloat() / videoHeight
+        val uniform = when (scaleMode) {
+            ScaleMode.FIT -> minOf(x, y)
+            ScaleMode.FILL -> maxOf(x, y)
+            ScaleMode.ONE_TO_ONE -> 1f
+            ScaleMode.STRETCH -> null
+        }
+        return (videoWidth * (uniform ?: x) * zoom / viewWidth) to
+            (videoHeight * (uniform ?: y) * zoom / viewHeight)
+    }
+
     fun rotateLeft(): ViewerTransformState = copy(rotation = (rotation + 270) % 360)
     fun rotateRight(): ViewerTransformState = copy(rotation = (rotation + 90) % 360)
 

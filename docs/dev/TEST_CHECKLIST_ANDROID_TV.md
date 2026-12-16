@@ -12,6 +12,8 @@ Never mark a physical Haier TV checkbox `[x]` from an emulator run, mock, or CI 
 
 - 2026-12-16 17:51 Kuwait · TV-7/8. 50 local unit tests passed, including the new open-client shutdown test. Verify reconnect, PC certificates, PIN renewal and disconnect on hardware.
 
+- 2026-12-16 17:56 Kuwait · Viewer checkpoint passed 51/51 local tests, lint and APK audits. Test remote navigation, approval expiry and real stream scaling on hardware.
+
 ## First Session on Haier Android TV 14 (Owner Quick Acceptance Walk)
 
 Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 34), Build `UKNV.260408.001`, Kernel `5.15.180+`**.

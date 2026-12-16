@@ -6,6 +6,12 @@ import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -192,18 +198,18 @@ fun FullscreenViewerScreen(
         tokens.videoBackground
     }
 
-    val scaleFactor = (viewerState.zoomPercent / 100f) * when (viewerState.scaleMode) {
-        ScaleMode.FIT -> 1.0f
-        ScaleMode.FILL -> 1.15f
-        ScaleMode.STRETCH -> 1.0f
-        ScaleMode.ONE_TO_ONE -> 1.0f
-    }
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
+    val scales = viewerState.scales(viewport.width, viewport.height, stats.width, stats.height)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(viewerState.isHudShownAt(nowMs)) { focus.requestFocus() }
+    androidx.activity.compose.BackHandler { onCloseViewer() }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(bgColor)
-            .focusable()
+            .onSizeChanged { viewport = it }
+            .focusRequester(focus)
             .onKeyEvent { keyEv ->
                 if (keyEv.type != KeyEventType.KeyDown) return@onKeyEvent false
                 val native = keyEv.nativeKeyEvent
@@ -230,14 +236,15 @@ fun FullscreenViewerScreen(
                     false
                 }
             }
+            .focusable()
     ) {
         AndroidView(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer(
                     rotationZ = viewerState.rotation.toFloat(),
-                    scaleX = scaleFactor,
-                    scaleY = scaleFactor
+                    scaleX = scales.first,
+                    scaleY = scales.second
                 ),
             factory = { ctx ->
                 SurfaceView(ctx).apply {
@@ -313,13 +320,15 @@ fun FullscreenViewerScreen(
                     .padding(horizontal = TvSafeArea.OVERSCAN_HORIZONTAL, vertical = TvSafeArea.OVERSCAN_VERTICAL)
                     .background(tokens.surface.copy(alpha = 0.92f), RoundedCornerShape(14.dp))
                     .border(1.dp, tokens.border, RoundedCornerShape(14.dp))
+                    .horizontalScroll(rememberScrollState())
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TvFocusButton("Rotate L", tokens) { handleAction(TvHotkeyAction.ROTATE_LEFT) }
                 TvFocusButton("Rotate R", tokens) { handleAction(TvHotkeyAction.ROTATE_RIGHT) }
-                TvFocusButton("Zoom ${viewerState.zoomPercent}%", tokens) { handleAction(TvHotkeyAction.ZOOM_IN) }
+                TvFocusButton("Zoom −", tokens) { handleAction(TvHotkeyAction.ZOOM_OUT) }
+                TvFocusButton("Zoom + ${viewerState.zoomPercent}%", tokens) { handleAction(TvHotkeyAction.ZOOM_IN) }
                 TvFocusButton(viewerState.scaleMode.name, tokens) { handleAction(TvHotkeyAction.CYCLE_SCALE) }
                 TvFocusButton(if (viewerState.muted) "Unmute" else "Mute", tokens, selected = viewerState.muted) {
                     handleAction(TvHotkeyAction.TOGGLE_MUTE)

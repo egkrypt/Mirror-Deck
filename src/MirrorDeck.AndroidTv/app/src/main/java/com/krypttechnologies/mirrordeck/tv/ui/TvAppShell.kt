@@ -128,6 +128,10 @@ fun TvAppShell(
                 .fillMaxSize()
                 .background(tokens.background)
         ) {
+            if (overlay == TvOverlayPriority.FULLSCREEN_VIEWER) {
+                fullscreenContent(tokens)
+                return@Box
+            }
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -169,7 +173,7 @@ fun TvAppShell(
             when (overlay) {
                 TvOverlayPriority.APPROVAL_MODAL -> {
                     val req = state.pendingApproval!!
-                    TvModalScrim(tokens) {
+                    TvModalScrim(tokens, { actions.onApprovalDecision(false, false) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("Incoming AirPlay Connection", color = tokens.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                             Text("${req.name} (${req.model}) wants to mirror to your TV.", color = tokens.textMuted, fontSize = 16.sp)
@@ -184,46 +188,47 @@ fun TvAppShell(
                 }
 
                 TvOverlayPriority.PIN_OVERLAY -> {
-                    TvModalScrim(tokens) {
+                    TvModalScrim(tokens, { actions.onStopReceiver() }) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Enter AirPlay Passcode on Sender", color = tokens.textMuted, fontSize = 18.sp)
                             Text(state.displayedPin.orEmpty(), color = tokens.accent, fontSize = 54.sp, fontWeight = FontWeight.Bold)
+                            TvFocusButton("Cancel and stop receiver", tokens) { actions.onStopReceiver() }
                         }
                     }
                 }
 
                 TvOverlayPriority.ADB_CODE_PAIR_DIALOG -> {
-                    TvModalScrim(tokens) {
+                    TvModalScrim(tokens, { actions.onOpenAdbPinDialog(false) }) {
                         AdbPinPairModal(state, tokens, actions)
                     }
                 }
 
                 TvOverlayPriority.WHATS_NEW -> {
-                    TvModalScrim(tokens) {
+                    TvModalScrim(tokens, { actions.onOpenWhatsNew(false) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("What's New in Mirror Deck ${BuildConfig.VERSION_NAME}", color = tokens.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Text("• Native Android TV OS 14 receiver for Haier 4K TVs (armeabi-v7a + arm64-v8a)", color = tokens.textMuted, fontSize = 15.sp)
                             Text("• Zero-copy Hardware 4K60 AirPlay + ALAC / AAC-ELD Audio + Audio-Only Now Playing", color = tokens.textMuted, fontSize = 15.sp)
-                            Text("• Built-in ADB Wireless QR & 6-Digit Pairing + scrcpy 5.1 + 11 VR Headset Profiles", color = tokens.textMuted, fontSize = 15.sp)
-                            Text("• Zero-Install PC Browser Cast (:8765), Direct LAN Stream (:8764) & Companion Web (:8766)", color = tokens.textMuted, fontSize = 15.sp)
-                            Text("• Live Concurrent Multi-Device Video Grid, PixelCopy Screenshots & MediaMuxer MP4", color = tokens.textMuted, fontSize = 15.sp)
+                            Text("• Experimental ADB pairing and 11 VR profiles. Phone and VR playback unavailable.", color = tokens.textMuted, fontSize = 15.sp)
+                            Text("• Experimental PC browser casting and Companion on a trusted private network", color = tokens.textMuted, fontSize = 15.sp)
+                            Text("• Viewer controls, screenshots and experimental MP4 recording", color = tokens.textMuted, fontSize = 15.sp)
                             TvFocusButton("Close", tokens) { actions.onOpenWhatsNew(false) }
                         }
                     }
                 }
 
                 TvOverlayPriority.FEATURES_DRAWER -> {
-                    TvModalScrim(tokens) {
+                    TvModalScrim(tokens, { actions.onOpenFeaturesDrawer(false) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Mirror Deck 1.2 TV Features", color = tokens.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("Receivers: AirPlay 4K60 · AirPlay Audio · Android Wireless/USB · VR Deck (11 headsets) · PC WebCodecs · Direct LAN · Experimental USB HDMI/UVC", color = tokens.textMuted, fontSize = 14.sp)
+                            Text("AirPlay screen and audio receiver · Experimental PC browser video · Phone, VR, UVC and live grid playback unavailable", color = tokens.textMuted, fontSize = 14.sp)
                             Text("Viewer Tools: Rotate 90° L/R · Zoom 50–400% · Fit/Fill/Stretch/1:1 · PixelCopy PNG · Zero-Reencode MP4 · Clean Feed Chroma · Companion Web API", color = tokens.textMuted, fontSize = 14.sp)
                             TvFocusButton("Close", tokens) { actions.onOpenFeaturesDrawer(false) }
                         }
                     }
                 }
 
-                TvOverlayPriority.FULLSCREEN_VIEWER -> fullscreenContent(tokens)
+                TvOverlayPriority.FULLSCREEN_VIEWER -> Unit
                 TvOverlayPriority.NONE -> Unit
             }
         }
@@ -429,7 +434,8 @@ private fun TvAndroidVrContent(state: TvUiState, tokens: TvThemeTokens, actions:
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        TvSectionCard("Android Wireless & QR Pairing", tokens) {
+        TvSectionCard("Android pairing preview", tokens) {
+            Text("Pairing is experimental. Starting a phone or headset stream from TV is unavailable in this build.", color = tokens.textMuted, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvFocusButton(
                     label = if (state.adbQrSession == null) "Pair Phone via QR" else "Hide Pairing QR",
@@ -750,23 +756,31 @@ internal fun TvFocusButton(
 @Composable
 private fun TvModalScrim(
     tokens: TvThemeTokens,
+    dismiss: () -> Unit,
     content: @Composable () -> Unit
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(tokens.scrim)
-            .padding(horizontal = TvSafeArea.OVERSCAN_HORIZONTAL, vertical = TvSafeArea.OVERSCAN_VERTICAL),
-        contentAlignment = Alignment.Center
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = dismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false, dismissOnClickOutside = false
+        )
     ) {
         Box(
             modifier = Modifier
-                .width(680.dp)
-                .background(tokens.surface, RoundedCornerShape(16.dp))
-                .border(2.dp, tokens.accent, RoundedCornerShape(16.dp))
-                .padding(24.dp)
+                .fillMaxSize()
+                .background(tokens.scrim)
+                .padding(horizontal = TvSafeArea.OVERSCAN_HORIZONTAL, vertical = TvSafeArea.OVERSCAN_VERTICAL),
+            contentAlignment = Alignment.Center
         ) {
-            content()
+            Box(
+                modifier = Modifier
+                    .width(680.dp)
+                    .background(tokens.surface, RoundedCornerShape(16.dp))
+                    .border(2.dp, tokens.accent, RoundedCornerShape(16.dp))
+                    .padding(24.dp)
+            ) {
+                content()
+            }
         }
     }
 }

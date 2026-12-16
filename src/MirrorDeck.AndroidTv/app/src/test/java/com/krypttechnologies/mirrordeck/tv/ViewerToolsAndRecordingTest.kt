@@ -16,6 +16,15 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ViewerToolsAndRecordingTest {
+    @Test
+    fun `fit fill rotation and actual size use measured geometry`() {
+        val state = ViewerTransformState()
+        assertEquals(0.5f to 1f, state.scales(200, 100, 80, 80))
+        assertEquals(1f to 2f, state.cycleScale().scales(200, 100, 80, 80))
+        assertEquals(0.5f to 2f, state.rotateRight().scales(200, 100, 100, 200))
+        assertEquals(0.4f to 0.8f, state.copy(scaleMode = com.krypttechnologies.mirrordeck.tv.core.ScaleMode.ONE_TO_ONE).scales(200, 100, 80, 80))
+    }
+
 
     @Test
     fun `MonotonicPtsFilter guarantees strictly increasing MediaMuxer sample timestamps per track`() {

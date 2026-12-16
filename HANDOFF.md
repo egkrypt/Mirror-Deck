@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 17:51 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 9323fef fix(android-tv): stop receivers on LAN loss and serialize native restarts (before this entry)
+Last updated: 2026-12-16 17:56 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 12b300d fix(android-tv): enforce TLS for PC casting and close active LAN connections (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-9 — viewer launch and honest feature status — PARTIAL
-- Exact next step: Check incoming AirPlay viewer transitions, Android session wiring and user-visible feature descriptions. Verify hosted workflow and fix failures first.
+- Current task: TV-9/10 — viewer lifecycle — PARTIAL
+- Exact next step: Check emulator run 49822999340 and finish TV-14 signed release packaging.
 - Uncommitted or stashed work: none (staged preview artifacts under gitignored `artifacts/1.2/android-tv/`)
 
 ## Start here if you are taking over
@@ -54,13 +54,13 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-2 | Native NDK deps (OpenSSL/libplist/ALAC/UxPlay) & JNI bridge | DONE (not tested on real device) | `scripts/build-android-native-deps.sh/.ps1`, `app/src/main/cpp/` (`CMakeLists.txt`, `socket_guard_android.cpp`, `android_key_bridge.cpp`, `airplay_bridge.cpp`, `alac_decoder_jni.cpp`, `airplay_jni.cpp`), `NativeBridge.kt`, `AirPlayNativeModels.kt`, `DnsSdTxtAndBridgeTest.kt`, `THIRD_PARTY_NOTICES_ANDROID.md` |
 | TV-3 | Android 14 discovery (`NsdManager`+`mdnsd`), LAN monitor & foreground service | DONE (not tested on real device) | NetworkMonitor, ReceiverForegroundService and discovery changes verified in the local build. Physical network switches pending. |
 | TV-4 | Zero-copy 4K60 `HardwareVideoDecoder` & `AirPlayAudioEngine` + Audio-only | DONE (not tested on real device) | `media/DisplayCapabilityProbe.kt`, `media/HardwareVideoDecoder.kt`, `media/AirPlayAudioEngine.kt`, `media/KeepAwakeController.kt`, `ReceiverForegroundService.kt`, `MediaPipelineTest.kt` (`5/5`) |
-| TV-5 | Built-in ADB client (QR + 6-digit pairing, USB OTG, push/APK, history) | DONE (not tested on real device) | `core/QrCodeGenerator.kt` (ISO 18004 V4-M), `cpp/tls_crypto_jni.cpp` (OpenSSL TLSv1.3 + `SSL_export_keying_material` + X.509 self-signed), `adb/` (`AdbProtocol`, `AdbKeyManager`, `AdbSpake2`, `AdbPairing`, `AdbMdnsDiscovery`, `AdbUsbTransport`, `AdbClient`, `AndroidSessionHistory`), `AdbClientAndQrTest` (`6/6`) |
-| TV-6 | Native `scrcpy-server` 5.1 client (Android, 11 VR headsets, camera, control, keymap) | DONE (not tested on real device) | `scripts/build-android-native-deps.sh` & `app/build.gradle.kts` (`assets/scrcpy-server` SHA-256 verified), `HardwareVideoDecoder.kt` (AV1), `scrcpy/` (`ScrcpyLaunchConfig`, `ScrcpyProtocol`, `ScrcpyAudioDecoder`, `ScrcpyClientSession`), `ScrcpyProtocolAndConfigTest` (`3/3`) |
+| TV-5 | Built-in ADB client (QR + 6-digit pairing, USB OTG, push/APK, history) | PARTIAL | ADB and QR components tested in isolation. No verified end-to-end pairing. |
+| TV-6 | Native `scrcpy-server` 5.1 client (Android, 11 VR headsets, camera, control, keymap) | PARTIAL | ScrcpyClientSession has no UI launch path. No working phone or VR stream claimed. |
 | TV-7 | Windows/Linux/Browser PC → TV & experimental UVC capture | PARTIAL | TLS and client lifecycle hardened. Browser uses WebCodecs. Direct requires browser PIN. UVC controller lacks a launch path. |
 | TV-8 | Mirror Deck Companion Web Bridge & JSON API | PARTIAL | HTTP on trusted LAN only. Confirm Companion media and ADB actions on device. No file push/clipboard claim. |
-| TV-9 | 10-foot Compose TV UI shell, themes/layouts & Access Control overlays | DONE (not tested on real device) | `ui/` (`TvThemeTokens.kt`, `TvNavigationModel.kt`, `TvAppShell.kt`), `MainActivity.kt`, `TvUiModelAndThemeTest` (`2/2`) |
-| TV-10 | Fullscreen viewer overlay, `PixelCopy` screenshots, `MediaMuxer` recording & Clean Feed | DONE (not tested on real device) | `viewer/` (`ViewerState.kt`, `TvScreenshotCapturer.kt`, `TvMp4Recorder.kt`), `ui/FullscreenViewerScreen.kt`, `ViewerToolsAndRecordingTest` (`3/3`) |
-| TV-11 | Live concurrent Multi-Device Video Grid on TV | DONE (not tested on real device) | `grid/MultiDeviceGridController.kt` (`GridCodecAdmissionGuard`, Solo/Mix audio focus), `ui/MultiDeviceGridScreen.kt`, `MainActivity.kt`, `MultiDeviceGridTest` (`2/2`) |
+| TV-9 | 10-foot Compose TV UI shell, themes/layouts & Access Control overlays | DONE (not tested on real device) | Compose shell, approvals and viewer transition. Check physical D-pad. |
+| TV-10 | Fullscreen viewer overlay, `PixelCopy` screenshots, `MediaMuxer` recording & Clean Feed | PARTIAL | Viewer, screenshots and video recording components. Audio muxing and actual recordings unverified. |
+| TV-11 | Live concurrent Multi-Device Video Grid on TV | PARTIAL | Grid controller and UI only. No live multi-device wiring. |
 | TV-12 | TV Fix Connection diagnostics & opt-in GitHub update check | DONE (not tested on real device) | `diagnostics/TvConnectionDiagnostics.kt` (8 bounded checks, redacted report, battery settings intent), `updates/GitHubUpdateChecker.kt` (SemVer + strict opt-in), `ui/FixConnectionScreen.kt`, `DiagnosticsAndUpdatesTest` (`2/2`) |
 | TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | PARTIAL | Instrumentation APK builds locally. Verify API 34 x86 TV job on GitHub. |
 | TV-14 | Docs, Wiki, Notices & `v1.2.0-beta.2` APK-only release packaging | PARTIAL | Owner waived Haier test for the untested beta only. Sign, verify and publish after CI passes. |
@@ -82,6 +82,11 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 17:56 Kuwait — Codex
+- Did: Open the viewer with an approved AirPlay video session, dismiss expired prompts, isolate modal focus and improve remote navigation. Fit, Fill, Stretch, actual size and zoom now use measured bounds.
+- Verified: 51 unit tests, lint, debug, instrumentation and release assembly and both APK audits on Windows. GitHub build 153510258365 passed after fixing SDK provisioning.
+- Left: Physical TV and real streams untested. Previous module tests do not prove the phone, grid or recording paths work end to end.
+
 ### 2026-12-16 17:51 Kuwait — Codex
 - Did: TV-7/8 repaired insecure PC fallback. Require a TLS identity for PC listener startup, require the live browser session PIN for Direct LAN and remove the constant fallback. Limit live client workers, scope listeners to private addresses, close accepted sockets during shutdown, rotate Companion PIN on restart and revoke tokens on disable. The optional Companion remains HTTP. Keep it off outside a trusted LAN.
 - Verified: 50/50 local tests across 18 suites, release, debug and instrumentation APK builds, Android lint and package audits passed. New loopback test verifies connection limits and closing already accepted sockets. No real PC, phone or TV validation. The TLS and network commits are local until the initial hosted Android job has saved its native dependency cache.
