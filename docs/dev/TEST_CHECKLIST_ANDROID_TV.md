@@ -18,9 +18,11 @@ Never mark a physical Haier TV checkbox `[x]` from an emulator run, mock, or CI 
 
 - 2026-12-16 18:01 Kuwait · Final local candidate passed 51/51 JVM tests in 18 suites, both APK audits, lint, versions and wiki checks. Android phone/VR playback, USB capture and live grid cannot be accepted in this beta.
 
+- 2026-12-16 18:30 Kuwait · Public TV pre-release verified. Unauthenticated APK, source and SHA256SUMS.txt matched the audited draft. Physical-TV and sender boxes remain open.
+
 ## First Session on Haier Android TV 14 (Owner Quick Acceptance Walk)
 
-Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 34), Build `UKNV.260408.001`, Kernel `5.15.180+`**.
+Target TV: **Haier Android TV DVB — Android TV OS 14 (API 34), Build `UKNV.260408.001`, Kernel `5.15.180+`**.
 
 1. **Sideload & Home Launcher Tile:**
    - Install `MirrorDeck-1.2.0-beta.2-android-tv-universal.apk` onto the Haier TV using either:
@@ -29,17 +31,15 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
    - Confirm installation succeeds cleanly (no `INSTALL_FAILED_NO_MATCHING_ABIS`), `Mirror Deck` appears with its `320×180` TV banner on the Android TV **Apps** row, and D-pad navigation works across all tabs within the 5% overscan safe area.
    - Open **Fix Connection** on the TV and note the active ABI (`armeabi-v7a` or `arm64-v8a`), network interface (`Ethernet` or `Wi-Fi`), and hardware decoder status (`H.264`, `HEVC / 4K60`, `c2.android.aac.decoder`).
 2. **AirPlay 4K60 & Audio-Only (iPhone / iPad / Mac → TV):**
-   - Start AirPlay receiver → open Control Center → **Screen Mirroring** on an iPhone/iPad and verify `Living Room TV` (or configured name) appears within ~10 s.
+   - Start AirPlay receiver → open Control Center → **Screen Mirroring** on an iPhone/iPad and verify the configured receiver name appears within ~10 s.
    - Stream portrait & rotated landscape video for ≥ 2 minutes, test volume/mute, switch AirPlay audio-only speaker mode (`Now Playing` metadata + cover art), test **Approve / Block / PIN**, and stop cleanly.
-3. **Android Device & VR Deck Casting ON TV:**
-   - Open **Android & VR → Pair via QR / 6-digit code**, scan from an Android phone's **Wireless debugging → Pair device with QR code** (and optionally test USB OTG cable).
-   - Confirm low-latency Android mirroring (`Turn screen off`, `Clipboard sync`, `Virtual display + Launch App`, `Camera mode`, and optional `Control` + Bluetooth mouse/keyboard).
-   - If a standalone VR headset (Meta Quest / Pico / Vive) is available, test VR profile auto-detection, `Left` / `Right` / `Both` eye crop, and live battery indicator.
-4. **Windows PC → Haier TV & Companion Web UI:**
-   - On a Windows PC browser (Edge/Chrome), open the TV's `https://<TV-IP>:8765` WebRTC URL/QR, verify PIN/TV remote approval, and share a screen/window with system audio at 60 fps.
-   - Open the Companion Web UI (`http://<TV-IP>:8766`), pair with PIN, change TV display name, import a custom desktop Theme `.json`, and download a saved screenshot/recording back to PC.
-5. **Multi-Device Live Grid, Screenshots & MP4 Recording:**
-   - Connect ≥ 2 sources simultaneously (e.g., iPhone AirPlay + Android phone or PC WebRTC) in **Multi-Device Grid** (`1×2` or `2×2` or `Focus + Strip`), toggle audio solo per tile, take a screenshot (`Pictures/Mirror Deck`), record a 30 s MP4 (`Movies/Mirror Deck`), test Clean Feed, and confirm clean playback of saved media.
+3. **PC browser casting and Companion (experimental):**
+   - Stop the other sender first. Test the TV's HTTPS URL in a WebCodecs-capable browser. Verify the TV certificate and PIN before sharing a non-sensitive window. Check the picture, disconnect, and reconnect.
+   - On an isolated trusted LAN only, try Companion over HTTP. Confirm that turning it off closes the browser session and rejects the previous token after restart.
+4. **Viewer and local media:**
+   - With one active stream check Fit, Fill, Stretch, actual size, zoom, D-pad focus and Back. Save a PNG, then test 30 seconds of MP4 video and play the file back. Record audio results separately.
+5. **Unavailable in this beta:**
+   - Leave live phone/VR playback, USB capture and multi-device grid tests open until the respective launch and session wiring exists. The per-task matrix below includes future acceptance criteria.
 6. **TV Standby, Resume & 30-Minute Soak:**
    - Press Power (standby) on the Haier remote during active/idle state, wake TV, reopen Mirror Deck, and confirm discovery recovers without rebooting the TV or leaking background wakes.
 
@@ -57,14 +57,14 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 
 ### TV-2 — Native NDK & UxPlay 1.74 JNI Bridge
 - [x] **Automated / CI:** OpenSSL 3.6.5 (`a2157c...`), libplist 2.7.0 (`libplist-2.0.so`, `7ac423...`), Apple ALAC (`98635e...`), and UxPlay 1.74 (`dcbeb07`) compile cleanly with NDK r27 across `armeabi-v7a`, `arm64-v8a`, and `x86_64`, verified in both debug and release APKs (`2026-12-16`).
-- [ ] **Automated / CI:** Kotlin TXT parser & config unit tests (`DnsSdTxtAndBridgeTest`: `3/3`) passed; live JNI/ALAC/Keystore instrumentation execution awaits Android TV emulator / physical TV in `TV-13`.
+- [x] **Automated / CI:** JVM parser tests passed. Android TV x86 instrumentation loaded the native library and created an ALAC decoder. This does not test live pairing or playback.
 
 ### TV-3 — Android 14 Discovery, Networking & Foreground Service
-- [ ] **Automated / CI:** JVM unit tests (`NetworkAndDiscoveryTest`: `2/2` RFC 1918 Ethernet+Wi-Fi filter, RAOP naming, boot-off guard) passed (`2026-12-16`); live `NsdManager` + API 34 `foregroundServiceType="mediaPlayback"` emulator verification runs in `TV-13`.
+- [x] **Automated / CI:** LAN and discovery unit tests passed. Foreground service smoke ran on API 34. Discovery from a real sender remains open.
 - [ ] **Physical Haier TV 14:** iPhone/iPad discovers TV over **Wi-Fi** AND over **Ethernet** in ≤ 10 s; live rename updates advertised name immediately; `Built-in mDNS` fallback tested if OEM NSD drops `_raop._tcp`.
 
 ### TV-4 — Zero-Copy 4K60 Video & Audio Engine
-- [ ] **Automated / CI:** Kotlin pipeline unit tests (`MediaPipelineTest`: `5/5` dB volume, ALAC/AAC-ELD extradata, Annex-B NAL config/IDR inspection, keyframe-preserving backpressure queue, 4K60 profile clamping, DMAP metadata parser) passed (`2026-12-16`); real `MediaCodec` + `AudioTrack` emulator/device playback runs in `TV-13` / hardware check.
+- [ ] **Automated / CI:** Kotlin pipeline unit tests (`MediaPipelineTest`: `5/5` dB volume, ALAC/AAC-ELD extradata, Annex-B NAL config/IDR inspection, keyframe-preserving backpressure queue, 4K60 profile clamping, DMAP metadata parser) passed (`2026-12-16`); live playback remains unverified.
 - [ ] **Physical Haier TV 14:** iPhone/iPad/Mac 1080p/4K60 AirPlay mirroring runs smoothly (`MediaCodec` hardware decode), rotates portrait↔landscape without disconnect, handles `ALAC` (`ct=2`) + `AAC-ELD` (`ct=8`) + `LPCM` (`ct=1`) with synced audio, keeps screen awake during active mirroring, and shows Now Playing art/metadata in **Audio-only AirPlay** mode.
 
 ### TV-5 — Built-in ADB Protocol Client on TV
@@ -94,7 +94,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 
 ### TV-11 — Live Concurrent Multi-Device Video Grid
 - [x] **Automated / CI:** `MultiDeviceGridTest` (`2/2`) + `GridLayoutMath` tests verify `GridCodecAdmissionGuard` hardware slot caps (`1080p30`/`720p30` + SW fallback notice, max 4 tiles), `SOLO_FOCUSED_TILE` / `MIX_ALL_ACTIVE` audio switching, preset layout math (`auto`/`1x2`/`2x2`/`focusStrip`), tile rotation, and clean decoder teardown (`2026-12-16`).
-- [ ] **Physical Haier TV 14:** 2+ live hardware video streams (e.g., iPhone AirPlay + Android phone or PC WebRTC) play side-by-side smoothly on the Haier TV in `1×2`, `2×2`, and `Focus + Strip`; D-pad switches active tile audio solo, fullscreens, records, and disconnects individual tiles cleanly.
+- [ ] **Physical Haier TV 14:** 2+ live hardware video streams (e.g., iPhone AirPlay + Android phone or PC Browser Cast) play side-by-side smoothly on the Haier TV in `1×2`, `2×2`, and `Focus + Strip`; D-pad switches active tile audio solo, fullscreens, records, and disconnects individual tiles cleanly.
 
 ### TV-12 — Fix Connection & Opt-in Update Check
 - [x] **Automated / CI:** `DiagnosticsAndUpdatesTest` (`2/2`) verifies all 8 diagnostic checks against mock probes, complete redaction of IPv4, MAC, Netflix ESN, PIN, password, and file paths via `buildRedactedReport`, SemVer ordering, and zero HTTP requests when `optInEnabled = false` (`2026-12-16`).
@@ -102,9 +102,9 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 
 ### TV-13 — Android TV 14 Emulator CI Smoke & Audit
 - [x] [GitHub TV 14 emulator job](https://github.com/egkrypt/Mirror-Deck/actions/runs/49822999340/job/153518993470) passed with the matching x86 debug app and instrumentation. Home screenshot reviewed.
-- [x] **Automated / CI (local checks):** Full `:app:testDebugUnitTest` (`48/48`, 17 suites), `:app:compileDebugAndroidTestKotlin`, `:app:lintDebug` (`0` errors), dual-ABI APK verification (`verify-android-apk.sh` debug & release), and `.github/workflows/android-tv.yml` `actionlint` all pass locally; API 34 KVM `android-tv-emulator-smoke` CI job added and triggers on push (`2026-12-16`).
+- [x] **Automated / CI (local checks):** Full `:app:testDebugUnitTest` (`51/51`, 18 suites), `:app:compileDebugAndroidTestKotlin`, `:app:lintDebug` (`0` errors), dual-ABI APK verification (`verify-android-apk.sh` debug & release), and `.github/workflows/android-tv.yml` `actionlint` all pass locally; API 34 KVM `android-tv-emulator-smoke` CI job passed on the tagged commit (`2026-12-16`).
 
 ### TV-14 — Docs, Wiki & `v1.2.0-beta.2` APK-Only Release
-- [x] **Automated / CI (local docs, packaging & invariants):** `docs/ANDROID_TV.md`, `docs/wiki/Android-TV.md` (`_Sidebar.md`, `Home.md`), `README.md`, `FEATURES.md`, `CHANGELOG.md`, `THIRD-PARTY-NOTICES.md`, `docs/releases/v1.2.0-beta.2.md`, `scripts/package-android-source.sh` (508-entry source ZIP), `.github/workflows/android-tv.yml` (`release-android-tv` tag-gated job + `actionlint` clean), `test-version.ps1`, `test-android-version.ps1`, wiki parity check (`39` pages, `63` links), `verify-android-apk.sh` (staged debug & release APKs), and `:app:testDebugUnitTest` (`48/48`, 17 suites) all pass locally (`2026-12-16`).
-- [ ] **Tagged CI Release & Attestation:** Signing identity configured. Awaiting tag `v1.2.0-beta.2` (triggers signed universal APK, source archive, `SHA256SUMS.txt`, provenance attestation, and draft pre-release digest check).
+- [x] **Automated / CI (local docs, packaging & invariants):** `docs/ANDROID_TV.md`, `docs/wiki/Android-TV.md` (`_Sidebar.md`, `Home.md`), `README.md`, `FEATURES.md`, `CHANGELOG.md`, `THIRD-PARTY-NOTICES.md`, `docs/releases/v1.2.0-beta.2.md`, `scripts/package-android-source.sh` (516 files in the published source ZIP), `.github/workflows/android-tv.yml` (`release-android-tv` tag-gated job + `actionlint` clean), `test-version.ps1`, `test-android-version.ps1`, wiki parity check (`39` pages, `63` links), `verify-android-apk.sh` (staged debug & release APKs), and `:app:testDebugUnitTest` (`51/51`, 18 suites) all pass locally (`2026-12-16`).
+- [x] **Tagged CI release and attestation** · [Run 49829099148](https://github.com/egkrypt/Mirror-Deck/actions/runs/49829099148) passed build, API 34 Android TV emulator and signing. Independently verified both GitHub attestations against tag and source commit, APK signatures v2/v3, both ARM ABIs, source ZIP integrity and release digests. [Public pre-release](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.2.0-beta.2).
 - [ ] **Physical Haier TV 14 (waived for this beta only):** Owner signs off on Haier Android TV 14 end-to-end acceptance and verifies in-place upgrade/sideload of signed `MirrorDeck-1.2.0-beta.2-android-tv-universal.apk`.

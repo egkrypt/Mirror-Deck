@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 18:01 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 02cbd6f build(android-tv): verify signing identity and package corresponding sources (before this entry)
+Last updated: 2026-12-16 18:30 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: da29b52 docs(android-tv): label incomplete features and document the untested TV preview (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-14 — release candidate — PARTIAL
-- Exact next step: Verify final branch jobs. If green, fast-forward main, push v1.2.0-beta.2, then independently verify the signed draft and publish as a pre-release.
+- Current task: TV-14 — signed Android TV pre-release — DONE (not tested on real device)
+- Exact next step: Run the physical TV checklist with the signed APK. For TV-5/6, trace MainActivity.onStartAdbPair through authorized ADB connection and add an explicit ScrcpyClientSession launch, viewer surface and teardown before advertising phone or VR playback.
 - Uncommitted or stashed work: none (staged preview artifacts under gitignored `artifacts/1.2/android-tv/`)
 
 ## Start here if you are taking over
@@ -19,7 +19,7 @@ git branch --show-current
 git log -10 --oneline
 git stash list
 ```
-3. Keep desktop `1.2.0-beta.1` code, `src/Directory.Build.props`, `.github/workflows/ci.yml`, `scripts/test-version.ps1`, and existing tags (`v1.0.0-beta.1`, `v1.2.0-beta.1`) completely intact. Verify invariants whenever touching docs/scripts:
+3. Keep desktop `1.2.0-beta.1` code, `src/Directory.Build.props`, `.github/workflows/ci.yml`, `scripts/test-version.ps1`, and existing tags (`v1.0.0-beta.1`, `v1.2.0-beta.1`, `v1.2.0-beta.2`) completely intact. Verify invariants whenever touching docs/scripts:
 ```powershell
 ./scripts/test-version.ps1
 pwsh -File ./scripts/test-wiki.ps1
@@ -31,15 +31,22 @@ cd src/MirrorDeck.AndroidTv
 cd ../..
 bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/apk/debug/*.apk
 ```
+The hosted workflow also builds x86 native dependencies and uses `-PincludeTvEmulator=true :app:assembleDebugAndroidTest :app:assembleRelease` alongside the tasks above. Keep both ARM ABIs in the release.
+
 5. After each task (`TV-0` → `TV-14`): update the **Task status** table, **Resume here**, **Session log**, and [TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md), commit with a conventional message, and push `dev/1.2-beta`.
+
+## Release record
+- [TV pre-release](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.2.0-beta.2) · [TV APK](https://github.com/egkrypt/Mirror-Deck/releases/download/v1.2.0-beta.2/MirrorDeck-1.2.0-beta.2-android-tv-universal.apk) · [Installation guide](docs/ANDROID_TV.md). Published 2026-12-16, source commit `da29b52381118c1e812b6bee29920aba1232b581`, version code `1020002`. Keep this tag and release assets immutable. Use a higher version code and the same signing key for updates.
+- APK SHA-256 `205dc3fe8563dbaad8f659d76f25b224fddf1c18ad697824163aa525330ac3ab`. Certificate SHA-256 `5956c53a3f0cb5c5941464aa1ee46e12027939af86d10f428ebc5c5900a3639f`. The certificate digest identifies the signer and differs from the APK digest.
+- [Branch checks](https://github.com/egkrypt/Mirror-Deck/actions/runs/49827022869), [desktop regression checks](https://github.com/egkrypt/Mirror-Deck/actions/runs/49829099328), [tag signing and provenance](https://github.com/egkrypt/Mirror-Deck/actions/runs/49829099148). All passed. The physical TV waiver applies only to this beta.
 
 ## Project facts
 - **Desktop baseline (`1.2.0-beta.1`, shipped pre-release):** C# .NET 10.0.404, Avalonia 12.2.1 desktop + Windows WPF receiver + native C++ (`MirrorDeck.Native`) with FFmpeg 7.1.6, UxPlay 1.74 (`dcbeb07`), and optional scrcpy 5.1 / adb 1.0.41. Public pre-release live at tag `v1.2.0-beta.1` (`8b73e16`). Do NOT break desktop packages or `src/Directory.Build.props`.
-- **Android TV APK (`1.2.0-beta.2`, active work):** `src/MirrorDeck.AndroidTv/`, Application ID `com.krypttechnologies.mirrordeck.tv`, Gradle 8.x (Kotlin DSL), Kotlin 2.0+, Jetpack Compose for TV (`tv-material`, `tv-foundation`), Android NDK r27 (`27.2.12479018`) + CMake 3.22+ (`C++20`), `minSdk = 26`, `compileSdk = 34`, `targetSdk = 34`.
+- **Android TV APK (`1.2.0-beta.2`, public pre-release):** `src/MirrorDeck.AndroidTv/`, Application ID `com.krypttechnologies.mirrordeck.tv`, Gradle 8.x (Kotlin DSL), Kotlin 2.0+, Jetpack Compose for TV (`tv-material`, `tv-foundation`), Android NDK r27 (`27.2.12479018`) + CMake 3.22+ (`C++20`), `minSdk = 26`, `compileSdk = 34`, `targetSdk = 34`.
 - **Target hardware (redacted — never log TV ESNs/serials):** `Haier Android TV DVB`, 4K RefPlus Android TV platform, **Android TV OS 14 (API 34)**, Build `UKNV.260408.001`, Security patch `May 1, 2026`, Kernel `5.15.180+`. **Mandatory ABIs:** `armeabi-v7a` + `arm64-v8a` in release universal APK (`+ x86_64` in debug and x86 in API 34 CI builds).
 - **Pinned native & shared assets reused from repo:**
   - AirPlay engine: `.deps/UxPlay` (UxPlay 1.74 `dcbeb072d537521037d9a3f99e9ce00cf0a93b71`, GPL-3.0) + cross-compiled OpenSSL 3.6.5 + libplist 2.7.0 + Apple ALAC decoder (Apache-2.0) — built in CMake with key-storage wrapper without modifying `.deps/UxPlay`.
-  - Android/VR casting engine: pinned Genymobile `scrcpy-server` v5.1 (`734,514` bytes, SHA-256 `7ADB82C9634E015DF3B34D7EEF44A2A0FDE4CD2A5D302A886E438E47F15C1739`, Apache-2.0) driven by a built-in Kotlin + OpenSSL ADB client over Wireless TLS (`_adb-tls-pairing._tcp` / `_adb-tls-connect._tcp`) and USB OTG (`UsbManager`).
+  - Android/VR components (no UI playback path): pinned Genymobile `scrcpy-server` v5.1 (`734,514` bytes, SHA-256 `7ADB82C9634E015DF3B34D7EEF44A2A0FDE4CD2A5D302A886E438E47F15C1739`, Apache-2.0) driven by a built-in Kotlin + OpenSSL ADB client over Wireless TLS (`_adb-tls-pairing._tcp` / `_adb-tls-connect._tcp`) and USB OTG (`UsbManager`).
   - VR Headset profiles: single-source copy from `src/MirrorDeck.Core/Profiles/*.json` (all 11 headsets) at build time.
   - Theme & layout compatibility: strict JSON parity with [docs/schemas/theme.schema.json](docs/schemas/theme.schema.json) and [docs/schemas/layout.schema.json](docs/schemas/layout.schema.json).
 - **Local Windows environment note (checked 2026-12-16):** `scripts/setup-android-toolchain.ps1` bootstraps portable Temurin JDK 17, Gradle 8.9, Android cmdline-tools, `platforms;android-34`, `build-tools;34.0.0`, `ndk;27.2.12479018`, and `cmake;3.22.1` cleanly under gitignored `.deps/android/`. Source `. ./scripts/setup-android-toolchain.ps1 -SkipDownload` before running Gradle/APK checks locally. Hosted builds also run on `.github/workflows/android-tv.yml` (`ubuntu-latest`).
@@ -63,7 +70,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-11 | Live concurrent Multi-Device Video Grid on TV | PARTIAL | Grid controller and UI only. No live multi-device wiring. |
 | TV-12 | TV Fix Connection diagnostics & opt-in GitHub update check | DONE (not tested on real device) | `diagnostics/TvConnectionDiagnostics.kt` (8 bounded checks, redacted report, battery settings intent), `updates/GitHubUpdateChecker.kt` (SemVer + strict opt-in), `ui/FixConnectionScreen.kt`, `DiagnosticsAndUpdatesTest` (`2/2`) |
 | TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | DONE (verified) | GitHub run 49822999340, API 34 Android TV x86. No physical testing. |
-| TV-14 | Docs, Wiki, Notices & `v1.2.0-beta.2` APK-only release packaging | PARTIAL | Owner waived Haier test for the untested beta only. Sign, verify and publish after CI passes. |
+| TV-14 | Docs, Wiki, Notices & `v1.2.0-beta.2` APK-only release packaging | DONE (not tested on real device) | v1.2.0-beta.2 published, GitHub Actions passed, both attestations and public downloads verified. Separate Wiki remote unavailable. |
 
 ## Decisions (what, why, source)
 - **Standalone native Kotlin + Compose for TV + NDK C++ engine (`src/MirrorDeck.AndroidTv/`):** Chosen over porting Avalonia/.NET to Android because Android TV requires zero-copy hardware `MediaCodec → SurfaceView` decoding for 4K60 AirPlay & concurrent Multi-Device Grid tiles, native 10-foot D-pad focus choreography (`androidx.tv`), compact universal APK size (~15–25 MB), and direct Android 14 `NsdManager`/`AudioTrack`/`MediaMuxer`/`PixelCopy`/`UsbManager`/Keystore APIs without touching the shipped desktop solution.
@@ -74,13 +81,23 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **TV network stack:** PC Browser Cast uses WebCodecs over HTTPS/WSS. Direct LAN uses TLS with a compatible sender. Companion uses HTTP and should stay off outside a trusted LAN.
 
 ## Known issues / bugs found
+- TV beta.2 has a shared video decoder. Use one sender at a time. ADB pairing and QR are prototypes. No phone/VR cast startup, live grid attachment, UVC launcher or tested MP4 audio. Treat performance claims in older entries as targets.
+- Companion is optional cleartext HTTP. Before wider testing, add authenticated TLS and test revocation on a real LAN. PC casting is a separate TLS service.
 - Desktop `1.2.0-beta.1` physical hardware checks remain open in [docs/dev/TEST_CHECKLIST.md](docs/dev/TEST_CHECKLIST.md) (preserved intact).
 
 ## Needs the user (hardware tests, manual steps, confirmations)
 - The owner authorized an explicitly untested physical-TV pre-release once automation passes. Real Haier sideload, AirPlay, browser casting, sustained audio/video and remote checks are still needed. See [TV checklist](docs/dev/TEST_CHECKLIST_ANDROID_TV.md).
 - Keep the protected signing directory in the original Windows account and preserve the repository signing secrets. Future updates require the same signer. Never publish private keys or passwords.
 
+- The separate GitHub Wiki remote returned repository not found. TV wiki sources are available under `docs/wiki/`. To enable a separate Wiki, create its first page on GitHub before running `scripts/publish-wiki.ps1`.
+
 ## Session log (newest first)
+### 2026-12-16 18:30 Kuwait — Codex
+- Did: Fast-forwarded main after both branch workflows passed. Pushed annotated TV-only tag v1.2.0-beta.2, verified GitHub's draft and published it as a pre-release. Desktop projects, release jobs, tags and assets were preserved. Clarified the TV guide, hardware checklist and repository wiki.
+- Verified: 51/51 JVM tests in 18 suites. TV API 34 x86 instrumentation, Home launch and shutdown passed. Source ZIP contains 516 files including all 410 tagged files. Both ARM ABIs, signing certificate, APK v2/v3 signatures, scrcpy SHA and both attestations verified against the pinned workflow and tag. Downloaded all three assets anonymously and matched every SHA-256 to the draft. Rechecked version guards, actionlint and wiki links.
+- Scan: Reviewed the two generic-key alerts across 22 commits. They are a public test WebSocket nonce and the ADB random character alphabet. No credentials in either. Never stage signing files.
+- Left: No tests on physical TV or live senders. Inspect TV-5/6 before attempting grid, then connect UVC and recording audio, test approval and disconnection on physical LAN and replace Companion HTTP with authenticated TLS. See the PARTIAL rows for prerequisites.
+
 ### 2026-12-16 18:01 Kuwait — Codex
 - Did: Corrected TV-only claims in the UI, installation guide, wiki, feature matrix, notices, changelog and release page. Documented unencrypted optional Companion HTTP and preview-only features. Owner explicitly waived physical testing for this beta after automation passes.
 - Verified: 51/51 tests in 18 suites, lint, instrumentation compilation, debug and release APK audit, actionlint, both version guards, wiki links. Desktop code and release workflow untouched.

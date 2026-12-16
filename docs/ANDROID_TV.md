@@ -31,6 +31,16 @@ Turn debugging off afterwards. If your desktop version can send APKs to an alrea
 - Use the remote to open **Open Viewer** if needed. Try Fit first, then zoom. Back returns to the app. **Stop All** stops receiving. Use **Fix Connection** to investigate network or discovery failures.
 - To try a PC instead, enable **PC Browser Cast**, open the displayed HTTPS address in a browser with WebCodecs and use the TV PIN. Verify the TV's identity before sharing. If certificate trust cannot be established, stop. Never disable browser security. Open the viewer on the TV and choose a non-sensitive window to share.
 
+## Frequently asked questions
+
+**Which permissions do I need?** The receiver needs local network access. If Android asks for notifications, allow them to see the running service. AirPlay does not require camera permission or USB debugging. Keep boot autostart off until you have checked receiver behavior.
+
+**The TV disappears after standby.** Try **Home → Start / Refresh** first. Check the current network in **Fix Connection**. If the TV limits background activity, **TV Battery Settings** opens the system settings when supported. Review the setting for Mirror Deck alone and restore its previous value if it makes no difference.
+
+**My iPhone can't see the TV.** Confirm both devices are on the same home network without guest isolation. Try **Fix Connection → Switch to Built-in mDNS** and retry discovery. Switch back to Auto NSD if needed.
+
+**How do I try the optional remote?** Only on a trusted private LAN, select **Home → Companion**. Open the address shown on the TV from your phone, enter the six-digit pairing PIN and choose **Connect**. Turn Companion off when finished. Do not use this feature if anyone on the network might intercept or change the traffic.
+
 ## Limits and privacy
 
 Use one sender at a time. PC video and AirPlay share a decoder. This beta has no working phone or headset stream launch, live multi-device tiles or USB capture path. QR and grid controls are previews. Screenshots and MP4 video need device testing. Do not rely on recorded audio, protected video or 4K60.
