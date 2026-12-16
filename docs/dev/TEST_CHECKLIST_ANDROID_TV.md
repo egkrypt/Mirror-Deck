@@ -65,7 +65,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14 + VR Headset:** Meta Quest / Pico / Vive connects, auto-selects headset profile, switches `Left` / `Right` / `Both` eye crop cleanly, and displays headset battery %.
 
 ### TV-7 — Windows / Browser PC → TV & Experimental UVC Capture
-- [ ] **Automated / CI:** LAN HTTPS/WSS WebRTC cert fingerprint + PIN gate + local ICE host filter + Direct LAN Stream parser tests pass.
+- [x] **Automated / CI:** `PcCastAndProtocolTest` (`4/4`) passes for RFC 6455 WebSocket accept vector & masked framing, `LanSdpFilter` RFC 1918 host-only filtering, `MDECK1` binary framing, and live `PcBrowserCastServer` & `DirectLanStreamServer` wrong-PIN rejection + valid-PIN H.264/HEVC frame delivery (`2026-12-16`).
 - [ ] **Physical Haier TV 14:** Windows/Linux/macOS browser casts 1080p/4K screen + system audio smoothly to Haier TV over LAN (`https://<TV-IP>:8765`); Direct LAN Stream (`_mirrordeck-tv._tcp`) works cleanly; optional USB HDMI capture dongle (`LENS_FACING_EXTERNAL`) tested if available.
 
 ### TV-8 — Mirror Deck Companion Web Bridge

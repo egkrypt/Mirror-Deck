@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mirror Deck TV — PC Browser Cast</title>
+<style>
+  :root { color-scheme: dark; --bg: #0f1117; --surface: #171a23; --border: #2a3040; --text: #f3f6fc; --muted: #9aa5ba; --accent: #3b82f6; --ok: #22c55e; --err: #ef4444; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: grid; place-items: center; min-height: 100vh; padding: 24px; }
+  .card { width: min(520px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; box-sizing: border-box; }
+  h1 { margin: 0 0 8px; font-size: 1.4rem; }
+  p { margin: 0 0 18px; color: var(--muted); line-height: 1.45; }
+  label { display: block; font-size: 0.9rem; margin-bottom: 6px; color: var(--muted); }
+  input, select, button { width: 100%; box-sizing: border-box; border-radius: 10px; font-size: 1rem; padding: 11px 14px; }
+  input, select { background: #0f121a; border: 1px solid var(--border); color: var(--text); margin-bottom: 14px; }
+  button { border: 0; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+  button.stop { background: var(--err); margin-top: 10px; }
+  .status { margin-top: 16px; padding: 12px; border-radius: 10px; background: #0d1018; border: 1px solid var(--border); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Cast PC Screen to Mirror Deck TV</h1>
+  <p>Zero-install LAN stream using local WebCodecs + HTTPS/WSS. Nothing leaves your local network.</p>
+  <label for="pin">4-Digit TV PIN</label>
+  <input id="pin" type="text" inputmode="numeric" maxlength="4" placeholder="Enter PIN shown on TV" />
+  <label for="fps">Target Frame Rate</label>
+  <select id="fps">
+    <option value="60" selected>60 fps (Smooth)</option>
+    <option value="30">30 fps (Power Saving)</option>
+  </select>
+  <button id="startBtn">Share Screen / Window + System Audio</button>
+  <button id="stopBtn" class="stop" style="display:none;">Stop Casting</button>
+  <div id="status" class="status">Ready to connect.</div>
+</div>
+<script>
+const statusEl = document.getElementById('status');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+let ws = null, mediaStream = null, encoder = null, audioCtx = null, frameTimer = null, seq = 0;
+
+function packMediaFrame(type, flags, ptsUs, payloadBytes) {
+  const buf = new ArrayBuffer(14 + payloadBytes.byteLength);
+  const view = new DataView(buf);
+  view.setUint8(0, type);
+  view.setUint8(1, flags);
+  view.setBigUint64(2, BigInt(Math.max(0, Math.round(ptsUs))), false);
+  view.setUint32(10, payloadBytes.byteLength, false);
+  new Uint8Array(buf, 14).set(new Uint8Array(payloadBytes));
+  return buf;
+}
+
+function stopCast(msg) {
+  if (frameTimer) { clearInterval(frameTimer); frameTimer = null; }
+  if (encoder) { try { encoder.close(); } catch (_) {} encoder = null; }
+  if (audioCtx) { try { audioCtx.close(); } catch (_) {} audioCtx = null; }
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+  startBtn.style.display = 'block';
+  stopBtn.style.display = 'none';
+  if (msg) statusEl.textContent = msg;
+}
+
+stopBtn.onclick = () => stopCast('Stopped.');
+
+startBtn.onclick = async () => {
+  const pin = document.getElementById('pin').value.trim();
+  if (!/^\d{4}$/.test(pin)) { statusEl.textContent = 'Enter the 4-digit PIN shown on your TV.'; return; }
+  if (typeof VideoEncoder === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    statusEl.textContent = 'WebCodecs / screen capture requires recent Chrome or Edge over HTTPS.';
+    return;
+  }
+  try {
+    const fps = parseInt(document.getElementById('fps').value, 10) || 60;
+    mediaStream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: fps }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: true
+    });
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(`${proto}//${location.host}/ws`);
+    ws.binaryType = 'arraybuffer';
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ pin, deviceId: 'browser-' + navigator.platform, deviceName: 'PC Browser' }));
+    };
+    ws.onmessage = async (ev) => {
+      if (typeof ev.data !== 'string') return;
+      const msg = JSON.parse(ev.data);
+      if (!msg.ok) { stopCast('TV rejected connection: ' + (msg.error || 'denied')); return; }
+      startBtn.style.display = 'none';
+      stopBtn.style.display = 'block';
+      statusEl.textContent = 'Streaming to TV over LAN...';
+      const vTrack = mediaStream.getVideoTracks()[0];
+      const settings = vTrack.getSettings();
+      const w = Math.max(320, settings.width || 1920);
+      const h = Math.max(240, settings.height || 1080);
+      const meta = new ArrayBuffer(8);
+      new DataView(meta).setInt32(0, w, false);
+      new DataView(meta).setInt32(4, h, false);
+      ws.send(packMediaFrame(5, 0, 0, meta));
+
+      encoder = new VideoEncoder({
+        output: (chunk) => {
+          if (!ws || ws.readyState !== 1) return;
+          const bytes = new Uint8Array(chunk.byteLength);
+          chunk.copyTo(bytes);
+          const flags = chunk.type === 'key' ? 2 : 0;
+          ws.send(packMediaFrame(1, flags, chunk.timestamp || 0, bytes));
+        },
+        error: () => stopCast('VideoEncoder error')
+      });
+      encoder.configure({ codec: 'avc1.420028', width: w, height: h, bitrate: 10_000_000, framerate: fps, avc: { format: 'annexb' } });
+
+      if (typeof MediaStreamTrackProcessor !== 'undefined') {
+        const reader = new MediaStreamTrackProcessor({ track: vTrack }).readable.getReader();
+        (async () => {
+          while (encoder && ws && ws.readyState === 1) {
+            const { value, done } = await reader.read();
+            if (done || !value) break;
+            encoder.encode(value, { keyFrame: (seq++ % (fps * 2)) === 0 });
+            value.close();
+          }
+        })();
+      }
+      vTrack.onended = () => stopCast('Screen share ended.');
+    };
+    ws.onclose = () => stopCast('Disconnected from TV.');
+  } catch (e) {
+    stopCast('Failed: ' + (e && e.message ? e.message : 'cancelled'));
+  }
+};
+</script>
+</body>
+</html>
