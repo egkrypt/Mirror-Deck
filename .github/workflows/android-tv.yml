@@ -75,6 +75,11 @@ jobs:
           bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/apk/debug/app-debug.apk
           bash scripts/verify-android-apk.sh --release src/MirrorDeck.AndroidTv/app/build/outputs/apk/release/app-release-unsigned.apk
 
+      - name: Test source packaging with the release output path
+        run: |
+          bash scripts/package-android-source.sh "$ANDROID_TV_VERSION" release-out
+          unzip -tq release-out/*-android-source.zip
+
       - name: Upload Android TV CI Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -139,6 +144,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+      artifact-metadata: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -202,7 +208,7 @@ jobs:
           trap 'rm -f "$KEYSTORE_FILE"' EXIT
           chmod 600 "$KEYSTORE_FILE"
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_FILE"
-          APKSIGNER="$(command -v apksigner || echo "${ANDROID_HOME}/build-tools/34.0.0/apksigner")"
+          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
           OUT_APK="release-out/MirrorDeck-${ANDROID_TV_VERSION}-android-tv-universal.apk"
           "$APKSIGNER" sign \
             --ks "$KEYSTORE_FILE" \
@@ -211,7 +217,8 @@ jobs:
             --key-pass "env:KEY_PASS" \
             --out "$OUT_APK" \
             "$UNSIGNED_APK"
-          "$APKSIGNER" verify --verbose --print-certs "$OUT_APK"
+          "$APKSIGNER" verify --verbose --print-certs "$OUT_APK" | tee signer.txt
+          grep -Fix "Signer #1 certificate SHA-256 digest: 5956c53a3f0cb5c5941464aa1ee46e12027939af86d10f428ebc5c5900a3639f" signer.txt
           bash scripts/verify-android-apk.sh --release "$OUT_APK"
 
       - name: Package Corresponding Android TV Source Archive & Checksums
@@ -226,18 +233,23 @@ jobs:
           )
 
       - name: Attest Build Provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest@v4.2.2
         with:
-          subject-path: |
-            release-out/MirrorDeck-${{ env.ANDROID_TV_VERSION }}-android-tv-universal.apk
-            release-out/MirrorDeck-${{ env.ANDROID_TV_VERSION }}-android-source.zip
+          subject-checksums: release-out/SHA256SUMS.txt
 
       - name: Create Draft Pre-Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release create "v${ANDROID_TV_VERSION}" \
+          export RELEASE_TAG="v$ANDROID_TV_VERSION"
+          endpoint="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$endpoint?per_page=100" --paginate --jq '.[].tag_name' > existing-tags.txt
+          if grep -Fxq "$RELEASE_TAG" existing-tags.txt; then
+            echo 'Release or draft already exists. Preserve it and inspect manually.'
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" --verify-tag \
             --draft \
             --prerelease \
             --title "Mirror Deck ${ANDROID_TV_VERSION} (Android TV APK)" \
@@ -245,13 +257,10 @@ jobs:
             "release-out/MirrorDeck-${ANDROID_TV_VERSION}-android-tv-universal.apk" \
             "release-out/MirrorDeck-${ANDROID_TV_VERSION}-android-source.zip" \
             "release-out/SHA256SUMS.txt"
-
-      - name: Verify Uploaded Release Asset Digests
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          rm -rf verify-download
-          mkdir -p verify-download
-          gh release download "v${ANDROID_TV_VERSION}" -D verify-download
-          (cd verify-download && sha256sum -c SHA256SUMS.txt)
+          gh api "$endpoint?per_page=100" | jq -e '
+            [.[] | select(.tag_name == env.RELEASE_TAG)] |
+            if length == 1 and .[0].draft and .[0].prerelease then .[0] else error("Expected one new beta draft") end
+          ' > draft.json
+          (cd release-out && sha256sum *.apk *.zip SHA256SUMS.txt) | LC_ALL=C sort > local-hashes.txt
+          jq -r '.assets[] | (.digest | ltrimstr("sha256:")) + "  " + .name' draft.json | LC_ALL=C sort > uploaded-hashes.txt
+          diff -u local-hashes.txt uploaded-hashes.txt

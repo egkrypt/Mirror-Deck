@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 17:56 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 12b300d fix(android-tv): enforce TLS for PC casting and close active LAN connections (before this entry)
+Last updated: 2026-12-16 17:59 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: a79d639 fix(android-tv): focus connection prompts and open the viewer for incoming video (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-9/10 — viewer lifecycle — PARTIAL
-- Exact next step: Check emulator run 49822999340 and finish TV-14 signed release packaging.
+- Current task: TV-14 — signing and packaging — PARTIAL
+- Exact next step: Correct release claims and run the final branch checks before tagging.
 - Uncommitted or stashed work: none (staged preview artifacts under gitignored `artifacts/1.2/android-tv/`)
 
 ## Start here if you are taking over
@@ -36,7 +36,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 ## Project facts
 - **Desktop baseline (`1.2.0-beta.1`, shipped pre-release):** C# .NET 10.0.404, Avalonia 12.2.1 desktop + Windows WPF receiver + native C++ (`MirrorDeck.Native`) with FFmpeg 7.1.6, UxPlay 1.74 (`dcbeb07`), and optional scrcpy 5.1 / adb 1.0.41. Public pre-release live at tag `v1.2.0-beta.1` (`8b73e16`). Do NOT break desktop packages or `src/Directory.Build.props`.
 - **Android TV APK (`1.2.0-beta.2`, active work):** `src/MirrorDeck.AndroidTv/`, Application ID `com.krypttechnologies.mirrordeck.tv`, Gradle 8.x (Kotlin DSL), Kotlin 2.0+, Jetpack Compose for TV (`tv-material`, `tv-foundation`), Android NDK r27 (`27.2.12479018`) + CMake 3.22+ (`C++20`), `minSdk = 26`, `compileSdk = 34`, `targetSdk = 34`.
-- **Target hardware (redacted — never log TV ESNs/serials):** `Haier Android TV DVB` (`Living Room TV`), 4K RefPlus Android TV platform, **Android TV OS 14 (API 34)**, Build `UKNV.260408.001`, Security patch `May 1, 2026`, Kernel `5.15.180+`. **Mandatory ABIs:** `armeabi-v7a` + `arm64-v8a` in release universal APK (`+ x86_64` in debug/CI emulator builds).
+- **Target hardware (redacted — never log TV ESNs/serials):** `Haier Android TV DVB`, 4K RefPlus Android TV platform, **Android TV OS 14 (API 34)**, Build `UKNV.260408.001`, Security patch `May 1, 2026`, Kernel `5.15.180+`. **Mandatory ABIs:** `armeabi-v7a` + `arm64-v8a` in release universal APK (`+ x86_64` in debug and x86 in API 34 CI builds).
 - **Pinned native & shared assets reused from repo:**
   - AirPlay engine: `.deps/UxPlay` (UxPlay 1.74 `dcbeb072d537521037d9a3f99e9ce00cf0a93b71`, GPL-3.0) + cross-compiled OpenSSL 3.6.5 + libplist 2.7.0 + Apple ALAC decoder (Apache-2.0) — built in CMake with key-storage wrapper without modifying `.deps/UxPlay`.
   - Android/VR casting engine: pinned Genymobile `scrcpy-server` v5.1 (`734,514` bytes, SHA-256 `7ADB82C9634E015DF3B34D7EEF44A2A0FDE4CD2A5D302A886E438E47F15C1739`, Apache-2.0) driven by a built-in Kotlin + OpenSSL ADB client over Wireless TLS (`_adb-tls-pairing._tcp` / `_adb-tls-connect._tcp`) and USB OTG (`UsbManager`).
@@ -49,7 +49,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 
 | ID | Task | Status | Notes / key files |
 |----|------|--------|-------------------|
-| TV-0 | Toolchain, Android TV scaffold & CI workflow | PARTIAL | Local build passed. GitHub SDK and ABI handling repaired, hosted run pending. |
+| TV-0 | Toolchain, Android TV scaffold & CI workflow | DONE (verified) | GitHub Android build and emulator passed after installing SDK tools. |
 | TV-1 | Core Kotlin architecture, schemas & VR profiles | DONE (verified) | `core/` (`SessionManager`, `SettingsStore`, `SecureStorage`/`TrustStore`, `AppLog`, `Customization`, `VrProfileCatalog`, `MediaPaths`, `HotkeyRegistry`, `GridLayoutMath`) + 5 unit test suites (`15/15` passing) |
 | TV-2 | Native NDK deps (OpenSSL/libplist/ALAC/UxPlay) & JNI bridge | DONE (not tested on real device) | `scripts/build-android-native-deps.sh/.ps1`, `app/src/main/cpp/` (`CMakeLists.txt`, `socket_guard_android.cpp`, `android_key_bridge.cpp`, `airplay_bridge.cpp`, `alac_decoder_jni.cpp`, `airplay_jni.cpp`), `NativeBridge.kt`, `AirPlayNativeModels.kt`, `DnsSdTxtAndBridgeTest.kt`, `THIRD_PARTY_NOTICES_ANDROID.md` |
 | TV-3 | Android 14 discovery (`NsdManager`+`mdnsd`), LAN monitor & foreground service | DONE (not tested on real device) | NetworkMonitor, ReceiverForegroundService and discovery changes verified in the local build. Physical network switches pending. |
@@ -62,7 +62,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-10 | Fullscreen viewer overlay, `PixelCopy` screenshots, `MediaMuxer` recording & Clean Feed | PARTIAL | Viewer, screenshots and video recording components. Audio muxing and actual recordings unverified. |
 | TV-11 | Live concurrent Multi-Device Video Grid on TV | PARTIAL | Grid controller and UI only. No live multi-device wiring. |
 | TV-12 | TV Fix Connection diagnostics & opt-in GitHub update check | DONE (not tested on real device) | `diagnostics/TvConnectionDiagnostics.kt` (8 bounded checks, redacted report, battery settings intent), `updates/GitHubUpdateChecker.kt` (SemVer + strict opt-in), `ui/FixConnectionScreen.kt`, `DiagnosticsAndUpdatesTest` (`2/2`) |
-| TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | PARTIAL | Instrumentation APK builds locally. Verify API 34 x86 TV job on GitHub. |
+| TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | DONE (verified) | GitHub run 49822999340, API 34 Android TV x86. No physical testing. |
 | TV-14 | Docs, Wiki, Notices & `v1.2.0-beta.2` APK-only release packaging | PARTIAL | Owner waived Haier test for the untested beta only. Sign, verify and publish after CI passes. |
 
 ## Decisions (what, why, source)
@@ -71,17 +71,21 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **`1.2.0-beta.2` APK-only milestone preserving `1.2.0-beta.1`:** Owner requested a new `1.2` Android APK update (`v1.2.0-beta.2`, `versionCode = 1020002`) with all current features adapted natively to run on Haier Android TV 14 while keeping Windows/Linux `1.2.0-beta.1` packages, version scripts, and tags (`v1.0.0-beta.1`, `v1.2.0-beta.1`) intact.
 - **mDNS discovery strategy on Android 14:** Suppress UxPlay raw UDP 5353 `mdnsd` by default and publish UxPlay's exact `_airplay._tcp` / `_raop._tcp` TXTs via Android 14 `NsdManager` bound to the active Ethernet/Wi-Fi `Network`, while retaining a one-toggle **`Built-in mDNS (MulticastLock + mdnsd)`** fallback in Settings/Fix Connection in case OEM TV firmware restricts `NsdManager` `_raop._tcp` names.
 - **Audio codec strategy matching desktop `audio_engine.cpp`:** Use native C Apple ALAC (`Apache-2.0`) for `ct=2` ALAC and AOSP `c2.android.aac.decoder` preference for `ct=8` AAC-ELD (`csd-0 = 0xF8 0xE8 0x50 0x00`) to avoid vendor TV HAL AAC-ELD rejection.
-- **Windows/PC & Companion connections without requiring desktop updates:** Use zero-install LAN Browser WebRTC (`https://<TV-IP>:8765`) + Direct LAN Stream (`_mirrordeck-tv._tcp`) + PIN-paired Companion Web Bridge (`http://<TV-IP>:8766`) so Windows/Linux/macOS PCs and phones can cast and control TV settings/themes/media out of the box.
+- **TV network stack:** PC Browser Cast uses WebCodecs over HTTPS/WSS. Direct LAN uses TLS with a compatible sender. Companion uses HTTP and should stay off outside a trusted LAN.
 
 ## Known issues / bugs found
 - Desktop `1.2.0-beta.1` physical hardware checks remain open in [docs/dev/TEST_CHECKLIST.md](docs/dev/TEST_CHECKLIST.md) (preserved intact).
 
 ## Needs the user (hardware tests, manual steps, confirmations)
-- **Before testing APKs on Haier TV (`TV-4+`):** Enable Developer Options / ADB Debugging (or **Install unknown apps** for USB sideloading) on the `Living Room TV`.
-- **Before creating the public `v1.2.0-beta.2` release tag (`TV-14`):** Decide whether to configure a persistent Android release signing keystore in GitHub Actions Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) so future 1.2.x APK updates install seamlessly over `1.2.0-beta.2` without uninstalling app data/trust store.
-- **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
+- The owner authorized an explicitly untested physical-TV pre-release once automation passes. Real Haier sideload, AirPlay, browser casting, sustained audio/video and remote checks are still needed. See [TV checklist](docs/dev/TEST_CHECKLIST_ANDROID_TV.md).
+- Keep the protected signing directory in the original Windows account and preserve the repository signing secrets. Future updates require the same signer. Never publish private keys or passwords.
 
 ## Session log (newest first)
+### 2026-12-16 17:59 Kuwait — Codex
+- Did: Verified the Android TV API 34 x86 emulator job and Home screenshot. Fixed relative ZIP output, pinned UxPlay revision, included scrcpy sources and validated all five dependency hashes. Added source CI, signer fingerprint check, provenance and draft digest checks.
+- Verified: ZIP integrity, no signing paths, actionlint, local APK v2/v3 signatures and both ARM ABIs. Public certificate SHA-256 5956c53a3f0cb5c5941464aa1ee46e12027939af86d10f428ebc5c5900a3639f. No signing material in Git.
+- Left: Wait for final GitHub checks and verify signed release artifacts independently before publishing.
+
 ### 2026-12-16 17:56 Kuwait — Codex
 - Did: Open the viewer with an approved AirPlay video session, dismiss expired prompts, isolate modal focus and improve remote navigation. Fit, Fill, Stretch, actual size and zoom now use measured bounds.
 - Verified: 51 unit tests, lint, debug, instrumentation and release assembly and both APK audits on Windows. GitHub build 153510258365 passed after fixing SDK provisioning.

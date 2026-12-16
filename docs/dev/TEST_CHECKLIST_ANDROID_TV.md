@@ -14,6 +14,8 @@ Never mark a physical Haier TV checkbox `[x]` from an emulator run, mock, or CI 
 
 - 2026-12-16 17:56 Kuwait · Viewer checkpoint passed 51/51 local tests, lint and APK audits. Test remote navigation, approval expiry and real stream scaling on hardware.
 
+- 2026-12-16 17:59 Kuwait · Signed APK rehearsal passed v2/v3 verification, ARM libraries, metadata and source ZIP test. Hardware verification remains open.
+
 ## First Session on Haier Android TV 14 (Owner Quick Acceptance Walk)
 
 Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 34), Build `UKNV.260408.001`, Kernel `5.15.180+`**.
@@ -97,9 +99,10 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14:** Fix Connection accurately reflects Ethernet/Wi-Fi, NSD/mDNS toggle, codec caps, and Android 14 battery optimization deep-link on Haier TV; exported report contains zero private identifiers; opt-in update check fetches latest GitHub release only after consent.
 
 ### TV-13 — Android TV 14 Emulator CI Smoke & Audit
+- [x] [GitHub TV 14 emulator job](https://github.com/egkrypt/Mirror-Deck/actions/runs/49822999340/job/153518993470) passed with the matching x86 debug app and instrumentation. Home screenshot reviewed.
 - [x] **Automated / CI (local checks):** Full `:app:testDebugUnitTest` (`48/48`, 17 suites), `:app:compileDebugAndroidTestKotlin`, `:app:lintDebug` (`0` errors), dual-ABI APK verification (`verify-android-apk.sh` debug & release), and `.github/workflows/android-tv.yml` `actionlint` all pass locally; API 34 KVM `android-tv-emulator-smoke` CI job added and triggers on push (`2026-12-16`).
 
 ### TV-14 — Docs, Wiki & `v1.2.0-beta.2` APK-Only Release
 - [x] **Automated / CI (local docs, packaging & invariants):** `docs/ANDROID_TV.md`, `docs/wiki/Android-TV.md` (`_Sidebar.md`, `Home.md`), `README.md`, `FEATURES.md`, `CHANGELOG.md`, `THIRD-PARTY-NOTICES.md`, `docs/releases/v1.2.0-beta.2.md`, `scripts/package-android-source.sh` (508-entry source ZIP), `.github/workflows/android-tv.yml` (`release-android-tv` tag-gated job + `actionlint` clean), `test-version.ps1`, `test-android-version.ps1`, wiki parity check (`39` pages, `63` links), `verify-android-apk.sh` (staged debug & release APKs), and `:app:testDebugUnitTest` (`48/48`, 17 suites) all pass locally (`2026-12-16`).
-- [ ] **Tagged CI Release & Attestation:** Pending owner approval to configure `ANDROID_KEYSTORE_*` secrets and push tag `v1.2.0-beta.2` (triggers signed universal APK, source archive, `SHA256SUMS.txt`, provenance attestation, and draft pre-release digest check).
-- [ ] **Physical Haier TV 14 (Release Gate):** Owner signs off on Haier Android TV 14 end-to-end acceptance and verifies in-place upgrade/sideload of signed `MirrorDeck-1.2.0-beta.2-android-tv-universal.apk`.
+- [ ] **Tagged CI Release & Attestation:** Signing identity configured. Awaiting tag `v1.2.0-beta.2` (triggers signed universal APK, source archive, `SHA256SUMS.txt`, provenance attestation, and draft pre-release digest check).
+- [ ] **Physical Haier TV 14 (waived for this beta only):** Owner signs off on Haier Android TV 14 end-to-end acceptance and verifies in-place upgrade/sideload of signed `MirrorDeck-1.2.0-beta.2-android-tv-universal.apk`.
