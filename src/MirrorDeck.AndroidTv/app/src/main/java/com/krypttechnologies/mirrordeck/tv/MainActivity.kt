@@ -23,11 +23,15 @@ import com.krypttechnologies.mirrordeck.tv.core.ThemeDocument
 import com.krypttechnologies.mirrordeck.tv.core.TrustStore
 import com.krypttechnologies.mirrordeck.tv.core.VrProfileCatalog
 import com.krypttechnologies.mirrordeck.tv.grid.MultiDeviceGridController
+import com.krypttechnologies.mirrordeck.tv.media.DisplayCapabilityProbe
 import com.krypttechnologies.mirrordeck.tv.media.KeepAwakeController
 import com.krypttechnologies.mirrordeck.tv.network.NetworkMonitor
 import com.krypttechnologies.mirrordeck.tv.scrcpy.VrEyeMode
+import com.krypttechnologies.mirrordeck.tv.ui.FixConnectionScreen
 import com.krypttechnologies.mirrordeck.tv.ui.FullscreenViewerScreen
 import com.krypttechnologies.mirrordeck.tv.ui.MultiDeviceGridScreen
+import com.krypttechnologies.mirrordeck.tv.updates.GitHubUpdateChecker
+import com.krypttechnologies.mirrordeck.tv.updates.UpdateCheckResult
 import com.krypttechnologies.mirrordeck.tv.ui.TvAppShell
 import com.krypttechnologies.mirrordeck.tv.ui.TvDestination
 import com.krypttechnologies.mirrordeck.tv.ui.TvShellActions
@@ -48,7 +52,10 @@ class MainActivity : ComponentActivity() {
         val customizeStore = CustomizeStore(filesDir)
         val historyStore = AndroidSessionHistory(filesDir)
         val vrProfiles = VrProfileCatalog.loadFromAssets(assets)
-        val gridController = MultiDeviceGridController()
+        val gridController = MultiDeviceGridController().apply {
+            val decoders = DisplayCapabilityProbe.probeDecoders()
+            setMaxHardwareInstances(decoders.maxVideoInstances)
+        }
         networkMonitor = NetworkMonitor(this).also { it.start() }
         adbDiscovery = AdbMdnsDiscovery(this).also { it.start() }
 
@@ -192,6 +199,23 @@ class MainActivity : ComponentActivity() {
                         uiState = uiState.copy(fullscreenViewerOpen = open)
                     }
 
+                    override fun onCheckForUpdatesNow() {
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            val res = GitHubUpdateChecker.check(
+                                currentVersion = BuildConfig.VERSION_NAME,
+                                optInEnabled = uiState.settings.autoCheckUpdates,
+                                manualConsentClick = true
+                            )
+                            val msg = when (res) {
+                                UpdateCheckResult.Disabled -> "Update check disabled."
+                                is UpdateCheckResult.UpToDate -> "Up to date (${res.currentVersion})."
+                                is UpdateCheckResult.UpdateAvailable -> "Update available: ${res.tagName}"
+                                is UpdateCheckResult.Error -> "Update check error: ${res.reason}"
+                            }
+                            uiState = uiState.copy(statusNotice = msg)
+                        }
+                    }
+
                     override fun onRemoveTrusted(deviceId: String) {
                         trustStore.remove(deviceId)
                         uiState = uiState.copy(trustedDevices = trustStore.getAll())
@@ -244,6 +268,14 @@ class MainActivity : ComponentActivity() {
                         controller = gridController,
                         tokens = tokens,
                         onExpandTile = { actions.onOpenFullscreenViewer(true) }
+                    )
+                },
+                fixConnectionContent = { tokens ->
+                    FixConnectionScreen(
+                        settings = merged.settings,
+                        networkMonitor = networkMonitor,
+                        tokens = tokens,
+                        onUpdateSettings = actions::onUpdateSettings
                     )
                 }
             )

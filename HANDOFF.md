@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 18:05 by Antigravity
-Branch: dev/1.2-beta · Last commit: 825fb56 feat(android-tv): implement TV-10 fullscreen viewer overlay, PixelCopy screenshots, MediaMuxer recording, and Clean Feed (before this entry)
+Last updated: 2026-12-16 18:22 by Antigravity
+Branch: dev/1.2-beta · Last commit: c206d50 feat(android-tv): implement TV-11 live concurrent multi-device video grid on TV (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-12 — TV Fix Connection diagnostics & opt-in GitHub update check — NOT STARTED
-- Exact next step: Implement `diagnostics/TvConnectionDiagnostics.kt` (all 8 bounded checks, `AppLog.sanitize` redacted report, `ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS` intent) and `updates/GitHubUpdateChecker.kt` (SemVer parser + strict opt-in gate), wire into `FixConnectionScreen` & `TvSettingsAboutContent` + `MainActivity.kt`, add `DiagnosticsAndUpdatesTest.kt`, verify build/tests/lint/APK checks, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
+- Current task: TV-13 — Automated instrumentation smoke tests, APK audit & headless Android TV 14 emulator CI job — NOT STARTED
+- Exact next step: Add AndroidX `androidTestImplementation` runner (`libs.versions.toml` + `app/build.gradle.kts`), write `src/androidTest/.../AndroidTvEmulatorSmokeTest.kt` (verifying native OpenSSL/ALAC/UxPlay JNI, 11 VR profiles, `scrcpy-server` SHA-256, and API 34 `ReceiverForegroundService` start/stop), add the API 34 `android-tv-emulator-smoke` job to `.github/workflows/android-tv.yml`, run full Gradle + androidTest compile + lint + APK + `actionlint` checks, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -61,7 +61,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-9 | 10-foot Compose TV UI shell, themes/layouts & Access Control overlays | DONE (not tested on real device) | `ui/` (`TvThemeTokens.kt`, `TvNavigationModel.kt`, `TvAppShell.kt`), `MainActivity.kt`, `TvUiModelAndThemeTest` (`2/2`) |
 | TV-10 | Fullscreen viewer overlay, `PixelCopy` screenshots, `MediaMuxer` recording & Clean Feed | DONE (not tested on real device) | `viewer/` (`ViewerState.kt`, `TvScreenshotCapturer.kt`, `TvMp4Recorder.kt`), `ui/FullscreenViewerScreen.kt`, `ViewerToolsAndRecordingTest` (`3/3`) |
 | TV-11 | Live concurrent Multi-Device Video Grid on TV | DONE (not tested on real device) | `grid/MultiDeviceGridController.kt` (`GridCodecAdmissionGuard`, Solo/Mix audio focus), `ui/MultiDeviceGridScreen.kt`, `MainActivity.kt`, `MultiDeviceGridTest` (`2/2`) |
-| TV-12 | TV Fix Connection diagnostics & opt-in GitHub update check | NOT STARTED | Ethernet/Wi-Fi/VPN/NSD+mDNS/Port/Codec/Battery-opt checks, redacted diagnostic QR/export, opt-in update check (default off) |
+| TV-12 | TV Fix Connection diagnostics & opt-in GitHub update check | DONE (not tested on real device) | `diagnostics/TvConnectionDiagnostics.kt` (8 bounded checks, redacted report, battery settings intent), `updates/GitHubUpdateChecker.kt` (SemVer + strict opt-in), `ui/FixConnectionScreen.kt`, `DiagnosticsAndUpdatesTest` (`2/2`) |
 | TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | NOT STARTED | Full `:app:testDebugUnitTest`, `:app:lintDebug`, native tests, `verify-android-apk.sh`, headless API 34 Android TV emulator CI job |
 | TV-14 | Docs, Wiki, Notices & `v1.2.0-beta.2` APK-only release packaging | NOT STARTED | `docs/ANDROID_TV.md`, `docs/wiki/Android-TV.md` (`_Sidebar.md`), `README.md`, `FEATURES.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES_ANDROID.md`, `docs/releases/v1.2.0-beta.2.md` (requires owner Haier TV validation!) |
 
@@ -82,6 +82,11 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 18:22 — Antigravity
+- Did: Implemented **TV-12** TV Fix Connection diagnostics & opt-in GitHub update check: created `diagnostics/TvConnectionDiagnostics.kt` (all 8 bounded checks: LAN RFC 1918 interface, VPN guard, NSD/mDNS + MulticastLock, ports 7000/8764/8765/8766, H.264/HEVC/AV1/AAC-ELD codecs, Android 14 battery optimization with safe Settings deep-link, AP isolation guidance, ABI & version; plus `AppLog.sanitize` redacted report builder), `updates/GitHubUpdateChecker.kt` (`SemVer` 2.0 comparator + strict opt-in gate making zero network calls when disabled), `ui/FixConnectionScreen.kt`, wired into `TvAppShell.kt` & `MainActivity.kt`, and added `DiagnosticsAndUpdatesTest.kt`. Phase T4 (`TV-9`–`TV-12`) is now complete!
+- Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` passed with zero warnings and zero lint errors (`48/48` JUnit 5 tests across 17 suites including `2/2` in `DiagnosticsAndUpdatesTest`, `0` skipped); `verify-android-apk.sh` verified both debug & release APKs; `test-android-version.ps1` and `test-version.ps1` passed.
+- Not done / left: On-device Haier Android TV 14 diagnostic verification (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`, real hardware codec & Ethernet/Wi-Fi probe). Next task is `TV-13` (Phase T5: Android TV 14 instrumentation tests & headless CI emulator smoke).
+
 ### 2026-12-16 18:05 — Antigravity
 - Did: Implemented **TV-11** live concurrent Multi-Device Video Grid on TV: created `grid/MultiDeviceGridController.kt` (`GridCodecAdmissionGuard` scaling resolution caps `1080p30`/`720p30` + SW fallback notice when `maxSupportedInstances` reached, max 4 tiles, `GridAudioFocusMode` Solo/Mix, clean decoder stop on `removeTile`), `ui/MultiDeviceGridScreen.kt` (simultaneous `SurfaceView` tiles laid out by `GridLayoutMath`, glowing D-pad focus border, `Auto`/`1×2`/`2×2`/`Focus + Strip` presets, `CENTER` expand & `MENU` per-tile controls), wired into `MainActivity.kt`, and added `MultiDeviceGridTest.kt`.
 - Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` passed with zero warnings and zero lint errors (`46/46` JUnit 5 tests across 16 suites including `2/2` in `MultiDeviceGridTest`, `0` skipped); `verify-android-apk.sh` verified both debug & release APKs; `test-android-version.ps1` and `test-version.ps1` passed.

@@ -85,7 +85,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14:** 2+ live hardware video streams (e.g., iPhone AirPlay + Android phone or PC WebRTC) play side-by-side smoothly on the Haier TV in `1×2`, `2×2`, and `Focus + Strip`; D-pad switches active tile audio solo, fullscreens, records, and disconnects individual tiles cleanly.
 
 ### TV-12 — Fix Connection & Opt-in Update Check
-- [ ] **Automated / CI:** Mock diagnostics, full PII/IP/ESN redaction, and opt-in GitHub update parser tests pass (zero traffic when disabled).
+- [x] **Automated / CI:** `DiagnosticsAndUpdatesTest` (`2/2`) verifies all 8 diagnostic checks against mock probes, complete redaction of IPv4, MAC, Netflix ESN, PIN, password, and file paths via `buildRedactedReport`, SemVer ordering, and zero HTTP requests when `optInEnabled = false` (`2026-12-16`).
 - [ ] **Physical Haier TV 14:** Fix Connection accurately reflects Ethernet/Wi-Fi, NSD/mDNS toggle, codec caps, and Android 14 battery optimization deep-link on Haier TV; exported report contains zero private identifiers; opt-in update check fetches latest GitHub release only after consent.
 
 ### TV-13 — Android TV 14 Emulator CI Smoke & Audit

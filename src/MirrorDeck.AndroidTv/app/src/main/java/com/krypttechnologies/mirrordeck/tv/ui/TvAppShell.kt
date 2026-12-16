@@ -72,6 +72,7 @@ interface TvShellActions {
     fun onOpenFeaturesDrawer(show: Boolean)
     fun onOpenAdbPinDialog(show: Boolean)
     fun onOpenFullscreenViewer(open: Boolean)
+    fun onCheckForUpdatesNow()
     fun onRemoveTrusted(deviceId: String)
     fun onClearHistory()
     fun onStartReceiver()
@@ -635,6 +636,7 @@ private fun TvSettingsAboutContent(state: TvUiState, tokens: TvThemeTokens, acti
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TvFocusButton("Check Updates (Opt-In)", tokens) { actions.onCheckForUpdatesNow() }
                 TvFocusButton("What's New", tokens) { actions.onOpenWhatsNew(true) }
                 TvFocusButton("Features Drawer", tokens) { actions.onOpenFeaturesDrawer(true) }
                 TvFocusButton("Clear History", tokens) { actions.onClearHistory() }
