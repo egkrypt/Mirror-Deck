@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mirror Deck</string>
+    <string name="service_channel_name">Mirror Deck Receiver</string>
+    <string name="service_notification_title">Mirror Deck TV Receiver Ready</string>
+    <string name="service_notification_text">Listening for AirPlay, Android, VR, and PC casts on your local network.</string>
+</resources>

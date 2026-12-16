@@ -1,0 +1,89 @@
+name: MirrorDeck Android TV CI
+
+on:
+  push:
+    branches: [ main, dev/1.2-beta ]
+    paths:
+      - 'src/MirrorDeck.AndroidTv/**'
+      - 'src/MirrorDeck.Core/Profiles/**'
+      - 'scripts/verify-android-apk.sh'
+      - 'scripts/test-android-version.ps1'
+      - '.github/workflows/android-tv.yml'
+    tags: [ 'v1.2.0-beta.2' ]
+  pull_request:
+    paths:
+      - 'src/MirrorDeck.AndroidTv/**'
+      - 'src/MirrorDeck.Core/Profiles/**'
+      - 'scripts/verify-android-apk.sh'
+      - 'scripts/test-android-version.ps1'
+      - '.github/workflows/android-tv.yml'
+  workflow_dispatch:
+
+env:
+  ANDROID_TV_VERSION: 1.2.0-beta.2
+  ANDROID_TV_CODE: 1020002
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-tv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-tv-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Verify desktop & Android version metadata
+        shell: pwsh
+        run: |
+          ./scripts/test-version.ps1
+          ./scripts/test-android-version.ps1
+          ./scripts/test-wiki.ps1
+
+      - name: Install Android SDK 34, NDK r27, and CMake
+        run: |
+          set -euo pipefail
+          sdkmanager --licenses >/dev/null <<'EOF' || true
+          y
+          y
+          y
+          y
+          y
+          y
+          y
+          y
+          EOF
+          yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1" >/dev/null
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build, Unit Test, and Lint Android TV APK
+        working-directory: src/MirrorDeck.AndroidTv
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+
+      - name: Verify Debug & Release APKs
+        run: |
+          bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/apk/debug/app-debug.apk
+          bash scripts/verify-android-apk.sh --release src/MirrorDeck.AndroidTv/app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Upload Android TV CI Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-tv-apk-preview
+          path: |
+            src/MirrorDeck.AndroidTv/app/build/outputs/apk/debug/*.apk
+            src/MirrorDeck.AndroidTv/app/build/outputs/apk/release/*.apk
+            src/MirrorDeck.AndroidTv/app/build/reports/lint-results-debug.html
+          if-no-files-found: error

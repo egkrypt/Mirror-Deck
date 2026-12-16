@@ -19,3 +19,13 @@
 **/history.json
 **/player.json
 **/TestResults/
+src/MirrorDeck.AndroidTv/.gradle/
+src/MirrorDeck.AndroidTv/build/
+src/MirrorDeck.AndroidTv/**/build/
+src/MirrorDeck.AndroidTv/.cxx/
+src/MirrorDeck.AndroidTv/**/.cxx/
+src/MirrorDeck.AndroidTv/local.properties
+*.jks
+*.keystore
+*.apk
+*.aab

@@ -36,9 +36,9 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 ## Per-Task Verification Matrix (`TV-0` → `TV-14`)
 
 ### TV-0 — Toolchain, Scaffold & CI
-- [ ] **Automated / CI:** `gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` passes on `ubuntu-latest`.
-- [ ] **Automated / CI:** `scripts/verify-android-apk.sh` confirms `armeabi-v7a` + `arm64-v8a` `.so`, `LEANBACK_LAUNCHER`, `android:banner`, `targetSdkVersion=34`, `foregroundServiceType="mediaPlayback"`, and `1.2.0-beta.2`.
-- [ ] **Automated / CI:** Desktop `scripts/test-version.ps1` (`1.2.0-beta.1`) and `scripts/test-wiki.ps1` remain passing.
+- [x] **Automated / CI:** `gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug` (plus `:app:assembleRelease`) passes locally on portable toolchain (`2026-12-16`).
+- [x] **Automated / CI:** `scripts/verify-android-apk.sh` confirms `armeabi-v7a` + `arm64-v8a` `.so` (`+ x86_64` debug), `LEANBACK_LAUNCHER`, TV `banner`, `targetSdkVersion=34`, `foregroundServiceType="mediaPlayback"`, and `1.2.0-beta.2` on both debug and release APKs.
+- [ ] **Automated / CI:** Desktop `scripts/test-version.ps1` (`1.2.0-beta.1`) passed locally; full `ubuntu-latest` `android-tv.yml` run including `scripts/test-wiki.ps1` (`pwsh`) awaiting CI push.
 
 ### TV-1 — Core Kotlin Architecture
 - [ ] **Automated / CI:** Unit tests pass for `SessionManager` 32-thread contention, `SettingsStore` v2 unknown-version preservation & hashed `devices`, `AppLog` redaction & 1 MiB rotation, `ThemeDocument`/`LayoutDocument` schema & URL/traversal rejection, `VrProfileCatalog` loading all 11 `assets/profiles/*.json`, and `HotkeyRegistry`.

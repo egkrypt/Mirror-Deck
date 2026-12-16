@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <!-- Dark Mirror Deck canvas -->
+    <path
+        android:fillColor="#0E1118"
+        android:pathData="M0,0 L320,0 L320,180 L0,180 Z" />
+    <!-- Subtle indigo top-left accent glow -->
+    <path
+        android:fillColor="#262E54"
+        android:pathData="M0,0 L210,0 L120,180 L0,180 Z" />
+    <!-- Layered deck emblem -->
+    <path
+        android:fillColor="#3B49DF"
+        android:pathData="M48,54 L108,54 A8,8 0 0,1 116,62 L116,110 A8,8 0 0,1 108,118 L48,118 A8,8 0 0,1 40,110 L40,62 A8,8 0 0,1 48,54 Z" />
+    <path
+        android:fillColor="#93C5FD"
+        android:pathData="M62,68 L122,68 A8,8 0 0,1 130,76 L130,124 A8,8 0 0,1 122,132 L62,132 A8,8 0 0,1 54,124 L54,76 A8,8 0 0,1 62,68 Z" />
+    <path
+        android:fillColor="#0E1118"
+        android:pathData="M78,86 L108,100 L78,114 Z" />
+    <!-- Geometric MIRROR DECK wordmark bars for crisp 10ft contrast -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M154,76 L274,76 L274,90 L154,90 Z" />
+    <path
+        android:fillColor="#94A3B8"
+        android:pathData="M154,100 L242,100 L242,110 L154,110 Z" />
+</vector>

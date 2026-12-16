@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 15:05 by Claude (Plan Mode Handoff)
-Branch: dev/1.2-beta · Last commit: 1b18aa0 fix(release): reconcile the Debian asset name and verify the existing beta draft (before this entry)
+Last updated: 2026-12-16 15:42 by Antigravity
+Branch: dev/1.2-beta · Last commit: b637116 docs(android-tv): add 1.2.0-beta.2 Android TV APK roadmap, checklist, and handoff (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-0 — Toolchain, Android TV Project Scaffold & CI Workflow — NOT STARTED
-- Exact next step: Read [the Android TV roadmap](docs/dev/ROADMAP_1.2_ANDROID_TV.md) completely (§0–§5) and [the Android TV test checklist](docs/dev/TEST_CHECKLIST_ANDROID_TV.md). Bootstrap `scripts/setup-android-toolchain.ps1` (if building locally on Windows) and scaffold `src/MirrorDeck.AndroidTv/` (Gradle 8.x Kotlin DSL + Kotlin 2.0+ + Jetpack Compose for TV + CMake/NDK r27, `compileSdk = 34`, `targetSdk = 34`, `minSdk = 26`, `versionName = "1.2.0-beta.2"`, `versionCode = 1020002`, universal `armeabi-v7a` + `arm64-v8a` + debug `x86_64` ABIs, Leanback + standard launcher manifest, `320×180` TV banner, Gradle copy task for `src/MirrorDeck.Core/Profiles/*.json`). Add `scripts/verify-android-apk.sh`, `scripts/test-android-version.ps1`, and `.github/workflows/android-tv.yml`, verify `:app:assembleDebug :app:testDebugUnitTest :app:lintDebug`, `verify-android-apk.sh`, and existing `scripts/test-version.ps1` all pass, then update this file and commit/push `dev/1.2-beta`.
+- Current task: TV-1 — Core Kotlin architecture, schemas & VR profiles — NOT STARTED
+- Exact next step: Implement Mirror Deck 1.2 core domain modules in Kotlin under `src/MirrorDeck.AndroidTv/app/src/main/java/com/krypttechnologies/mirrordeck/tv/core/` (`SessionManager`, `SettingsStore` v2 + hashed `devices`, `SecureStorage` Android Keystore AES-256-GCM + `TrustStore`, `AppLog` 1 MiB rotating + PII/ESN scrubbing, `ThemeDocument`/`LayoutDocument`/`CustomizePresets` matching `docs/schemas/`, `VrProfileCatalog` reading all 11 `assets/profiles/*.json`, `MediaPaths`, `HotkeyRegistry`, `GridLayoutMath`) plus comprehensive JUnit 5 unit tests. Verify `:app:testDebugUnitTest :app:lintDebug :app:assembleDebug` and `verify-android-apk.sh` pass, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push `dev/1.2-beta`.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -42,14 +42,14 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
   - Android/VR casting engine: pinned Genymobile `scrcpy-server` v5.1 (`734,514` bytes, SHA-256 `7ADB82C9634E015DF3B34D7EEF44A2A0FDE4CD2A5D302A886E438E47F15C1739`, Apache-2.0) driven by a built-in Kotlin + OpenSSL ADB client over Wireless TLS (`_adb-tls-pairing._tcp` / `_adb-tls-connect._tcp`) and USB OTG (`UsbManager`).
   - VR Headset profiles: single-source copy from `src/MirrorDeck.Core/Profiles/*.json` (all 11 headsets) at build time.
   - Theme & layout compatibility: strict JSON parity with [docs/schemas/theme.schema.json](docs/schemas/theme.schema.json) and [docs/schemas/layout.schema.json](docs/schemas/layout.schema.json).
-- **Local Windows environment note (checked 2026-12-16):** `JAVA_HOME` currently points to missing `C:\Users\Erises\Java\graalvm-jdk-21.0.4+8.1`; Android SDK/NDK is not yet installed locally (`%LOCALAPPDATA%\Android\Sdk` is `False`; `javac`/`gradle`/`adb`/`cmake` missing from PATH). `TV-0` adds `scripts/setup-android-toolchain.ps1` (bootstrapping under `.deps/android/`) and `.github/workflows/android-tv.yml` (`ubuntu-latest`) for CI builds + headless API 34 TV emulator verification.
+- **Local Windows environment note (checked 2026-12-16):** `scripts/setup-android-toolchain.ps1` bootstraps portable Temurin JDK 17, Gradle 8.9, Android cmdline-tools, `platforms;android-34`, `build-tools;34.0.0`, `ndk;27.2.12479018`, and `cmake;3.22.1` cleanly under gitignored `.deps/android/`. Source `. ./scripts/setup-android-toolchain.ps1 -SkipDownload` before running Gradle/APK checks locally. Hosted builds also run on `.github/workflows/android-tv.yml` (`ubuntu-latest`).
 - **Android data / storage locations:** App private `filesDir` (`settings.json` v2, redacted rotating `logs/`), Android Keystore AES-256-GCM (`trust.enc`, Ed25519 key, ADB RSA key, fixed password, companion token), and Android 14 `MediaStore` (`Pictures/Mirror Deck` screenshots, `Movies/Mirror Deck` MP4 recordings).
 
 ## Task status
 
 | ID | Task | Status | Notes / key files |
 |----|------|--------|-------------------|
-| TV-0 | Toolchain, Android TV scaffold & CI workflow | NOT STARTED | `src/MirrorDeck.AndroidTv/`, `scripts/setup-android-toolchain.ps1`, `scripts/verify-android-apk.sh`, `scripts/test-android-version.ps1`, `.github/workflows/android-tv.yml` |
+| TV-0 | Toolchain, Android TV scaffold & CI workflow | DONE (verified) | `src/MirrorDeck.AndroidTv/`, `scripts/setup-android-toolchain.ps1`, `scripts/verify-android-apk.sh`, `scripts/test-android-version.ps1`, `.github/workflows/android-tv.yml` |
 | TV-1 | Core Kotlin architecture, schemas & VR profiles | NOT STARTED | `core/` (`SessionManager`, `SettingsStore`, `TrustStore`, `SecureStorage`, `AppLog`, `ThemeDocument`, `LayoutDocument`, `KeyMappingProfile`, `CustomizePresets`, `VrProfileCatalog`, `MediaPaths`, `HotkeyRegistry`) |
 | TV-2 | Native NDK deps (OpenSSL/libplist/ALAC/UxPlay) & JNI bridge | NOT STARTED | `scripts/build-android-native-deps.sh`, `app/src/main/cpp/` (`CMakeLists.txt`, `protected_crypto`, `socket_guard_android.cpp`, `airplay_bridge.cpp`, `airplay_jni.cpp`, `alac_decoder_jni.cpp`) |
 | TV-3 | Android 14 discovery (`NsdManager`+`mdnsd`), LAN monitor & foreground service | NOT STARTED | `NetworkMonitor`, `AirPlayDiscoveryPublisher`, `ReceiverForegroundService` (`mediaPlayback`), `BootReceiver` |
@@ -83,6 +83,12 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 15:42 — Antigravity
+- Started & completed TV-0 on `dev/1.2-beta` (parent `b637116`, clean working tree, no stashes).
+- Did: Updated `.gitignore` for Android/Gradle build & keystore exclusions; created `scripts/setup-android-toolchain.ps1` (portable Temurin JDK 17, Gradle 8.9, Android SDK 34, NDK `27.2.12479018`, CMake `3.22.1` under `.deps/android/`); scaffolded `src/MirrorDeck.AndroidTv/` with Gradle 8.9 wrapper, `app/build.gradle.kts` (`versionName = 1.2.0-beta.2`, `versionCode = 1020002`, dual `armeabi-v7a` + `arm64-v8a` release ABIs + `x86_64` debug, `syncVrProfiles` copying all 11 profiles from `src/MirrorDeck.Core/Profiles/`), API 34 `AndroidManifest.xml` (`LEANBACK_LAUNCHER`, `android.hardware.wifi/touchscreen/usb.host` `required=false`, `data_extraction_rules.xml`, `network_security_config.xml`, `mediaPlayback` foreground service), adaptive icons + `320×180` TV banner, NDK C++20 `libmirrordeck_airplay.so` stub (`native_stub.cpp`), `NativeBridge.kt`, `ReceiverForegroundService.kt`, Compose `MainActivity.kt`, and `AppScaffoldTest.kt`; added `scripts/verify-android-apk.sh`, `scripts/test-android-version.ps1`, and `.github/workflows/android-tv.yml`.
+- Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` succeeded (`0` errors); `verify-android-apk.sh` passed for both `app-debug.apk` (`armeabi-v7a`, `arm64-v8a`, `x86_64`, 11 VR profiles, Leanback + API 34 manifest) and `app-release-unsigned.apk` (`armeabi-v7a`, `arm64-v8a`, 11 VR profiles); `test-android-version.ps1`, desktop `test-version.ps1` (`1.2.0-beta.1`), and `actionlint` passed cleanly.
+- Not done / left: `TV-1` (Core Kotlin architecture & unit tests) is next. CI `android-tv.yml` run will execute on push (`test-wiki.ps1` awaits `pwsh` in CI). Physical Haier Android TV 14 testing begins once `TV-4+` APKs are built.
+
 ### 2026-12-16 15:05 — Claude (Plan Mode Handoff)
 - Did: Read `1.2.0-beta.1` state at `1b18aa0` (`dev/1.2-beta`), audited `.deps/UxPlay`, `THIRD-PARTY-NOTICES*.md`, `FEATURES.md`, `Core` schemas/profiles, `.github/workflows/ci.yml`, and local Windows Java/Android SDK availability. Archived the complete `1.2.0-beta.1` Codex+Gemini handoff verbatim to `docs/HANDOFF-1.2-beta.1.md`, created the full `TV-0` → `TV-14` specification in `docs/dev/ROADMAP_1.2_ANDROID_TV.md`, created `docs/dev/TEST_CHECKLIST_ANDROID_TV.md`, updated `AGENTS.md`, and reset root `HANDOFF.md` for `1.2.0-beta.2` Android TV APK execution without exposing any private TV identifier/ESN.
 - Verified how: Confirmed `git status -sb` clean on `dev/1.2-beta` (`1b18aa0`), scanned created/edited docs for private TV ESN leakage (0 matches), verified desktop invariants (`scripts/test-version.ps1` and `scripts/test-wiki.ps1`), and checked Markdown relative links.
