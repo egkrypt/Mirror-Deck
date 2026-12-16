@@ -73,7 +73,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14:** Phone/PC browser pairs via TV PIN, changes TV settings/password, imports/exports Theme & Layout JSON live, pushes an `.apk` to a TV-connected phone, and downloads TV screenshots/recordings.
 
 ### TV-9 — 10-Foot TV UI Shell & Access Control
-- [ ] **Automated / CI:** Compose UI & D-pad focus tests pass across all 6 destinations and theme/layout presets (`Default`, `Light`, `OLED Black`, `High Contrast`, `Midnight Blue`).
+- [x] **Automated / CI:** `TvUiModelAndThemeTest` (`2/2`) verifies all 5 built-in themes (`Default`, `Light`, `OLED Black`, `High Contrast`, `Midnight Blue`), 5% overscan constants (`48dp`/`27dp`), 6 destinations, `LayoutDocument` left/right/hidden sidebar placement, overlay priority (Approval > PIN > Dialogs), and live theme/layout switches without disrupting active receiver state (`2026-12-16`).
 - [ ] **Physical Haier TV 14:** Complete D-pad navigation using only the Haier TV remote (no dead focus traps, readable at 10-foot viewing distance, clean 5% overscan margins), **Approve / Remember / Deny / Block** modal, 4-digit PIN overlay, Fixed Password, and live theme/layout switching without restarting active AirPlay.
 
 ### TV-10 — Viewer Overlay, Screenshots, MP4 Recording & Clean Feed

@@ -3,101 +3,221 @@ package com.krypttechnologies.mirrordeck.tv
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.tv.material3.Button
-import androidx.tv.material3.ExperimentalTvMaterial3Api
-import androidx.tv.material3.MaterialTheme
-import androidx.tv.material3.Surface
-import androidx.tv.material3.SurfaceDefaults
-import androidx.tv.material3.Text
-import androidx.tv.material3.darkColorScheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import com.krypttechnologies.mirrordeck.tv.adb.AdbKeyManager
+import com.krypttechnologies.mirrordeck.tv.adb.AdbMdnsDiscovery
+import com.krypttechnologies.mirrordeck.tv.adb.AdbPairing
+import com.krypttechnologies.mirrordeck.tv.adb.AdbPairingResult
+import com.krypttechnologies.mirrordeck.tv.adb.AndroidSessionHistory
+import com.krypttechnologies.mirrordeck.tv.core.AppSettings
+import com.krypttechnologies.mirrordeck.tv.core.CustomizeStore
+import com.krypttechnologies.mirrordeck.tv.core.LayoutDocument
+import com.krypttechnologies.mirrordeck.tv.core.SettingsStore
+import com.krypttechnologies.mirrordeck.tv.core.ThemeDocument
+import com.krypttechnologies.mirrordeck.tv.core.TrustStore
+import com.krypttechnologies.mirrordeck.tv.core.VrProfileCatalog
+import com.krypttechnologies.mirrordeck.tv.media.KeepAwakeController
+import com.krypttechnologies.mirrordeck.tv.network.NetworkMonitor
+import com.krypttechnologies.mirrordeck.tv.scrcpy.VrEyeMode
+import com.krypttechnologies.mirrordeck.tv.ui.TvAppShell
+import com.krypttechnologies.mirrordeck.tv.ui.TvDestination
+import com.krypttechnologies.mirrordeck.tv.ui.TvShellActions
+import com.krypttechnologies.mirrordeck.tv.ui.TvShellNavigator
+import com.krypttechnologies.mirrordeck.tv.ui.TvUiState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private lateinit var networkMonitor: NetworkMonitor
+    private lateinit var adbDiscovery: AdbMdnsDiscovery
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            MirrorDeckTvScaffoldScreen()
-        }
-    }
-}
 
-@OptIn(ExperimentalTvMaterial3Api::class)
-@Composable
-fun MirrorDeckTvScaffoldScreen() {
-    val tvColors = darkColorScheme(
-        primary = Color(0xFF93C5FD),
-        onPrimary = Color(0xFF0E1118),
-        surface = Color(0xFF151A26),
-        onSurface = Color(0xFFF8FAFC),
-        background = Color(0xFF0E1118),
-        onBackground = Color(0xFFF8FAFC)
-    )
-    MaterialTheme(colorScheme = tvColors) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color(0xFF0E1118))
-                .padding(horizontal = 48.dp, vertical = 27.dp),
-            contentAlignment = Alignment.CenterStart
+        val settingsStore = SettingsStore(filesDir)
+        val trustStore = TrustStore(filesDir)
+        val customizeStore = CustomizeStore(filesDir)
+        val historyStore = AndroidSessionHistory(filesDir)
+        val vrProfiles = VrProfileCatalog.loadFromAssets(assets)
+        networkMonitor = NetworkMonitor(this).also { it.start() }
+        adbDiscovery = AdbMdnsDiscovery(this).also { it.start() }
+
+        val initialSettings = settingsStore.load()
+        val initialTheme = customizeStore.resolveActiveTheme(initialSettings.activeThemeId).theme
+        val initialLayout = customizeStore.resolveActiveLayout(initialSettings.activeLayoutId).layout
+
+        if (initialSettings.airPlayEnabled || initialSettings.airPlayAudioOnlyEnabled ||
+            initialSettings.pcWebRtcEnabled || initialSettings.companionEnabled
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(
-                    text = "Mirror Deck for Android TV",
-                    fontSize = 36.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFFF8FAFC)
+            ReceiverController.startService(this)
+        }
+
+        setContent {
+            val rxState by ReceiverController.state.collectAsState()
+            val lanState by networkMonitor.state.collectAsState()
+            val pcBanner by ReceiverController.pcCastBanner.collectAsState()
+            val compBanner by ReceiverController.companionBanner.collectAsState()
+            val approval by ReceiverController.pendingApproval.collectAsState()
+            val pin by ReceiverController.displayedPin.collectAsState()
+            val nowPlaying by ReceiverController.nowPlaying.collectAsState()
+            val discoveredAdb by adbDiscovery.services.collectAsState()
+
+            var uiState by remember {
+                mutableStateOf(
+                    TvUiState(
+                        settings = initialSettings,
+                        activeTheme = initialTheme,
+                        activeLayout = initialLayout,
+                        vrProfiles = vrProfiles,
+                        selectedVrProfileId = vrProfiles.firstOrNull()?.id ?: "quest-3",
+                        history = historyStore.read(),
+                        trustedDevices = trustStore.getAll()
+                    )
                 )
-                Text(
-                    text = "Version ${NativeBridge.version()} · Native ABI: ${NativeBridge.abi()}",
-                    fontSize = 18.sp,
-                    color = Color(0xFF94A3B8)
-                )
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = SurfaceDefaults.colors(containerColor = Color(0xFF151A26))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "TV-0 Scaffold Ready",
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Color(0xFF93C5FD)
-                        )
-                        Text(
-                            text = "Engine modules (AirPlay 4K60, Android & VR Deck, Windows/PC → TV, Live Multi-Device Grid) are being built across TV-1 → TV-14.",
-                            fontSize = 15.sp,
-                            color = Color(0xFFCBD5E1)
-                        )
+            }
+
+            val merged = uiState.copy(
+                receiverState = rxState,
+                lanState = lanState,
+                pcCastBanner = pcBanner,
+                companionBanner = compBanner,
+                pendingApproval = approval,
+                displayedPin = pin,
+                nowPlaying = nowPlaying,
+                discoveredAdb = discoveredAdb
+            )
+            KeepAwakeController.updateWindowFlag(
+                this@MainActivity,
+                hasActiveSession = rxState is ReceiverLifecycleState.Connected,
+                keepAwakeSetting = merged.settings.keepAwake
+            )
+
+            val actions = remember {
+                object : TvShellActions {
+                    override fun onNavigate(dest: TvDestination) {
+                        uiState = TvShellNavigator.selectDestination(uiState, dest)
                     }
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = {}) {
-                        Text("Ready")
+
+                    override fun onUpdateSettings(next: AppSettings) {
+                        val normalized = next.normalized()
+                        settingsStore.save(normalized)
+                        uiState = uiState.copy(settings = normalized)
+                        ReceiverController.restartService(this@MainActivity)
+                    }
+
+                    override fun onSelectTheme(theme: ThemeDocument) {
+                        val nextSettings = uiState.settings.copy(activeThemeId = theme.id)
+                        settingsStore.save(nextSettings)
+                        uiState = TvShellNavigator.applyThemeLive(uiState, theme)
+                    }
+
+                    override fun onSelectLayout(layout: LayoutDocument) {
+                        val nextSettings = uiState.settings.copy(activeLayoutId = layout.id)
+                        settingsStore.save(nextSettings)
+                        uiState = TvShellNavigator.applyLayoutLive(uiState, layout)
+                    }
+
+                    override fun onResetCustomization() {
+                        val defTheme = customizeStore.resolveActiveTheme("default").theme
+                        val defLayout = customizeStore.resolveActiveLayout("default").layout
+                        val next = uiState.settings.copy(activeThemeId = defTheme.id, activeLayoutId = defLayout.id)
+                        settingsStore.save(next)
+                        uiState = uiState.copy(settings = next, activeTheme = defTheme, activeLayout = defLayout)
+                    }
+
+                    override fun onApprovalDecision(allow: Boolean, remember: Boolean) {
+                        ReceiverController.approveCurrent(allow, remember, trustStore)
+                        uiState = uiState.copy(trustedDevices = trustStore.getAll())
+                    }
+
+                    override fun onToggleAudioOnly(enabled: Boolean) {
+                        onUpdateSettings(uiState.settings.copy(airPlayAudioOnlyEnabled = enabled))
+                    }
+
+                    override fun onGenerateAdbQr() {
+                        uiState = uiState.copy(adbQrSession = AdbPairing.generateQrSession())
+                    }
+
+                    override fun onDismissAdbQr() {
+                        uiState = uiState.copy(adbQrSession = null)
+                    }
+
+                    override fun onStartAdbPair(host: String, port: Int, pinCode: String) {
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            val res = AdbPairing.pairOverNetwork(host, port, pinCode, AdbKeyManager(trustStore))
+                            val msg = when (res) {
+                                is AdbPairingResult.Success -> "Paired with ${res.peerGuidOrInfo}"
+                                is AdbPairingResult.Failed -> res.reason
+                            }
+                            uiState = uiState.copy(statusNotice = msg)
+                        }
+                    }
+
+                    override fun onSelectVrProfile(profileId: String) {
+                        uiState = uiState.copy(selectedVrProfileId = profileId)
+                    }
+
+                    override fun onSelectVrEye(eye: VrEyeMode) {
+                        uiState = uiState.copy(vrEyeMode = eye)
+                    }
+
+                    override fun onToggleAndroidShowMore() {
+                        uiState = uiState.copy(androidShowMore = !uiState.androidShowMore)
+                    }
+
+                    override fun onOpenWhatsNew(show: Boolean) {
+                        uiState = uiState.copy(showWhatsNew = show)
+                    }
+
+                    override fun onOpenFeaturesDrawer(show: Boolean) {
+                        uiState = uiState.copy(showFeaturesDrawer = show)
+                    }
+
+                    override fun onOpenAdbPinDialog(show: Boolean) {
+                        uiState = uiState.copy(showAdbPinDialog = show)
+                    }
+
+                    override fun onOpenFullscreenViewer(open: Boolean) {
+                        uiState = uiState.copy(fullscreenViewerOpen = open)
+                    }
+
+                    override fun onRemoveTrusted(deviceId: String) {
+                        trustStore.remove(deviceId)
+                        uiState = uiState.copy(trustedDevices = trustStore.getAll())
+                    }
+
+                    override fun onClearHistory() {
+                        historyStore.clear()
+                        uiState = uiState.copy(history = emptyList())
+                    }
+
+                    override fun onStartReceiver() {
+                        ReceiverController.startService(this@MainActivity)
+                    }
+
+                    override fun onStopReceiver() {
+                        ReceiverController.stopService(this@MainActivity)
                     }
                 }
             }
+
+            TvAppShell(
+                state = merged,
+                customThemes = customizeStore.listCustomThemes(),
+                customLayouts = customizeStore.listCustomLayouts(),
+                actions = actions
+            )
         }
+    }
+
+    override fun onDestroy() {
+        runCatching { adbDiscovery.stop() }
+        runCatching { networkMonitor.stop() }
+        super.onDestroy()
     }
 }

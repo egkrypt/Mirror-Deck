@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 17:20 by Antigravity
-Branch: dev/1.2-beta · Last commit: e147d06 feat(android-tv): implement TV-7 PC browser cast, Direct LAN stream, and experimental UVC capture (before this entry)
+Last updated: 2026-12-16 17:38 by Antigravity
+Branch: dev/1.2-beta · Last commit: a8b1d95 feat(android-tv): implement TV-8 Companion web bridge and LAN JSON API (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-9 — 10-foot Android TV Compose UI shell, live themes/layouts & Access Control overlays — NOT STARTED
-- Exact next step: Implement `ui/` (`TvThemeTokens.kt`, `TvNavigationModel.kt`, `TvAppShell.kt` with 5% overscan, 6 nav destinations, Approve/Deny/Block modal, PIN overlay, What's New & Features) and wire `MainActivity.kt` + `TvUiModelAndThemeTest.kt`, verify build/tests/lint/APK checks, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
+- Current task: TV-10 — Fullscreen viewer overlay, `PixelCopy` PNG screenshots, `MediaMuxer` MP4 recording, Clean Feed & shortcuts — NOT STARTED
+- Exact next step: Implement `viewer/` (`ViewerState.kt` with `AndroidKeyEventMapper`, `TvScreenshotCapturer.kt`, `TvMp4Recorder.kt` with `MonotonicPtsFilter` + `StorageSpaceGuard` 200 MiB guard) and `ui/FullscreenViewerScreen.kt`, wire into `TvAppShell.kt` & `MainActivity.kt`, add `ViewerToolsAndRecordingTest.kt`, verify build/tests/lint/APK checks, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -58,7 +58,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-6 | Native `scrcpy-server` 5.1 client (Android, 11 VR headsets, camera, control, keymap) | DONE (not tested on real device) | `scripts/build-android-native-deps.sh` & `app/build.gradle.kts` (`assets/scrcpy-server` SHA-256 verified), `HardwareVideoDecoder.kt` (AV1), `scrcpy/` (`ScrcpyLaunchConfig`, `ScrcpyProtocol`, `ScrcpyAudioDecoder`, `ScrcpyClientSession`), `ScrcpyProtocolAndConfigTest` (`3/3`) |
 | TV-7 | Windows/Linux/Browser PC → TV & experimental UVC capture | DONE (not tested on real device) | `pccast/` (`LocalTlsIdentity`, `WebSocketFrameCodec`, `LanSdpFilter`, `PcCastProtocol`, `PcBrowserCastServer` `:8765`, `DirectLanStreamServer` `:8764` `_mirrordeck-tv._tcp`), `assets/pccast/index.html` (WebCodecs screen+audio cast), `uvc/ExternalCaptureController.kt` (`LENS_FACING_EXTERNAL`), `PcCastAndProtocolTest` (`4/4`) |
 | TV-8 | Mirror Deck Companion Web Bridge & JSON API | DONE (not tested on real device) | `companion/` (`CompanionAuth`, `DefaultCompanionHostBridge`, `SafeMediaPathResolver`, `CompanionHttpServer` `:8766` `_mirrordeck-companion._tcp`), `assets/companion/index.html`, opt-in LAN lifecycle wired in `ReceiverForegroundService.kt`, `CompanionApiTest` (`1/1`) |
-| TV-9 | 10-foot Compose TV UI shell, themes/layouts & Access Control overlays | NOT STARTED | `ui/` (5% overscan, D-pad focus choreography, 6 nav destinations, Approve/Remember/Deny/Block modal, 4-digit PIN overlay, Fixed Password, What's New & Features) |
+| TV-9 | 10-foot Compose TV UI shell, themes/layouts & Access Control overlays | DONE (not tested on real device) | `ui/` (`TvThemeTokens.kt`, `TvNavigationModel.kt`, `TvAppShell.kt`), `MainActivity.kt`, `TvUiModelAndThemeTest` (`2/2`) |
 | TV-10 | Fullscreen viewer overlay, `PixelCopy` screenshots, `MediaMuxer` recording & Clean Feed | NOT STARTED | Viewer HUD, Rotate/Zoom/Fit/Fill/Stretch/1:1, `MediaStore` PNG & zero-reencode MP4 (`IS_PENDING` + `<200 MB` guard), Clean Feed chroma, hotkeys |
 | TV-11 | Live concurrent Multi-Device Video Grid on TV | NOT STARTED | Concurrent hardware `MediaCodec` tile grid (`Auto`, `1×2`, `2×2`, `Focus + Strip`), per-tile solo audio/rotate/record/disconnect, `maxSupportedInstances` guard |
 | TV-12 | TV Fix Connection diagnostics & opt-in GitHub update check | NOT STARTED | Ethernet/Wi-Fi/VPN/NSD+mDNS/Port/Codec/Battery-opt checks, redacted diagnostic QR/export, opt-in update check (default off) |
@@ -82,6 +82,11 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 17:38 — Antigravity
+- Did: Implemented **TV-9** 10-foot Jetpack Compose for TV UI shell: created `ui/TvThemeTokens.kt` (live `ThemeDocument` → Compose tokens, 5% overscan `48dp`/`27dp`, `QrCodeCard`), `ui/TvNavigationModel.kt` (6 destinations, `TvShellNavigator` left/right/hidden sidebar, strict overlay priority modal > PIN > dialogs, live theme/layout switching without receiver restart), and `ui/TvAppShell.kt` (Home toggles + Now Playing + QR connect, Android QR/6-digit/11 VR profiles + Show More, live Customize + WCAG check, Settings/About + What's New & Features drawer, Access Control modals); wired into `MainActivity.kt`; added `TvUiModelAndThemeTest.kt`.
+- Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` passed with zero warnings and zero lint errors (`41/41` JUnit 5 tests across 14 suites including `2/2` in `TvUiModelAndThemeTest`, `0` skipped); `verify-android-apk.sh` verified both debug & release APKs; `test-android-version.ps1` and `test-version.ps1` passed.
+- Not done / left: Live remote D-pad walk & 5% overscan visual verification on physical Haier Android TV 14 (`TEST_CHECKLIST_ANDROID_TV.md`). Next task is `TV-10` (Fullscreen viewer overlay, `PixelCopy` PNG, `MediaMuxer` MP4, Clean Feed & hotkeys).
+
 ### 2026-12-16 17:20 — Antigravity
 - Did: Implemented **TV-8** Mirror Deck Companion Web Bridge & JSON API: created `companion/CompanionAuth.kt` (6-digit TV PIN, 5-strike rate-limit lockout, 32-byte hex Bearer token checked via constant-time `MessageDigest.isEqual`), `companion/CompanionHostBridge.kt` (`DefaultCompanionHostBridge` + strict `SafeMediaPathResolver` blocking `..`, `/`, `\`, encoded traversal, & symlinks), `companion/CompanionHttpServer.kt` (`:8766` + NSD `_mirrordeck-companion._tcp`, routes for status, settings without password echo, trust/history, strict Theme/Layout/Keymap validation, safe media downloads, RFC 1918 ADB pair/clipboard/push), and `assets/companion/index.html`; wired opt-in lifecycle for `PcBrowserCastServer`, `DirectLanStreamServer`, and `CompanionHttpServer` into `ReceiverController` & `ReceiverForegroundService.kt`; added `CompanionApiTest.kt`. Phase T3 (`TV-7`–`TV-8`) is now complete!
 - Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` passed with zero warnings and zero lint errors (`39/39` JUnit 5 tests across 13 suites including `CompanionApiTest`, `0` skipped); `verify-android-apk.sh` verified both debug & release APKs; `test-android-version.ps1` and `test-version.ps1` passed.
