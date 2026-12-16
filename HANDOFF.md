@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 18:22 by Antigravity
-Branch: dev/1.2-beta · Last commit: c206d50 feat(android-tv): implement TV-11 live concurrent multi-device video grid on TV (before this entry)
+Last updated: 2026-12-16 18:35 by Antigravity
+Branch: dev/1.2-beta · Last commit: 293bb54 feat(android-tv): implement TV-12 Fix Connection diagnostics and opt-in GitHub update check (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-13 — Automated instrumentation smoke tests, APK audit & headless Android TV 14 emulator CI job — NOT STARTED
-- Exact next step: Add AndroidX `androidTestImplementation` runner (`libs.versions.toml` + `app/build.gradle.kts`), write `src/androidTest/.../AndroidTvEmulatorSmokeTest.kt` (verifying native OpenSSL/ALAC/UxPlay JNI, 11 VR profiles, `scrcpy-server` SHA-256, and API 34 `ReceiverForegroundService` start/stop), add the API 34 `android-tv-emulator-smoke` job to `.github/workflows/android-tv.yml`, run full Gradle + androidTest compile + lint + APK + `actionlint` checks, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
+- Current task: TV-14 — Docs, Wiki, Notices, Sideload Guide & tag-gated `v1.2.0-beta.2` APK-only release packaging (DO NOT tag/publish until owner Haier TV test passes!) — NOT STARTED
+- Exact next step: Create `docs/ANDROID_TV.md`, `docs/wiki/Android-TV.md` (register in `_Sidebar.md` & link from `Home.md`), `docs/releases/v1.2.0-beta.2.md`, `scripts/package-android-source.sh`; update `README.md`, `FEATURES.md`, `CHANGELOG.md`, `THIRD-PARTY-NOTICES.md`, `THIRD_PARTY_NOTICES_ANDROID.md`, and add tag-gated `release-android-tv` job to `.github/workflows/android-tv.yml`; stage preview APKs to `artifacts/1.2/android-tv/`; verify all tests/lint/APK/wiki/version/ESN-grep checks, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -62,7 +62,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-10 | Fullscreen viewer overlay, `PixelCopy` screenshots, `MediaMuxer` recording & Clean Feed | DONE (not tested on real device) | `viewer/` (`ViewerState.kt`, `TvScreenshotCapturer.kt`, `TvMp4Recorder.kt`), `ui/FullscreenViewerScreen.kt`, `ViewerToolsAndRecordingTest` (`3/3`) |
 | TV-11 | Live concurrent Multi-Device Video Grid on TV | DONE (not tested on real device) | `grid/MultiDeviceGridController.kt` (`GridCodecAdmissionGuard`, Solo/Mix audio focus), `ui/MultiDeviceGridScreen.kt`, `MainActivity.kt`, `MultiDeviceGridTest` (`2/2`) |
 | TV-12 | TV Fix Connection diagnostics & opt-in GitHub update check | DONE (not tested on real device) | `diagnostics/TvConnectionDiagnostics.kt` (8 bounded checks, redacted report, battery settings intent), `updates/GitHubUpdateChecker.kt` (SemVer + strict opt-in), `ui/FixConnectionScreen.kt`, `DiagnosticsAndUpdatesTest` (`2/2`) |
-| TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | NOT STARTED | Full `:app:testDebugUnitTest`, `:app:lintDebug`, native tests, `verify-android-apk.sh`, headless API 34 Android TV emulator CI job |
+| TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | DONE (not tested on real device) | `AndroidTvEmulatorSmokeTest.kt` (`androidTest`), `libs.versions.toml` + `app/build.gradle.kts`, `.github/workflows/android-tv.yml` (`android-tv-emulator-smoke` API 34 job, `actionlint` OK) |
 | TV-14 | Docs, Wiki, Notices & `v1.2.0-beta.2` APK-only release packaging | NOT STARTED | `docs/ANDROID_TV.md`, `docs/wiki/Android-TV.md` (`_Sidebar.md`), `README.md`, `FEATURES.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES_ANDROID.md`, `docs/releases/v1.2.0-beta.2.md` (requires owner Haier TV validation!) |
 
 ## Decisions (what, why, source)
@@ -82,6 +82,11 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 18:35 — Antigravity
+- Did: Implemented **TV-13** instrumentation smoke tests & API 34 Android TV emulator CI job: added AndroidX `test.runner:1.6.2` + `test.ext:junit:1.2.1` to `libs.versions.toml` & `app/build.gradle.kts`, wrote `src/androidTest/.../AndroidTvEmulatorSmokeTest.kt` (verifying native library load, ALAC handle, OpenSSL X.509 cert gen, all 11 VR profiles, `scrcpy-server` SHA-256, and API 34 `ReceiverForegroundService` start/stop + diagnostics redaction), and added the headless API 34 `android-tv-emulator-smoke` job to `.github/workflows/android-tv.yml`.
+- Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug :app:assembleRelease` passed (`48/48` JUnit 5 tests across 17 suites, `androidTest` compiled cleanly, `0` lint errors, all 3 NDK ABIs compiled); `verify-android-apk.sh` passed for both debug and release APKs; `actionlint`, `test-android-version.ps1`, and desktop `test-version.ps1` passed. Headless API 34 emulator execution triggers on push in GitHub Actions `.github/workflows/android-tv.yml`.
+- Not done / left: Confirm GitHub Actions `android-tv-emulator-smoke` job completes green on `ubuntu-latest` after push. Next task is `TV-14` (Docs, Wiki, Notices, Sideload Guide & tag-gated `v1.2.0-beta.2` release workflow prep).
+
 ### 2026-12-16 18:22 — Antigravity
 - Did: Implemented **TV-12** TV Fix Connection diagnostics & opt-in GitHub update check: created `diagnostics/TvConnectionDiagnostics.kt` (all 8 bounded checks: LAN RFC 1918 interface, VPN guard, NSD/mDNS + MulticastLock, ports 7000/8764/8765/8766, H.264/HEVC/AV1/AAC-ELD codecs, Android 14 battery optimization with safe Settings deep-link, AP isolation guidance, ABI & version; plus `AppLog.sanitize` redacted report builder), `updates/GitHubUpdateChecker.kt` (`SemVer` 2.0 comparator + strict opt-in gate making zero network calls when disabled), `ui/FixConnectionScreen.kt`, wired into `TvAppShell.kt` & `MainActivity.kt`, and added `DiagnosticsAndUpdatesTest.kt`. Phase T4 (`TV-9`–`TV-12`) is now complete!
 - Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` passed with zero warnings and zero lint errors (`48/48` JUnit 5 tests across 17 suites including `2/2` in `DiagnosticsAndUpdatesTest`, `0` skipped); `verify-android-apk.sh` verified both debug & release APKs; `test-android-version.ps1` and `test-version.ps1` passed.

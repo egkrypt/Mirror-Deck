@@ -89,7 +89,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14:** Fix Connection accurately reflects Ethernet/Wi-Fi, NSD/mDNS toggle, codec caps, and Android 14 battery optimization deep-link on Haier TV; exported report contains zero private identifiers; opt-in update check fetches latest GitHub release only after consent.
 
 ### TV-13 — Android TV 14 Emulator CI Smoke & Audit
-- [ ] **Automated / CI:** `.github/workflows/android-tv.yml` passes full build, lint, native + JVM tests, APK ABI/manifest audit, and headless API 34 Android TV emulator install/launch/advertise/screenshot/stop smoke.
+- [x] **Automated / CI (local checks):** Full `:app:testDebugUnitTest` (`48/48`, 17 suites), `:app:compileDebugAndroidTestKotlin`, `:app:lintDebug` (`0` errors), dual-ABI APK verification (`verify-android-apk.sh` debug & release), and `.github/workflows/android-tv.yml` `actionlint` all pass locally; API 34 KVM `android-tv-emulator-smoke` CI job added and triggers on push (`2026-12-16`).
 
 ### TV-14 — Docs, Wiki & `v1.2.0-beta.2` APK-Only Release
 - [ ] **Automated / CI:** `docs/ANDROID_TV.md`, `docs/wiki/Android-TV.md`, `README.md`, `FEATURES.md`, `CHANGELOG.md`, `THIRD_PARTY_NOTICES_ANDROID.md`, `docs/releases/v1.2.0-beta.2.md`, `scripts/test-wiki.ps1`, `scripts/test-version.ps1`, `scripts/test-android-version.ps1`, and tagged release attestation pass.
