@@ -1,4 +1,5 @@
 import org.gradle.api.GradleException
+import java.security.MessageDigest
 
 plugins {
     alias(libs.plugins.android.application)
@@ -20,6 +21,30 @@ val syncVrProfiles by tasks.registering(Copy::class) {
         if (copied < 11) {
             throw GradleException("Expected at least 11 shared VR profiles from ${vrProfilesSourceDir.absolutePath}, found $copied")
         }
+    }
+}
+
+val syncScrcpyServer by tasks.registering {
+    val nativeStaged = rootProject.file("../../.deps/android-native/assets/scrcpy-server")
+    val winStaged = rootProject.file("../../.deps/scrcpy-win64-v5.1/scrcpy-server")
+    val destFile = generatedAssetsDir.map { it.file("scrcpy-server") }
+    outputs.file(destFile)
+    doLast {
+        val src = when {
+            nativeStaged.isFile -> nativeStaged
+            winStaged.isFile -> winStaged
+            else -> throw GradleException("scrcpy-server 5.1 not found. Run scripts/build-android-native-deps.sh first.")
+        }
+        val expectedSha256 = "7adb82c9634e015df3b34d7eef44a2a0fde4cd2a5d302a886e438e47f15c1739"
+        val bytes = src.readBytes()
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+        if (digest != expectedSha256) {
+            throw GradleException("scrcpy-server SHA-256 mismatch: expected $expectedSha256, got $digest at ${src.absolutePath}")
+        }
+        val out = destFile.get().asFile
+        out.parentFile.mkdirs()
+        out.writeBytes(bytes)
     }
 }
 
@@ -118,6 +143,7 @@ android {
 
 tasks.named("preBuild") {
     dependsOn(syncVrProfiles)
+    dependsOn(syncScrcpyServer)
 }
 
 dependencies {

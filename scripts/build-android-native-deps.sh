@@ -23,6 +23,10 @@ ALAC_SHA256="98635ece42fb1c3fceb75eaa4b5164d866e09f0195b3e7ec4085f1123c5e272f"
 UXPLAY_COMMIT="dcbeb072d537521037d9a3f99e9ce00cf0a93b71"
 UXPLAY_URL="https://github.com/FDH2/UxPlay.git"
 
+SCRCPY_SERVER_VERSION="5.1"
+SCRCPY_SERVER_URL="https://github.com/Genymobile/scrcpy/releases/download/v${SCRCPY_SERVER_VERSION}/scrcpy-server-v${SCRCPY_SERVER_VERSION}"
+SCRCPY_SERVER_SHA256="7adb82c9634e015df3b34d7eef44a2a0fde4cd2a5d302a886e438e47f15c1739"
+
 mkdir -p "$SRC_DIR" "$BUILD_DIR" "$INSTALL_DIR"
 
 resolve_ndk() {
@@ -173,5 +177,18 @@ build_openssl_abi() {
 for abi in "${ABIS[@]}"; do
   build_openssl_abi "$abi"
 done
+
+# 5. Pinned Genymobile scrcpy-server 5.1 asset (Apache-2.0)
+ASSETS_DIR="$NATIVE_DEPS/assets"
+SCRCPY_SERVER_DEST="$ASSETS_DIR/scrcpy-server"
+SCRCPY_LOCAL_CACHE="$REPO_ROOT/.deps/scrcpy-win64-v${SCRCPY_SERVER_VERSION}/scrcpy-server"
+mkdir -p "$ASSETS_DIR"
+if [[ -f "$SCRCPY_LOCAL_CACHE" ]]; then
+  actual_local="$(sha256sum "$SCRCPY_LOCAL_CACHE" | awk '{print $1}')"
+  if [[ "$actual_local" == "$SCRCPY_SERVER_SHA256" ]]; then
+    cp -f "$SCRCPY_LOCAL_CACHE" "$SCRCPY_SERVER_DEST"
+  fi
+fi
+fetch_verified "$SCRCPY_SERVER_URL" "$SCRCPY_SERVER_DEST" "$SCRCPY_SERVER_SHA256"
 
 echo "Android native dependencies staged cleanly under $NATIVE_DEPS"

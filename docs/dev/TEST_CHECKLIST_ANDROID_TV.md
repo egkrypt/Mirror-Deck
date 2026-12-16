@@ -60,7 +60,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14:** Android phone pairs via TV screen QR scan AND 6-digit PIN; USB OTG port connection prompts once and authorizes cleanly; connection history & opt-in auto-reconnect behave without reconnect loops.
 
 ### TV-6 — Native `scrcpy-server` 5.1 Client (Android + VR Deck)
-- [ ] **Automated / CI:** `scrcpy-server` SHA-256 verification (`7ADB82...C1739`), protocol header parsing, VR crop math, camera/virtual-display argument builders pass.
+- [x] **Automated / CI:** `ScrcpyProtocolAndConfigTest` (`3/3`) + APK check pass for `scrcpy-server` 5.1 SHA-256 verification (`7ADB82...C1739`), `PACKET_FLAG_SESSION` / `CONFIG` / `KEY_FRAME` demuxing, Opus `AOPUSHDR` parsing, VR Left/Right/Both crop + forced `control=false`, Camera Mode & Virtual Display argument builders, and `KeyMapTranslator` (`2026-12-16`).
 - [ ] **Physical Haier TV 14:** Android phone mirrors smoothly via `scrcpy-server` 5.1 on Haier TV with `--turn-screen-off`, `--stay-awake`, clipboard sync, `--new-display` + app launch, `--audio-dup` / `--audio-source=mic`, Camera Mode, and opt-in BT mouse/keyboard + Keymap control.
 - [ ] **Physical Haier TV 14 + VR Headset:** Meta Quest / Pico / Vive connects, auto-selects headset profile, switches `Left` / `Right` / `Both` eye crop cleanly, and displays headset battery %.
 

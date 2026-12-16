@@ -14,7 +14,8 @@ import kotlin.concurrent.withLock
 
 enum class VideoCodecKind(val mimeType: String) {
     H264("video/avc"),
-    HEVC("video/hevc")
+    HEVC("video/hevc"),
+    AV1("video/av01")
 }
 
 data class VideoStreamFormat(
@@ -55,14 +56,20 @@ object AnnexBNalInspector {
                 }
                 if (startLen > 0) {
                     val hdr = data[i + startLen].toInt() and 0xFF
-                    if (codec == VideoCodecKind.H264) {
-                        val nalType = hdr and 0x1F
-                        if (nalType == 7 || nalType == 8) hasConfig = true
-                        if (nalType == 5) hasKey = true
-                    } else {
-                        val nalType = (hdr ushr 1) and 0x3F
-                        if (nalType == 32 || nalType == 33 || nalType == 34) hasConfig = true
-                        if (nalType in 16..21) hasKey = true
+                    when (codec) {
+                        VideoCodecKind.H264 -> {
+                            val nalType = hdr and 0x1F
+                            if (nalType == 7 || nalType == 8) hasConfig = true
+                            if (nalType == 5) hasKey = true
+                        }
+                        VideoCodecKind.HEVC -> {
+                            val nalType = (hdr ushr 1) and 0x3F
+                            if (nalType == 32 || nalType == 33 || nalType == 34) hasConfig = true
+                            if (nalType in 16..21) hasKey = true
+                        }
+                        VideoCodecKind.AV1 -> {
+                            // AV1 OBU headers do not use Annex-B NALUs; config/keyframe flags come from stream metadata
+                        }
                     }
                     i += startLen
                     continue
@@ -199,16 +206,35 @@ class HardwareVideoDecoder {
     }
 
     fun submitPacket(isH265: Boolean, annexBData: ByteArray, ptsUs: Long) {
-        if (!running || annexBData.size < 4) return
-        val kind = if (isH265) VideoCodecKind.HEVC else VideoCodecKind.H264
-        val (isCfg, isKey) = AnnexBNalInspector.isConfigOrKeyFrame(kind, annexBData)
+        submitPacket(
+            codec = if (isH265) VideoCodecKind.HEVC else VideoCodecKind.H264,
+            data = annexBData,
+            ptsUs = ptsUs
+        )
+    }
+
+    fun submitPacket(
+        codec: VideoCodecKind,
+        data: ByteArray,
+        ptsUs: Long,
+        explicitConfig: Boolean? = null,
+        explicitKeyFrame: Boolean? = null
+    ) {
+        if (!running || data.isEmpty()) return
+        val (inferredCfg, inferredKey) = if (codec == VideoCodecKind.AV1 || data.size < 4) {
+            false to false
+        } else {
+            AnnexBNalInspector.isConfigOrKeyFrame(codec, data)
+        }
+        val isCfg = explicitConfig ?: inferredCfg
+        val isKey = explicitKeyFrame ?: inferredKey
         if (isCfg) {
             synchronized(surfaceGate) {
-                cachedCsd = annexBData.copyOf()
+                cachedCsd = data.copyOf()
             }
         }
-        tap?.onSample(kind, annexBData, ptsUs, isCfg, isKey)
-        queue.enqueue(EncodedVideoPacket(kind, annexBData, ptsUs, isCfg, isKey))
+        tap?.onSample(codec, data, ptsUs, isCfg, isKey)
+        queue.enqueue(EncodedVideoPacket(codec, data, ptsUs, isCfg, isKey))
     }
 
     private fun workerLoop() {

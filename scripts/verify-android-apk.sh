@@ -50,6 +50,7 @@ if [[ "$profile_count" -lt 11 ]]; then
 fi
 require_entry "assets/profiles/quest-3.json"
 require_entry "assets/profiles/pico-4.json"
+require_entry "assets/scrcpy-server"
 
 aapt2_bin=""
 if command -v aapt2 >/dev/null 2>&1; then
