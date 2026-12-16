@@ -19,6 +19,7 @@
 **/history.json
 **/player.json
 **/TestResults/
+src/MirrorDeck.AndroidTv/.kotlin/
 src/MirrorDeck.AndroidTv/.gradle/
 src/MirrorDeck.AndroidTv/build/
 src/MirrorDeck.AndroidTv/**/build/

@@ -77,6 +77,8 @@ android {
                     abiFilters += requestedAbi
                 } else {
                     abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+                    // API 34 TV emulator images on Intel runners are 32-bit.
+                    if (providers.gradleProperty("includeTvEmulator").orNull == "true") abiFilters += "x86"
                 }
             }
         }

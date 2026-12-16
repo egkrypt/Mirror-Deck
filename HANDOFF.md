@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 14:35 UTC by Antigravity
-Branch: dev/1.2-beta · Last commit: 081c745 feat(android-tv): implement TV-13 instrumentation smoke tests and API 34 emulator CI job (before this entry)
+Last updated: 2026-12-16 17:42 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 188c6d4 docs(android-tv): implement TV-14 sideload guide, wiki, release notes, and tag-gated release packaging (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-14 — Docs, Wiki, Notices, Sideload Guide & tag-gated `v1.2.0-beta.2` APK-only release packaging — **PARTIAL (all docs, source archive packaging, preview APKs & CI workflow verified; awaiting owner physical Haier Android TV 14 test & signing approval before tagging `v1.2.0-beta.2`)**
-- Exact next step: Sideload `artifacts/1.2/android-tv/MirrorDeck-1.2.0-beta.2-android-tv-debug-preview.apk` (or download CI artifact from `android-tv.yml`) onto the physical **Haier Android TV DVB (OS 14)** following `docs/ANDROID_TV.md`, run through the remaining physical device checks in `docs/dev/TEST_CHECKLIST_ANDROID_TV.md`, and once approved configure `ANDROID_KEYSTORE_*` secrets + create/push tag `v1.2.0-beta.2` so `release-android-tv` stages the signed draft pre-release.
+- Current task: TV-0 and TV-13 — hosted TV toolchain recovery — PARTIAL
+- Exact next step: Watch android-tv-build and android-tv-emulator-smoke on the pushed revision. Inspect the first failing step before promoting the TV tag. Audit the actual connection paths and update release claims.
 - Uncommitted or stashed work: none (staged preview artifacts under gitignored `artifacts/1.2/android-tv/`)
 
 ## Start here if you are taking over
@@ -49,7 +49,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 
 | ID | Task | Status | Notes / key files |
 |----|------|--------|-------------------|
-| TV-0 | Toolchain, Android TV scaffold & CI workflow | DONE (verified) | `src/MirrorDeck.AndroidTv/`, `scripts/setup-android-toolchain.ps1`, `scripts/verify-android-apk.sh`, `scripts/test-android-version.ps1`, `.github/workflows/android-tv.yml` |
+| TV-0 | Toolchain, Android TV scaffold & CI workflow | PARTIAL | Local build passed. GitHub SDK and ABI handling repaired, hosted run pending. |
 | TV-1 | Core Kotlin architecture, schemas & VR profiles | DONE (verified) | `core/` (`SessionManager`, `SettingsStore`, `SecureStorage`/`TrustStore`, `AppLog`, `Customization`, `VrProfileCatalog`, `MediaPaths`, `HotkeyRegistry`, `GridLayoutMath`) + 5 unit test suites (`15/15` passing) |
 | TV-2 | Native NDK deps (OpenSSL/libplist/ALAC/UxPlay) & JNI bridge | DONE (not tested on real device) | `scripts/build-android-native-deps.sh/.ps1`, `app/src/main/cpp/` (`CMakeLists.txt`, `socket_guard_android.cpp`, `android_key_bridge.cpp`, `airplay_bridge.cpp`, `alac_decoder_jni.cpp`, `airplay_jni.cpp`), `NativeBridge.kt`, `AirPlayNativeModels.kt`, `DnsSdTxtAndBridgeTest.kt`, `THIRD_PARTY_NOTICES_ANDROID.md` |
 | TV-3 | Android 14 discovery (`NsdManager`+`mdnsd`), LAN monitor & foreground service | DONE (not tested on real device) | `network/NetworkMonitor.kt`, `airplay/AirPlayDiscoveryPublisher.kt`, `ReceiverForegroundService.kt`, `BootReceiver`, `NetworkAndDiscoveryTest.kt` (`2/2`) |
@@ -62,8 +62,8 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-10 | Fullscreen viewer overlay, `PixelCopy` screenshots, `MediaMuxer` recording & Clean Feed | DONE (not tested on real device) | `viewer/` (`ViewerState.kt`, `TvScreenshotCapturer.kt`, `TvMp4Recorder.kt`), `ui/FullscreenViewerScreen.kt`, `ViewerToolsAndRecordingTest` (`3/3`) |
 | TV-11 | Live concurrent Multi-Device Video Grid on TV | DONE (not tested on real device) | `grid/MultiDeviceGridController.kt` (`GridCodecAdmissionGuard`, Solo/Mix audio focus), `ui/MultiDeviceGridScreen.kt`, `MainActivity.kt`, `MultiDeviceGridTest` (`2/2`) |
 | TV-12 | TV Fix Connection diagnostics & opt-in GitHub update check | DONE (not tested on real device) | `diagnostics/TvConnectionDiagnostics.kt` (8 bounded checks, redacted report, battery settings intent), `updates/GitHubUpdateChecker.kt` (SemVer + strict opt-in), `ui/FixConnectionScreen.kt`, `DiagnosticsAndUpdatesTest` (`2/2`) |
-| TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | DONE (not tested on real device) | `AndroidTvEmulatorSmokeTest.kt` (`androidTest`), `libs.versions.toml` + `app/build.gradle.kts`, `.github/workflows/android-tv.yml` (`android-tv-emulator-smoke` API 34 job, `actionlint` OK) |
-| TV-14 | Docs, Wiki, Notices & `v1.2.0-beta.2` APK-only release packaging | PARTIAL (docs, packaging & CI workflow verified; awaiting owner Haier TV 14 hardware gate) | `docs/ANDROID_TV.md`, `docs/wiki/Android-TV.md` (`_Sidebar.md`, `Home.md`), `README.md`, `FEATURES.md`, `CHANGELOG.md`, `THIRD-PARTY-NOTICES.md`, `docs/releases/v1.2.0-beta.2.md`, `scripts/package-android-source.sh`, `.github/workflows/android-tv.yml` (`release-android-tv` tag-gated job) |
+| TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | PARTIAL | Instrumentation APK builds locally. Verify API 34 x86 TV job on GitHub. |
+| TV-14 | Docs, Wiki, Notices & `v1.2.0-beta.2` APK-only release packaging | PARTIAL | Owner waived Haier test for the untested beta only. Sign, verify and publish after CI passes. |
 
 ## Decisions (what, why, source)
 - **Standalone native Kotlin + Compose for TV + NDK C++ engine (`src/MirrorDeck.AndroidTv/`):** Chosen over porting Avalonia/.NET to Android because Android TV requires zero-copy hardware `MediaCodec → SurfaceView` decoding for 4K60 AirPlay & concurrent Multi-Device Grid tiles, native 10-foot D-pad focus choreography (`androidx.tv`), compact universal APK size (~15–25 MB), and direct Android 14 `NsdManager`/`AudioTrack`/`MediaMuxer`/`PixelCopy`/`UsbManager`/Keystore APIs without touching the shipped desktop solution.
@@ -82,6 +82,11 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 17:42 Kuwait — Codex
+- Started by Codex on 188c6d4. TV-0 through TV-14 commits were present, tree clean, no stash. The owner's linked job 153475685834 and latest job 153504086428 both stopped at sdkmanager: command not found. TV-13 had never run on GitHub. TV-14 source script also needs Linux-path and scrcpy source checks.
+- Did: Added pinned SDK setup, selected the requested r27 NDK ahead of runner defaults, and made the emulator install both APKs produced by the same build. The official API 34 TV image for Intel hosts is x86, so only CI debug gets an extra ABI. Keep raw emulator logs private. See https://dl.google.com/android/repository/sys-img/android-tv/sys-img2-3.xml and https://github.com/android-actions/setup-android.
+- Verified: Existing local debug, release, instrumentation APK, tests, lint and APK audits, actionlint, both metadata scripts and Wiki validation. No TV test. Owner waived physical testing for this beta and approved publication only after automation passes. Use proper signing and preserve the signing identity for upgrades.
+
 ### 2026-12-16 14:35 UTC — Antigravity
 - Did: Completed local preparation & release automation for **TV-14**: created `docs/ANDROID_TV.md` (3 sideload methods, Haier Android TV 14 setup checklist, input quick-start, remote shortcuts), `docs/wiki/Android-TV.md` (linked in `docs/wiki/_Sidebar.md` and `docs/wiki/Home.md`), `docs/releases/v1.2.0-beta.2.md`, and `scripts/package-android-source.sh` (bundles `git archive` + pinned UxPlay/OpenSSL/libplist/ALAC/`scrcpy-server` + `LICENSE` + `THIRD_PARTY_NOTICES_ANDROID.md`, failing if any pinned archive is missing); updated `README.md`, `FEATURES.md`, `CHANGELOG.md` (preserving `## 1.2.0-beta.1`), and `THIRD-PARTY-NOTICES.md`; added tag-gated `release-android-tv` job to `.github/workflows/android-tv.yml` (signing via `apksigner`, `verify-android-apk.sh --release`, source ZIP + `SHA256SUMS.txt`, provenance attestation, draft pre-release + uploaded digest verification) and removed `paths:` from `push:` so tag pushes always trigger; staged preview APKs & source ZIP under gitignored `artifacts/1.2/android-tv/`.
 - Verified how: `.\gradlew.bat :app:testDebugUnitTest --rerun-tasks` (`48/48` JUnit 5 tests across 17 suites, `0` failures, `0` skipped) and `:app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug :app:assembleRelease` (`BUILD SUCCESSFUL`, `0` lint errors); `verify-android-apk.sh` passed on staged debug (`32,427,000` bytes) and unsigned release (`20,891,724` bytes) APKs; `package-android-source.sh` created `MirrorDeck-1.2.0-beta.2-android-source.zip` (`58,317,727` bytes, `508` entries verified); `test-version.ps1`, `test-android-version.ps1`, `actionlint`, wiki parity check (`39` pages, `63` links), and `git grep -ni NFANDROID` all passed; zero desktop `.NET` files touched.

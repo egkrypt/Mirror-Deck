@@ -25,7 +25,7 @@ class AndroidTvEmulatorSmokeTest {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue("NativeBridge failed to load", NativeBridge.isLoaded())
         assertEquals("1.2.0-beta.2", NativeBridge.version())
-        assertTrue(NativeBridge.abi() in setOf("x86_64", "arm64-v8a", "armeabi-v7a"))
+        assertTrue(NativeBridge.abi() in setOf("x86", "x86_64", "arm64-v8a", "armeabi-v7a"))
 
         // Verify Apple ALAC native decode lifecycle
         val alacHandle = NativeBridge.alacCreate(AirPlayAudioMath.K_ALAC_MAGIC_COOKIE)

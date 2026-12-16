@@ -6,6 +6,8 @@ Never mark a physical Haier TV checkbox `[x]` from an emulator run, mock, or CI 
 
 ---
 
+- 2026-12-16 17:42 Kuwait · TV-0/13. Both initial hosted jobs stopped before Gradle. Verified the baseline locally and added explicit Android tooling plus API 34 x86 TV test support. Await hosted evidence. Owner waived the physical gate for this beta only. No physical check was completed.
+
 ## First Session on Haier Android TV 14 (Owner Quick Acceptance Walk)
 
 Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 34), Build `UKNV.260408.001`, Kernel `5.15.180+`**.

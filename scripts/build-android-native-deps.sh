@@ -31,9 +31,9 @@ mkdir -p "$SRC_DIR" "$BUILD_DIR" "$INSTALL_DIR"
 
 resolve_ndk() {
   for candidate in \
-    "${ANDROID_NDK_ROOT:-}" \
-    "${ANDROID_NDK_HOME:-}" \
     "${ANDROID_HOME:-}/ndk/27.2.12479018" \
+    "${ANDROID_NDK_HOME:-}" \
+    "${ANDROID_NDK_ROOT:-}" \
     "$REPO_ROOT/.deps/android/sdk/ndk/27.2.12479018"; do
     if [[ -n "$candidate" && -d "$candidate/toolchains/llvm/prebuilt" ]]; then
       echo "$candidate"
@@ -137,6 +137,7 @@ build_openssl_abi() {
   case "$abi" in
     armeabi-v7a) target="android-arm" ;;
     arm64-v8a)   target="android-arm64" ;;
+    x86)         target="android-x86" ;;
     x86_64)      target="android-x86_64" ;;
     *)
       echo "Unsupported ABI: $abi" >&2
@@ -161,6 +162,7 @@ build_openssl_abi() {
     cd "$work/openssl-${OPENSSL_VERSION}"
     perl ./Configure "$target" \
       -D__ANDROID_API__=26 \
+      --libdir=lib \
       no-shared \
       no-tests \
       no-ui-console \

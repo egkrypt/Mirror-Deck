@@ -10,6 +10,7 @@ on:
       - 'src/MirrorDeck.Core/Profiles/**'
       - 'scripts/build-android-native-deps.sh'
       - 'scripts/verify-android-apk.sh'
+      - 'scripts/test-android-tv-emulator.sh'
       - 'scripts/package-android-source.sh'
       - 'scripts/test-android-version.ps1'
       - '.github/workflows/android-tv.yml'
@@ -45,20 +46,10 @@ jobs:
           ./scripts/test-android-version.ps1
           ./scripts/test-wiki.ps1
 
-      - name: Install Android SDK 34, NDK r27, and CMake
-        run: |
-          set -euo pipefail
-          sdkmanager --licenses >/dev/null <<'EOF' || true
-          y
-          y
-          y
-          y
-          y
-          y
-          y
-          y
-          EOF
-          yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1" >/dev/null
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 ndk;27.2.12479018 cmake;3.22.1'
 
       - name: Cache Android native deps
         uses: actions/cache@v4
@@ -68,7 +59,7 @@ jobs:
 
       - name: Stage & Cross-Compile Android Native Dependencies
         run: |
-          bash scripts/build-android-native-deps.sh
+          bash scripts/build-android-native-deps.sh armeabi-v7a arm64-v8a x86_64 x86
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -77,7 +68,7 @@ jobs:
         working-directory: src/MirrorDeck.AndroidTv
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug :app:assembleRelease
+          ./gradlew -PincludeTvEmulator=true :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:lintDebug :app:assembleDebug :app:assembleRelease
 
       - name: Verify Debug & Release APKs
         run: |
@@ -90,6 +81,8 @@ jobs:
           name: android-tv-apk-preview
           path: |
             src/MirrorDeck.AndroidTv/app/build/outputs/apk/debug/*.apk
+            src/MirrorDeck.AndroidTv/app/build/outputs/apk/androidTest/debug/*.apk
+            src/MirrorDeck.AndroidTv/app/build/test-results/testDebugUnitTest/*.xml
             src/MirrorDeck.AndroidTv/app/build/outputs/apk/release/*.apk
             src/MirrorDeck.AndroidTv/app/build/reports/lint-results-debug.html
           if-no-files-found: error
@@ -107,75 +100,40 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android NDK r27 & CMake
-        run: |
-          set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null || true
-          yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1" >/dev/null
-
-      - name: Cache Android native deps
-        uses: actions/cache@v4
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
         with:
-          path: .deps/android-native
-          key: android-native-ndk27-openssl3.6.5-${{ hashFiles('scripts/build-android-native-deps.sh') }}
+          packages: 'platform-tools emulator'
 
-      - name: Ensure x86_64 Native Deps Ready
-        run: bash scripts/build-android-native-deps.sh x86_64
+      - name: Enable KVM for the runner
+        run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Download Built APKs
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: android-tv-apk-preview
           path: downloaded-apks
 
-      - name: Run Android TV 14 (API 34) Emulator Smoke & Instrumentation
-        uses: reactivecircus/android-emulator-runner@v2
+      - name: Run Android TV 14 (API 34) emulator tests
+        uses: reactivecircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
         with:
           api-level: 34
           target: android-tv
-          arch: x86_64
+          arch: x86
           profile: tv_1080p
-          force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
-          script: |
-            set -euo pipefail
-            DEBUG_APK="$(find downloaded-apks -name 'app-debug.apk' | head -n 1)"
-            adb install -r "$DEBUG_APK"
-            (cd src/MirrorDeck.AndroidTv && ./gradlew :app:connectedDebugAndroidTest -PmirrordeckAbi=x86_64 --no-daemon)
-            adb logcat -c
-            adb shell am start -W -n com.krypttechnologies.mirrordeck.tv/.MainActivity
-            sleep 5
-            adb exec-out screencap -p > emulator-tv-home.png
-            test -s emulator-tv-home.png
-            adb logcat -d > logcat-tv-smoke.txt
-            if grep -Fq "FATAL EXCEPTION" logcat-tv-smoke.txt; then
-              echo "Detected FATAL EXCEPTION during Android TV smoke!" >&2
-              cat logcat-tv-smoke.txt >&2
-              exit 1
-            fi
-            if grep -Eiq "NFANDROID|mirrordeck_tv_master" logcat-tv-smoke.txt; then
-              echo "Detected unexpected sensitive token in logcat!" >&2
-              exit 1
-            fi
-            adb shell am force-stop com.krypttechnologies.mirrordeck.tv
+          script: bash scripts/test-android-tv-emulator.sh downloaded-apks
 
-      - name: Upload Emulator Smoke Artifacts
-        if: always()
+      - name: Upload TV home screenshot
         uses: actions/upload-artifact@v4
         with:
           name: android-tv-emulator-smoke
-          path: |
-            emulator-tv-home.png
-            logcat-tv-smoke.txt
-          if-no-files-found: warn
+          path: emulator-tv-home.png
+          if-no-files-found: error
 
   release-android-tv:
     needs: [android-tv-build, android-tv-emulator-smoke]
-    if: startsWith(github.ref, 'refs/tags/v1.2.0-beta.2')
+    if: github.repository == 'egkrypt/Mirror-Deck' && github.ref == 'refs/tags/v1.2.0-beta.2'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -185,6 +143,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Require Signing Secrets
         env:
@@ -201,11 +164,10 @@ jobs:
             fi
           done
 
-      - name: Install Android Build Tools & NDK r27
-        run: |
-          set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null || true
-          yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1" >/dev/null
+      - name: Set up Android command-line tools
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0 ndk;27.2.12479018 cmake;3.22.1'
 
       - name: Cache Android native deps
         uses: actions/cache@v4
