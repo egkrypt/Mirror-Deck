@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 17:42 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: 188c6d4 docs(android-tv): implement TV-14 sideload guide, wiki, release notes, and tag-gated release packaging (before this entry)
+Last updated: 2026-12-16 17:48 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: d5fb98d ci(android-tv): install SDK tools and run matched APKs on API 34 x86 TV (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-0 and TV-13 — hosted TV toolchain recovery — PARTIAL
-- Exact next step: Watch android-tv-build and android-tv-emulator-smoke on the pushed revision. Inspect the first failing step before promoting the TV tag. Audit the actual connection paths and update release claims.
+- Current task: TV-7/8 — PC and Companion listener safety — PARTIAL
+- Exact next step: In ReceiverForegroundService.syncLanServers remove the insecure TLS fallback and fixed direct PIN. Stop established sockets on shutdown. Continue staged CI verification.
 - Uncommitted or stashed work: none (staged preview artifacts under gitignored `artifacts/1.2/android-tv/`)
 
 ## Start here if you are taking over
@@ -52,7 +52,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-0 | Toolchain, Android TV scaffold & CI workflow | PARTIAL | Local build passed. GitHub SDK and ABI handling repaired, hosted run pending. |
 | TV-1 | Core Kotlin architecture, schemas & VR profiles | DONE (verified) | `core/` (`SessionManager`, `SettingsStore`, `SecureStorage`/`TrustStore`, `AppLog`, `Customization`, `VrProfileCatalog`, `MediaPaths`, `HotkeyRegistry`, `GridLayoutMath`) + 5 unit test suites (`15/15` passing) |
 | TV-2 | Native NDK deps (OpenSSL/libplist/ALAC/UxPlay) & JNI bridge | DONE (not tested on real device) | `scripts/build-android-native-deps.sh/.ps1`, `app/src/main/cpp/` (`CMakeLists.txt`, `socket_guard_android.cpp`, `android_key_bridge.cpp`, `airplay_bridge.cpp`, `alac_decoder_jni.cpp`, `airplay_jni.cpp`), `NativeBridge.kt`, `AirPlayNativeModels.kt`, `DnsSdTxtAndBridgeTest.kt`, `THIRD_PARTY_NOTICES_ANDROID.md` |
-| TV-3 | Android 14 discovery (`NsdManager`+`mdnsd`), LAN monitor & foreground service | DONE (not tested on real device) | `network/NetworkMonitor.kt`, `airplay/AirPlayDiscoveryPublisher.kt`, `ReceiverForegroundService.kt`, `BootReceiver`, `NetworkAndDiscoveryTest.kt` (`2/2`) |
+| TV-3 | Android 14 discovery (`NsdManager`+`mdnsd`), LAN monitor & foreground service | DONE (not tested on real device) | NetworkMonitor, ReceiverForegroundService and discovery changes verified in the local build. Physical network switches pending. |
 | TV-4 | Zero-copy 4K60 `HardwareVideoDecoder` & `AirPlayAudioEngine` + Audio-only | DONE (not tested on real device) | `media/DisplayCapabilityProbe.kt`, `media/HardwareVideoDecoder.kt`, `media/AirPlayAudioEngine.kt`, `media/KeepAwakeController.kt`, `ReceiverForegroundService.kt`, `MediaPipelineTest.kt` (`5/5`) |
 | TV-5 | Built-in ADB client (QR + 6-digit pairing, USB OTG, push/APK, history) | DONE (not tested on real device) | `core/QrCodeGenerator.kt` (ISO 18004 V4-M), `cpp/tls_crypto_jni.cpp` (OpenSSL TLSv1.3 + `SSL_export_keying_material` + X.509 self-signed), `adb/` (`AdbProtocol`, `AdbKeyManager`, `AdbSpake2`, `AdbPairing`, `AdbMdnsDiscovery`, `AdbUsbTransport`, `AdbClient`, `AndroidSessionHistory`), `AdbClientAndQrTest` (`6/6`) |
 | TV-6 | Native `scrcpy-server` 5.1 client (Android, 11 VR headsets, camera, control, keymap) | DONE (not tested on real device) | `scripts/build-android-native-deps.sh` & `app/build.gradle.kts` (`assets/scrcpy-server` SHA-256 verified), `HardwareVideoDecoder.kt` (AV1), `scrcpy/` (`ScrcpyLaunchConfig`, `ScrcpyProtocol`, `ScrcpyAudioDecoder`, `ScrcpyClientSession`), `ScrcpyProtocolAndConfigTest` (`3/3`) |
@@ -82,6 +82,10 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 17:48 Kuwait — Codex
+- Did: TV-2/3. Refused wildcard native socket binding. Serialized receiver start/stop on one worker, handled IP changes, private LAN loss and recovery, capped the two NSD registrations at one 10-second budget and cleaned up on startup failure. TV-0 CI now reaches native compilation. The repository's signing inputs had been absent. Created a dedicated Android signing identity, with a local encrypted backup under the ignored .deps/android/signing folder, and configured all four GitHub Actions secrets. Never print the passwords or commit this directory.
+- Verified: CI-matched debug, release and test APKs compiled locally with x86 included in the debug build. 49/49 tests, lint and both APK audits passed. New test covers invalid, disconnected, Wi-Fi and Ethernet inputs. No physical testing. Keeping the first hosted cache build running before pushing subsequent changes.
+
 ### 2026-12-16 17:42 Kuwait — Codex
 - Started by Codex on 188c6d4. TV-0 through TV-14 commits were present, tree clean, no stash. The owner's linked job 153475685834 and latest job 153504086428 both stopped at sdkmanager: command not found. TV-13 had never run on GitHub. TV-14 source script also needs Linux-path and scrcpy source checks.
 - Did: Added pinned SDK setup, selected the requested r27 NDK ahead of runner defaults, and made the emulator install both APKs produced by the same build. The official API 34 TV image for Intel hosts is x86, so only CI debug gets an extra ABI. Keep raw emulator logs private. See https://dl.google.com/android/repository/sys-img/android-tv/sys-img2-3.xml and https://github.com/android-actions/setup-android.

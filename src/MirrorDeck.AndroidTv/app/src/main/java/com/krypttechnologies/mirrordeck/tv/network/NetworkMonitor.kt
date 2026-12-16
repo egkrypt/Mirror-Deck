@@ -30,7 +30,10 @@ data class LanState(
     val isPrivateRfc1918: Boolean = false,
     val vpnActive: Boolean = false,
     val activeNetwork: Network? = null
-)
+) {
+    fun canReceive(): Boolean = connected && isPrivateRfc1918 &&
+        transport != LanTransport.NONE && NetworkClassifier.isPrivateRfc1918Ipv4(ipv4)
+}
 
 object NetworkClassifier {
     fun isPrivateRfc1918Ipv4(ip: String?): Boolean {
@@ -71,6 +74,10 @@ class NetworkMonitor(context: Context) {
 
         override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
             updateNetwork(network, networkCapabilities)
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: android.net.LinkProperties) {
+            updateNetwork(network, connectivityManager?.getNetworkCapabilities(network))
         }
 
         override fun onLost(network: Network) {

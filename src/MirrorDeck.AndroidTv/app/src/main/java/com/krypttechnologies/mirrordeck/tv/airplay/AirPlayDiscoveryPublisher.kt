@@ -73,9 +73,10 @@ class AirPlayDiscoveryPublisher(context: Context) {
         val raopAttrs = DiscoveryNaming.convertTxtForNsd(raopTxt)
         val raopName = DiscoveryNaming.buildRaopServiceName(hwAddrHex, displayName)
 
-        val apOk = registerServiceBlocking(mgr, displayName, "_airplay._tcp.", port, airplayAttrs, activeNetwork)
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        val apOk = registerServiceBlocking(deadline, mgr, displayName, "_airplay._tcp.", port, airplayAttrs, activeNetwork)
         val raopOk = if (apOk) {
-            registerServiceBlocking(mgr, raopName, "_raop._tcp.", port, raopAttrs, activeNetwork)
+            registerServiceBlocking(deadline, mgr, raopName, "_raop._tcp.", port, raopAttrs, activeNetwork)
         } else {
             false
         }
@@ -105,6 +106,7 @@ class AirPlayDiscoveryPublisher(context: Context) {
     }
 
     private fun registerServiceBlocking(
+        deadline: Long,
         mgr: NsdManager,
         serviceName: String,
         serviceType: String,
@@ -146,7 +148,7 @@ class AirPlayDiscoveryPublisher(context: Context) {
         }
         return runCatching {
             mgr.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
-            latch.await(10, TimeUnit.SECONDS) && succeeded
+            latch.await((deadline - System.nanoTime()).coerceAtLeast(0), TimeUnit.NANOSECONDS) && succeeded
         }.getOrDefault(false)
     }
 

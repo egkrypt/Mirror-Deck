@@ -54,7 +54,7 @@ import com.krypttechnologies.mirrordeck.tv.pccast.DirectLanStreamServer
 import com.krypttechnologies.mirrordeck.tv.pccast.LocalTlsIdentity
 import com.krypttechnologies.mirrordeck.tv.pccast.PcBrowserCastServer
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -172,7 +172,7 @@ class BootReceiver : BroadcastReceiver() {
 }
 
 class ReceiverForegroundService : Service() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val serviceScope = CoroutineScope(SupervisorJob() + receiverWorker)
     private lateinit var networkMonitor: NetworkMonitor
     private lateinit var discoveryPublisher: AirPlayDiscoveryPublisher
     private lateinit var settingsStore: SettingsStore
@@ -186,7 +186,8 @@ class ReceiverForegroundService : Service() {
     private var directLanServer: DirectLanStreamServer? = null
     private var companionServer: CompanionHttpServer? = null
     private var wakeLock: PowerManager.WakeLock? = null
-    private var lastStartedIp: String = ""
+    private var lastNetwork: LanState? = null
+    @Volatile private var accepting = false
 
     override fun onCreate() {
         super.onCreate()
@@ -198,6 +199,16 @@ class ReceiverForegroundService : Service() {
         sessionHistory = AndroidSessionHistory(filesDir)
         appLog = AppLog(filesDir)
 
+        serviceScope.launch { installKeyStorage() }
+        networkMonitor.start()
+        serviceScope.launch {
+            networkMonitor.state.collect { lan ->
+                if (accepting && lan != lastNetwork) reconcile()
+            }
+        }
+    }
+
+    private fun installKeyStorage() {
         NativeBridge.setKeyStorageBridge(object : KeyStorageBridge {
             override fun loadEd25519Key(keyId: String): ByteArray? {
                 val b64 = trustStore.getSecret("ed25519:$keyId") ?: return null
@@ -211,20 +222,6 @@ class ReceiverForegroundService : Service() {
             }
         })
 
-        networkMonitor.start()
-        serviceScope.launch {
-            networkMonitor.state.collect { lan ->
-                if (lan.connected && lan.ipv4 != lastStartedIp && (NativeBridge.isAirPlayRunning() || companionServer != null || pcCastServer != null)) {
-                    appLog.info("network", "lan_ip_changed", "action" to "restarting_receivers")
-                    val settings = settingsStore.load()
-                    if (NativeBridge.isAirPlayRunning()) {
-                        startAirPlayInternal(lan, settings)
-                    }
-                    stopLanServers()
-                    syncLanServers(lan, settings)
-                }
-            }
-        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -235,30 +232,56 @@ class ReceiverForegroundService : Service() {
 
         when (intent?.action) {
             ACTION_STOP_AIRPLAY -> {
-                stopAirPlayInternal()
-                stopSelf()
+                accepting = false
+                stopSelf(startId)
                 return START_NOT_STICKY
             }
 
             ACTION_START_AIRPLAY, ACTION_RESTART_AIRPLAY, null -> {
-                serviceScope.launch {
-                    val lan = networkMonitor.refreshNow()
-                    val settings = settingsStore.load()
-                    startAirPlayInternal(lan, settings)
-                    syncLanServers(lan, settings)
-                }
+                accepting = true
+                serviceScope.launch { reconcile() }
             }
         }
         return START_STICKY
     }
 
     override fun onDestroy() {
-        stopLanServers()
-        stopAirPlayInternal()
+        accepting = false
         networkMonitor.stop()
-        NativeBridge.setKeyStorageBridge(null)
-        serviceScope.cancel()
+        serviceScope.launch {
+            try {
+                stopAirPlayInternal()
+                NativeBridge.setKeyStorageBridge(null)
+            } finally {
+                serviceScope.cancel()
+            }
+        }
         super.onDestroy()
+    }
+
+    private fun reconcile() {
+        if (!accepting) return
+        val lan = networkMonitor.refreshNow()
+        try {
+            if (lan != lastNetwork) stopLanServers()
+            lastNetwork = lan
+            stopAirPlayInternalOnly()
+            if (!accepting) return
+            if (!lan.canReceive()) {
+                val reason = "Connect to a private Wi-Fi or Ethernet network."
+                ReceiverController.updateState(ReceiverLifecycleState.Error(reason))
+                promoteForeground(reason)
+                return
+            }
+            val settings = settingsStore.load()
+            startAirPlayInternal(lan, settings)
+            if (accepting && networkMonitor.state.value == lan) syncLanServers(lan, settings)
+        } catch (e: Exception) {
+            stopAirPlayInternal()
+            appLog.warn("receiver", "startup_failed", "type" to e.javaClass.simpleName)
+            ReceiverController.updateState(ReceiverLifecycleState.Error("Unable to start. Open Fix connection and retry."))
+            promoteForeground("Receiver stopped")
+        }
     }
 
     private fun startAirPlayInternal(lan: LanState, settings: AppSettings = settingsStore.load()) {
@@ -307,6 +330,7 @@ class ReceiverForegroundService : Service() {
         val callbacks = buildCallbacks(settings.airPlayAudioOnlyEnabled)
         val startResult = NativeBridge.startAirPlay(cfg, callbacks)
         if (!startResult.ok) {
+            stopAirPlayInternalOnly()
             val msg = startResult.errorMessage.ifBlank { "Native AirPlay receiver failed to start." }
             appLog.error("airplay", "start_failed", "reason" to msg)
             ReceiverController.updateState(ReceiverLifecycleState.Error(msg))
@@ -314,7 +338,6 @@ class ReceiverForegroundService : Service() {
             return
         }
 
-        lastStartedIp = lan.ipv4
         val discStatus = discoveryPublisher.start(
             backend = settings.discoveryBackend,
             displayName = settings.receiverName,
@@ -324,7 +347,12 @@ class ReceiverForegroundService : Service() {
             raopTxt = startResult.raopTxtBytes,
             activeNetwork = lan.activeNetwork
         )
+        if (!accepting || networkMonitor.state.value != lan) {
+            stopAirPlayInternalOnly()
+            return
+        }
         if (discStatus is DiscoveryStatus.Error) {
+            stopAirPlayInternalOnly()
             appLog.warn("discovery", "nsd_failed", "reason" to discStatus.reason)
             ReceiverController.updateState(ReceiverLifecycleState.Error(discStatus.reason))
             promoteForeground("Discovery failed")
@@ -360,7 +388,7 @@ class ReceiverForegroundService : Service() {
     }
 
     private fun syncLanServers(lan: LanState, settings: AppSettings) {
-        if (!lan.connected || !lan.isPrivateRfc1918) {
+        if (!lan.canReceive()) {
             stopLanServers()
             return
         }
@@ -437,13 +465,7 @@ class ReceiverForegroundService : Service() {
                         pcCastPin = pcCastServer?.activePin
                     )
                 },
-                onSettingsApplied = { updated ->
-                    serviceScope.launch {
-                        val curLan = networkMonitor.refreshNow()
-                        startAirPlayInternal(curLan, updated)
-                        syncLanServers(curLan, updated)
-                    }
-                },
+                onSettingsApplied = { serviceScope.launch { reconcile() } },
                 adbPairHandler = { host, port, code ->
                     val km = AdbKeyManager(trustStore)
                     when (val res = AdbPairing.pairOverNetwork(host, port, code, km)) {
@@ -492,6 +514,7 @@ class ReceiverForegroundService : Service() {
         directLanServer = null
 
         runCatching { companionServer?.close() }
+        companionAuth.revokeAll()
         companionServer = null
         ReceiverController.updateCompanionBanner(EndpointBannerState())
     }
@@ -567,6 +590,9 @@ class ReceiverForegroundService : Service() {
         }
 
         override fun onSessionEnded(deviceId: String, reason: Int) {
+            if (!accepting) return
+            ReceiverController.updateApproval(null)
+            ReceiverController.updatePin(null)
             sessionManager.endAll()
             releaseWakeLock()
             val s = settingsStore.load()
@@ -633,6 +659,10 @@ class ReceiverForegroundService : Service() {
     }
 
     companion object {
+        // A new service must wait for its predecessor to release the process-wide JNI receiver.
+        private val receiverWorker = java.util.concurrent.Executors.newSingleThreadExecutor { job ->
+            Thread(job, "MirrorDeck-Receiver").apply { isDaemon = true }
+        }.asCoroutineDispatcher()
         const val ACTION_START_AIRPLAY = "com.krypttechnologies.mirrordeck.tv.START_AIRPLAY"
         const val ACTION_RESTART_AIRPLAY = "com.krypttechnologies.mirrordeck.tv.RESTART_AIRPLAY"
         const val ACTION_STOP_AIRPLAY = "com.krypttechnologies.mirrordeck.tv.STOP_AIRPLAY"

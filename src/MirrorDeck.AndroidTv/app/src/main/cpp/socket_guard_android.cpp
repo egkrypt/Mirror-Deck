@@ -40,7 +40,8 @@ extern "C" int __wrap_netutils_init_socket(unsigned short* port, int use_ipv6, i
     }
 
     const auto policy = mirrordeck::android::get_socket_bind_policy();
-    if (use_ipv6 && !policy.explicit_ipv4.empty() && !policy.loopback_only) {
+    // The receiver must never fall back to listening on all interfaces.
+    if (!policy.loopback_only && (policy.explicit_ipv4.empty() || use_ipv6)) {
         return -1;
     }
 

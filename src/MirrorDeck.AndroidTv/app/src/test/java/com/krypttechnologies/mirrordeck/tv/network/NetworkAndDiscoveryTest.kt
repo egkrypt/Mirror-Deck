@@ -12,6 +12,18 @@ import org.junit.jupiter.api.Test
 class NetworkAndDiscoveryTest {
 
     @Test
+    fun `receiver fails closed on lost or invalid networks`() {
+        val ready = LanState(true, LanTransport.WIFI, "192.168.1.23", true)
+        assertTrue(ready.canReceive())
+        assertTrue(ready.copy(transport = LanTransport.ETHERNET).canReceive())
+        assertFalse(LanState().canReceive())
+        assertFalse(ready.copy(connected = false).canReceive())
+        assertFalse(ready.copy(ipv4 = "").canReceive())
+        assertFalse(ready.copy(ipv4 = "203.0.113.5").canReceive())
+        assertFalse(ready.copy(transport = LanTransport.NONE).canReceive())
+    }
+
+    @Test
     fun `classifies private RFC1918 IPv4 addresses and prefers Ethernet over Wi-Fi`() {
         assertTrue(NetworkClassifier.isPrivateRfc1918Ipv4("10.0.0.15"))
         assertTrue(NetworkClassifier.isPrivateRfc1918Ipv4("172.16.4.20"))
