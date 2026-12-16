@@ -65,3 +65,18 @@ Honest status key:
 | Linux x64 preview (Android & VR Deck) | Self-contained Avalonia client for Android & VR mirroring (`adb` / `scrcpy`) | Extract `MirrorDeck-*-linux-x64.tar.gz` or `.AppImage` / `.deb` | Experimental |
 | AirPlay HLS URL video casting | Native AirPlay non-mirror URL playback (deferred; UxPlay HLS relies on GStreamer) | See [airplay-video-hls.md](docs/dev/research/airplay-video-hls.md) | Deferred / Research |
 | Google Cast receiver / Secure FLAG_SECURE / PC audio→phone | Research spikes evaluating protocol, DRM/security, and Android API constraints | See `docs/dev/research/` | Deferred / Research |
+
+---
+
+## Android TV APK (`1.2.0-beta.2` Preview)
+
+| Capability | Details | Where to find it | Status |
+| --- | --- | --- | --- |
+| AirPlay on Android TV (`MediaCodec` 4K60 + Audio-Only) | Embedded UxPlay `1.74` + `NsdManager` / mDNS fallback; FairPlay & PIN pairing; `_raop._tcp` ALAC/PCM | **TV Home → AirPlay** | Beta (pending Haier TV check) |
+| Android Phone & VR Wireless / USB | In-app TLSv1.3 + Ed25519 SPAKE2 QR & 6-digit pairing, bundled `scrcpy-server` 5.1 (`H.264`/`HEVC`/`AV1` + audio), 11 VR presets | **TV Rail → Android & VR** | Beta (pending hardware check) |
+| PC Browser WebCast & Direct LAN | Chrome/Edge WebCodecs (`H.264`/`HEVC`) over local WSS (`:8765`, 4-digit PIN) + Direct `MDECK1` TLS TCP (`:8764`) | **TV Rail → Home** | Beta (pending hardware check) |
+| USB HDMI / UVC Capture | Direct USB capture dongle feed on TV USB host port | **TV Rail → Android & VR (Direct USB)** | Experimental |
+| Companion Web Remote UI | PIN-gated local browser control (`:8766`, `_mirrordeck-companion._tcp`) | **TV Settings → Companion** | Beta |
+| Multi-Device Grid on TV | Multi-tile layout with `Solo`/`Mix` audio focus and hardware decoder admission guard | **TV Rail → Multi-Grid** | Beta |
+| TV Screenshots, MP4 Recording & Clean Feed | `PixelCopy` PNG (`Pictures/Mirror Deck`), `MediaMuxer` MP4 (`Movies/Mirror Deck`, `200 MiB` floor), Clean Feed | **Fullscreen Viewer → OK / Menu** | Beta |
+| TV Fix Connection & Opt-In Updates | 8 bounded diagnostics, battery optimization deep-link, redacted report, opt-in GitHub check | **TV Rail → Fix Connection / Settings** | Beta |

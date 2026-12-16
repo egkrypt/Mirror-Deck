@@ -7,6 +7,7 @@ Choose what you want to share. These instructions cover the **development branch
 | iPhone, iPad or Mac | [[AirPlay on Windows|Mirroring-iPhone-iPad-AirPlay]] |
 | Android phone | [[USB|Mirroring-Android-USB]] or [[Wireless debugging|Android-Wireless-and-Pairing]] |
 | VR headset | Open **VR Deck** and follow the USB guide. Headset and audio support are experimental. |
+| Android TV (`1.2.0-beta.2`) | Standalone APK (`com.krypttechnologies.mirrordeck.tv`) for Android TV OS 14 (AirPlay, Android/VR QR, PC WebCast, Grid). See [[Android TV|Android-TV]]. |
 | HDMI output | On Windows connect a USB capture card, then select **HDMI capture**. A typical laptop HDMI socket is output only. |
 | Sharing to a call | [[Streaming with OBS|Streaming-with-OBS]] |
 

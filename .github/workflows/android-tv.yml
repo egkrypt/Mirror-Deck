@@ -3,13 +3,6 @@ name: MirrorDeck Android TV CI
 on:
   push:
     branches: [ main, dev/1.2-beta ]
-    paths:
-      - 'src/MirrorDeck.AndroidTv/**'
-      - 'src/MirrorDeck.Core/Profiles/**'
-      - 'scripts/build-android-native-deps.sh'
-      - 'scripts/verify-android-apk.sh'
-      - 'scripts/test-android-version.ps1'
-      - '.github/workflows/android-tv.yml'
     tags: [ 'v1.2.0-beta.2' ]
   pull_request:
     paths:
@@ -17,6 +10,7 @@ on:
       - 'src/MirrorDeck.Core/Profiles/**'
       - 'scripts/build-android-native-deps.sh'
       - 'scripts/verify-android-apk.sh'
+      - 'scripts/package-android-source.sh'
       - 'scripts/test-android-version.ps1'
       - '.github/workflows/android-tv.yml'
   workflow_dispatch:
@@ -178,3 +172,124 @@ jobs:
             emulator-tv-home.png
             logcat-tv-smoke.txt
           if-no-files-found: warn
+
+  release-android-tv:
+    needs: [android-tv-build, android-tv-emulator-smoke]
+    if: startsWith(github.ref, 'refs/tags/v1.2.0-beta.2')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Require Signing Secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for v in KEYSTORE_B64 KEYSTORE_PASS KEY_ALIAS KEY_PASS; do
+            if [[ -z "${!v:-}" ]]; then
+              echo "Missing required Android release signing secret for $v." >&2
+              exit 1
+            fi
+          done
+
+      - name: Install Android Build Tools & NDK r27
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          yes | sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" "ndk;27.2.12479018" "cmake;3.22.1" >/dev/null
+
+      - name: Cache Android native deps
+        uses: actions/cache@v4
+        with:
+          path: .deps/android-native
+          key: android-native-ndk27-openssl3.6.5-${{ hashFiles('scripts/build-android-native-deps.sh') }}
+
+      - name: Ensure Pinned Native Sources Present
+        run: bash scripts/build-android-native-deps.sh arm64-v8a
+
+      - name: Download Built APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: android-tv-apk-preview
+          path: release-stage
+
+      - name: Sign Universal Release APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-out
+          UNSIGNED_APK="$(find release-stage -name 'app-release-unsigned.apk' | head -n 1)"
+          if [[ -z "$UNSIGNED_APK" ]]; then
+            echo "Unsigned release APK not found in release-stage." >&2
+            exit 1
+          fi
+          KEYSTORE_FILE="$(mktemp)"
+          trap 'rm -f "$KEYSTORE_FILE"' EXIT
+          chmod 600 "$KEYSTORE_FILE"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_FILE"
+          APKSIGNER="$(command -v apksigner || echo "${ANDROID_HOME}/build-tools/34.0.0/apksigner")"
+          OUT_APK="release-out/MirrorDeck-${ANDROID_TV_VERSION}-android-tv-universal.apk"
+          "$APKSIGNER" sign \
+            --ks "$KEYSTORE_FILE" \
+            --ks-pass "env:KEYSTORE_PASS" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --key-pass "env:KEY_PASS" \
+            --out "$OUT_APK" \
+            "$UNSIGNED_APK"
+          "$APKSIGNER" verify --verbose --print-certs "$OUT_APK"
+          bash scripts/verify-android-apk.sh --release "$OUT_APK"
+
+      - name: Package Corresponding Android TV Source Archive & Checksums
+        run: |
+          set -euo pipefail
+          bash scripts/package-android-source.sh "${ANDROID_TV_VERSION}" release-out
+          (
+            cd release-out
+            sha256sum "MirrorDeck-${ANDROID_TV_VERSION}-android-tv-universal.apk" \
+                      "MirrorDeck-${ANDROID_TV_VERSION}-android-source.zip" > SHA256SUMS.txt
+            cat SHA256SUMS.txt
+          )
+
+      - name: Attest Build Provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release-out/MirrorDeck-${{ env.ANDROID_TV_VERSION }}-android-tv-universal.apk
+            release-out/MirrorDeck-${{ env.ANDROID_TV_VERSION }}-android-source.zip
+
+      - name: Create Draft Pre-Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release create "v${ANDROID_TV_VERSION}" \
+            --draft \
+            --prerelease \
+            --title "Mirror Deck ${ANDROID_TV_VERSION} (Android TV APK)" \
+            --notes-file "docs/releases/v${ANDROID_TV_VERSION}.md" \
+            "release-out/MirrorDeck-${ANDROID_TV_VERSION}-android-tv-universal.apk" \
+            "release-out/MirrorDeck-${ANDROID_TV_VERSION}-android-source.zip" \
+            "release-out/SHA256SUMS.txt"
+
+      - name: Verify Uploaded Release Asset Digests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          rm -rf verify-download
+          mkdir -p verify-download
+          gh release download "v${ANDROID_TV_VERSION}" -D verify-download
+          (cd verify-download && sha256sum -c SHA256SUMS.txt)

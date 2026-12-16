@@ -1,6 +1,6 @@
 # Mirror Deck third-party notices
 
-Mirror Deck remains licensed under [GNU GPL version 3](LICENSE). Keep the [native license inventory](THIRD_PARTY_NOTICES.md) alongside this file. For a published build, choose the matching `MirrorDeck-<version>-source.zip` on the [Releases page](https://github.com/egkrypt/Mirror-Deck/releases). The Windows inventory describes the receiver components. Linux builds use the desktop components and external tools described below.
+Mirror Deck remains licensed under [GNU GPL version 3](LICENSE). Keep the [native license inventory](THIRD_PARTY_NOTICES.md) alongside this file, and see the [Android TV third-party notices](THIRD_PARTY_NOTICES_ANDROID.md) for the Android TV APK native libraries and bundled `scrcpy-server`. For a published build, choose the matching `MirrorDeck-<version>-source.zip` (or `MirrorDeck-<version>-android-source.zip` for Android TV) on the [Releases page](https://github.com/egkrypt/Mirror-Deck/releases). The Windows inventory describes the receiver components. Linux builds use the desktop components and external tools described below.
 
 ## Desktop
 

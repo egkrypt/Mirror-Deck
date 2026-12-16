@@ -8,6 +8,7 @@
 - [[Mirroring iPhone & iPad (AirPlay)|Mirroring-iPhone-iPad-AirPlay]]
 - [[Mirroring Android (USB)|Mirroring-Android-USB]]
 - [[Android Wireless & Pairing|Android-Wireless-and-Pairing]]
+- [[Android TV|Android-TV]]
 - [[The Device Window|The-Device-Window]]
 - [[Tray & Taskbar Menu|Tray-and-Taskbar-Menu]]
 - [[Recording & Screenshots|Recording-and-Screenshots]]
