@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 16:12 by Antigravity
-Branch: dev/1.2-beta · Last commit: 442a241 feat(android-tv): implement TV-2 native NDK OpenSSL/libplist/ALAC/UxPlay JNI bridge (before this entry)
+Last updated: 2026-12-16 16:17 by Antigravity
+Branch: dev/1.2-beta · Last commit: d73c8cb feat(android-tv): implement TV-3 Android 14 discovery, LAN monitor, and foreground service (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-4 — Zero-copy 4K60 `HardwareVideoDecoder` & `AirPlayAudioEngine` + Audio-only — NOT STARTED
-- Exact next step: Implement `media/DisplayCapabilityProbe.kt`, `media/HardwareVideoDecoder.kt` (bounded queue, zero-copy `MediaCodec` -> `SurfaceView` `Surface`, `KEY_LOW_LATENCY`, Annex-B CSD flags, mid-stream resize/reconfigure, SW fallback, optional muxer tap), `media/AirPlayAudioEngine.kt` (`ct=1` LPCM, `ct=2` ALAC via `NativeBridge.alac*`, `ct=4` AAC-LC, `ct=8` AAC-ELD preferring `c2.android.aac.decoder`, adaptive playout buffer, dB volume, DMAP metadata + cover art for Audio-only AirPlay), `media/KeepAwakeController.kt`, wire video/audio/metadata callbacks into `ReceiverForegroundService.kt`, add `MediaPipelineTest.kt`, verify build/tests/lint/APK checks pass, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
+- Current task: TV-5 — Built-in ADB protocol client (QR + 6-digit wireless pairing, USB OTG host, file/APK push, history) — NOT STARTED
+- Exact next step: Implement `adb/` Kotlin + native OpenSSL JNI SPAKE2/TLSv1.3 pairing & RSA-2048 Keystore authentication (`_adb-tls-pairing._tcp` & `_adb-tls-connect._tcp` NSD discovery, `WIFI:T:ADB` ZXing QR generator, `UsbManager` USB OTG transport, shell/battery/clipboard/file-push/`pm install` utilities, `SessionHistory` + opt-in auto-reconnect) plus unit tests, verify build/tests/lint/APK checks, update `HANDOFF.md` & `TEST_CHECKLIST_ANDROID_TV.md`, commit, and push.
 - Uncommitted or stashed work: none
 
 ## Start here if you are taking over
@@ -53,7 +53,7 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-1 | Core Kotlin architecture, schemas & VR profiles | DONE (verified) | `core/` (`SessionManager`, `SettingsStore`, `SecureStorage`/`TrustStore`, `AppLog`, `Customization`, `VrProfileCatalog`, `MediaPaths`, `HotkeyRegistry`, `GridLayoutMath`) + 5 unit test suites (`15/15` passing) |
 | TV-2 | Native NDK deps (OpenSSL/libplist/ALAC/UxPlay) & JNI bridge | DONE (not tested on real device) | `scripts/build-android-native-deps.sh/.ps1`, `app/src/main/cpp/` (`CMakeLists.txt`, `socket_guard_android.cpp`, `android_key_bridge.cpp`, `airplay_bridge.cpp`, `alac_decoder_jni.cpp`, `airplay_jni.cpp`), `NativeBridge.kt`, `AirPlayNativeModels.kt`, `DnsSdTxtAndBridgeTest.kt`, `THIRD_PARTY_NOTICES_ANDROID.md` |
 | TV-3 | Android 14 discovery (`NsdManager`+`mdnsd`), LAN monitor & foreground service | DONE (not tested on real device) | `network/NetworkMonitor.kt`, `airplay/AirPlayDiscoveryPublisher.kt`, `ReceiverForegroundService.kt`, `BootReceiver`, `NetworkAndDiscoveryTest.kt` (`2/2`) |
-| TV-4 | Zero-copy 4K60 `HardwareVideoDecoder` & `AirPlayAudioEngine` + Audio-only | NOT STARTED | `DisplayCapabilityProbe`, `HardwareVideoDecoder`, `AirPlayAudioEngine` (LPCM/ALAC/AAC-LC/AAC-ELD), `AudioOnlyNowPlaying`, `KeepAwakeController` |
+| TV-4 | Zero-copy 4K60 `HardwareVideoDecoder` & `AirPlayAudioEngine` + Audio-only | DONE (not tested on real device) | `media/DisplayCapabilityProbe.kt`, `media/HardwareVideoDecoder.kt`, `media/AirPlayAudioEngine.kt`, `media/KeepAwakeController.kt`, `ReceiverForegroundService.kt`, `MediaPipelineTest.kt` (`5/5`) |
 | TV-5 | Built-in ADB client (QR + 6-digit pairing, USB OTG, push/APK, history) | NOT STARTED | `adb/` (OpenSSL SPAKE2/TLSv1.3, Keystore RSA key, `WIFI:T:ADB` QR, `UsbManager`, shell/battery/push/install, `SessionHistory`, opt-in auto-reconnect) |
 | TV-6 | Native `scrcpy-server` 5.1 client (Android, 11 VR headsets, camera, control, keymap) | NOT STARTED | `scrcpy/` (SHA-256 verified server push, video/audio/control sockets, VR eye crop + battery, TurnScreenOff, StayAwake, Clipboard, VirtualDisplay, LaunchApp, CameraMode, Control & KeyMap) |
 | TV-7 | Windows/Linux/Browser PC → TV & experimental UVC capture | NOT STARTED | LAN WebRTC HTTPS/WSS (`:8765`), Direct LAN Stream (`_mirrordeck-tv._tcp`), Camera2 `LENS_FACING_EXTERNAL` USB HDMI/UVC probe |
@@ -83,6 +83,11 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 16:17 — Antigravity
+- Did: Implemented **TV-4** zero-copy 4K60 video & multi-codec AirPlay audio pipeline: `media/DisplayCapabilityProbe.kt` (Display.Mode + `MediaCodecList` H.264/HEVC/AV1/instance-cap probe & 4K60 clamping math), `media/HardwareVideoDecoder.kt` (keyframe-preserving bounded queue, zero-copy `MediaCodec` -> `SurfaceView` `Surface`, `KEY_LOW_LATENCY`, Annex-B CSD tracking, mid-stream resize/codec switch, SW fallback, muxer sample tap), `media/AirPlayAudioEngine.kt` (LPCM, native ALAC via `NativeBridge.alac*`, AAC-LC, AAC-ELD preferring `c2.android.aac.decoder`, adaptive playout buffer, dB volume, DMAP metadata + cover art for Audio-only AirPlay, PCM tap), `media/KeepAwakeController.kt`, wired into `ReceiverForegroundService.kt` + `ReceiverController`, and `MediaPipelineTest.kt`. Phase T1 (`TV-2`–`TV-4`, Native AirPlay 4K60 Engine) is now implemented!
+- Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` passed (`25/25` JUnit 5 tests across 9 suites, `0` skipped, `0` lint errors); `verify-android-apk.sh` verified both debug & release APKs; `test-android-version.ps1` and `test-version.ps1` passed cleanly.
+- Not done / left: Live AirPlay 4K60 & Audio-only physical TV test (`TEST_CHECKLIST_ANDROID_TV.md`). Next task is `TV-5` (Phase T2: ADB Client + `scrcpy-server` 5.1 on TV).
+
 ### 2026-12-16 16:12 — Antigravity
 - Did: Implemented **TV-3** Android 14 networking, discovery, and foreground service: `network/NetworkMonitor.kt` (`TRANSPORT_ETHERNET` + `TRANSPORT_WIFI` + VPN detection, preferring Ethernet & RFC 1918 IPv4), `airplay/AirPlayDiscoveryPublisher.kt` (`NsdManager` API 33+ `setNetwork()` primary with 10s registration timeout + `WifiManager.MulticastLock` / native `mdnsd` fallback), full `ReceiverForegroundService.kt` + `ReceiverController` (wiring Keystore Ed25519 bridge, `AccessPolicy` approval/block/trusted-keys, partial WakeLock, API 34 `mediaPlayback` notification with Stop action) + `BootReceiver` (declared in `AndroidManifest.xml`, off by default), and `NetworkAndDiscoveryTest.kt`.
 - Verified how: `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug` passed (`20/20` JUnit 5 tests across 8 suites, `0` skipped, `0` lint errors); `verify-android-apk.sh` verified the debug APK.

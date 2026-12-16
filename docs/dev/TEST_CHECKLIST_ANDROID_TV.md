@@ -52,7 +52,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14:** iPhone/iPad discovers TV over **Wi-Fi** AND over **Ethernet** in ≤ 10 s; live rename updates advertised name immediately; `Built-in mDNS` fallback tested if OEM NSD drops `_raop._tcp`.
 
 ### TV-4 — Zero-Copy 4K60 Video & Audio Engine
-- [ ] **Automated / CI:** H.264/HEVC replay through JNI → `HardwareVideoDecoder`, `AirPlayAudioEngine` extradata/dB volume tests pass.
+- [ ] **Automated / CI:** Kotlin pipeline unit tests (`MediaPipelineTest`: `5/5` dB volume, ALAC/AAC-ELD extradata, Annex-B NAL config/IDR inspection, keyframe-preserving backpressure queue, 4K60 profile clamping, DMAP metadata parser) passed (`2026-12-16`); real `MediaCodec` + `AudioTrack` emulator/device playback runs in `TV-13` / hardware check.
 - [ ] **Physical Haier TV 14:** iPhone/iPad/Mac 1080p/4K60 AirPlay mirroring runs smoothly (`MediaCodec` hardware decode), rotates portrait↔landscape without disconnect, handles `ALAC` (`ct=2`) + `AAC-ELD` (`ct=8`) + `LPCM` (`ct=1`) with synced audio, keeps screen awake during active mirroring, and shows Now Playing art/metadata in **Audio-only AirPlay** mode.
 
 ### TV-5 — Built-in ADB Protocol Client on TV

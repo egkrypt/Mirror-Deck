@@ -31,6 +31,12 @@ import com.krypttechnologies.mirrordeck.tv.core.SessionKind
 import com.krypttechnologies.mirrordeck.tv.core.SessionManager
 import com.krypttechnologies.mirrordeck.tv.core.SettingsStore
 import com.krypttechnologies.mirrordeck.tv.core.TrustStore
+import com.krypttechnologies.mirrordeck.tv.media.AirPlayAudioEngine
+import com.krypttechnologies.mirrordeck.tv.media.DisplayCapabilityProbe
+import com.krypttechnologies.mirrordeck.tv.media.HardwareVideoDecoder
+import com.krypttechnologies.mirrordeck.tv.media.NowPlayingState
+import com.krypttechnologies.mirrordeck.tv.media.VideoCodecKind
+import com.krypttechnologies.mirrordeck.tv.media.VideoDecoderStats
 import com.krypttechnologies.mirrordeck.tv.network.LanState
 import com.krypttechnologies.mirrordeck.tv.network.NetworkMonitor
 import kotlinx.coroutines.CoroutineScope
@@ -65,6 +71,12 @@ object ReceiverController {
 
     private val _displayedPin = MutableStateFlow<String?>(null)
     val displayedPin: StateFlow<String?> = _displayedPin.asStateFlow()
+
+    val videoDecoder = HardwareVideoDecoder()
+    val audioEngine = AirPlayAudioEngine()
+
+    val videoStats: StateFlow<VideoDecoderStats> get() = videoDecoder.stats
+    val nowPlaying: StateFlow<NowPlayingState> get() = audioEngine.nowPlaying
 
     internal fun updateState(next: ReceiverLifecycleState) {
         _state.value = next
@@ -216,14 +228,20 @@ class ReceiverForegroundService : Service() {
             else -> 3
         }
         val fixedPw = trustStore.getSecret("airplay_fixed_password").orEmpty()
+        val displayProfile = DisplayCapabilityProbe.buildAdvertisedProfile(this, settings)
+        ReceiverController.videoDecoder.setLowLatency(settings.lowLatency)
+        ReceiverController.audioEngine.setTargetBufferMs(settings.airPlayAudioBufferMs)
+        ReceiverController.videoDecoder.start()
+        ReceiverController.audioEngine.start()
+
         val cfg = AirPlayNativeConfig(
             deviceName = settings.receiverName,
             explicitIpv4 = lan.ipv4,
             fixedPassword = fixedPw,
-            maxWidth = settings.maxWidth,
-            maxHeight = settings.maxHeight,
-            maxFps = settings.maxFps,
-            allowH265 = settings.allowH265,
+            maxWidth = displayProfile.width,
+            maxHeight = displayProfile.height,
+            maxFps = displayProfile.fps,
+            allowH265 = displayProfile.allowH265,
             allowMirroring = allowMirror,
             allowAudioOnly = allowAudio,
             pinMode = pinInt,
@@ -277,6 +295,8 @@ class ReceiverForegroundService : Service() {
     private fun stopAirPlayInternal() {
         discoveryPublisher.stop()
         NativeBridge.stopAirPlay()
+        ReceiverController.videoDecoder.stop()
+        ReceiverController.audioEngine.stop()
         sessionManager.endAll()
         releaseWakeLock()
         ReceiverController.updateApproval(null)
@@ -285,16 +305,29 @@ class ReceiverForegroundService : Service() {
     }
 
     private fun buildCallbacks(audioOnly: Boolean): AirPlayNativeCallbacks = object : AirPlayNativeCallbacks {
-        override fun onVideoPacket(isH265: Boolean, nalCount: Int, data: ByteArray, ntpLocal: Long, ntpRemote: Long) {}
-        override fun onVideoCodecAndSize(codec: Int, srcWidth: Int, srcHeight: Int, displayWidth: Int, displayHeight: Int): Int = 0
+        override fun onVideoPacket(isH265: Boolean, nalCount: Int, data: ByteArray, ntpLocal: Long, ntpRemote: Long) {
+            val ptsUs = if (ntpLocal > 0L) ntpLocal / 1000L else System.nanoTime() / 1000L
+            ReceiverController.videoDecoder.submitPacket(isH265, data, ptsUs)
+        }
+
+        override fun onVideoCodecAndSize(codec: Int, srcWidth: Int, srcHeight: Int, displayWidth: Int, displayHeight: Int): Int {
+            val kind = if (codec == 2) VideoCodecKind.HEVC else VideoCodecKind.H264
+            ReceiverController.videoDecoder.setStreamFormat(kind, srcWidth, srcHeight)
+            return 0
+        }
+
         override fun onVideoPause() {}
         override fun onVideoResume() {}
-        override fun onVideoFlush() {}
-        override fun onAudioPacket(ct: Int, data: ByteArray, ntpLocal: Long, ntpRemote: Long, rtpTime: Long, seqNum: Int) {}
-        override fun onAudioFlush() {}
-        override fun onAudioVolumeDb(volumeDb: Float) {}
-        override fun onAudioMetadata(data: ByteArray) {}
-        override fun onAudioCoverArt(data: ByteArray) {}
+        override fun onVideoFlush() = ReceiverController.videoDecoder.flush()
+        override fun onAudioPacket(ct: Int, data: ByteArray, ntpLocal: Long, ntpRemote: Long, rtpTime: Long, seqNum: Int) {
+            val ptsUs = if (ntpLocal > 0L) ntpLocal / 1000L else System.nanoTime() / 1000L
+            ReceiverController.audioEngine.pushPacket(ct, data, ptsUs)
+        }
+
+        override fun onAudioFlush() = ReceiverController.audioEngine.flush()
+        override fun onAudioVolumeDb(volumeDb: Float) = ReceiverController.audioEngine.setClientVolumeDb(volumeDb)
+        override fun onAudioMetadata(data: ByteArray) = ReceiverController.audioEngine.updateMetadata(data)
+        override fun onAudioCoverArt(data: ByteArray) = ReceiverController.audioEngine.updateCoverArt(data)
 
         override fun onClientRequest(deviceId: String, model: String, name: String) {
             val s = settingsStore.load()
