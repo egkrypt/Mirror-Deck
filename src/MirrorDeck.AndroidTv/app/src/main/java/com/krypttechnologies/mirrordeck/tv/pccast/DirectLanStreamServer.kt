@@ -29,6 +29,7 @@ class DirectLanStreamServer(
     private val accessEvaluator: (deviceId: String, deviceName: String) -> Boolean = { _, _ -> true },
     private val pinLimiter: PinAttemptLimiter = PinAttemptLimiter()
 ) : Closeable {
+    private val clients = com.krypttechnologies.mirrordeck.tv.network.LanClients()
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
     private var nsdManager: NsdManager? = null
@@ -51,9 +52,7 @@ class DirectLanStreamServer(
         thread(isDaemon = true, name = "MirrorDeck-DirectLanAccept") {
             while (running.get()) {
                 val client = runCatching { srv.accept() }.getOrNull() ?: break
-                thread(isDaemon = true, name = "MirrorDeck-DirectLanClient") {
-                    handleClient(client)
-                }
+                clients.serve(client, "MirrorDeck-DirectLanClient", { running.get() && serverSocket === srv }, ::handleClient)
             }
         }
         return srv.localPort
@@ -150,6 +149,7 @@ class DirectLanStreamServer(
         regListener?.let { l -> runCatching { nsdManager?.unregisterService(l) } }
         regListener = null
         runCatching { serverSocket?.close() }
+        clients.closeAll()
         serverSocket = null
     }
 

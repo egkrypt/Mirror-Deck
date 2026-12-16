@@ -96,7 +96,8 @@ class DecoderPcCastSink(
     }
 
     override fun close() {
-        videoDecoder.stop()
+        // The shared decoder belongs to the receiver service. Disconnecting a browser
+        // must leave it available to AirPlay.
         synchronized(gate) {
             track?.let {
                 runCatching { it.pause() }
@@ -114,6 +115,7 @@ class PcBrowserCastServer(
     private val accessEvaluator: (deviceId: String, deviceName: String) -> Boolean = { _, _ -> true },
     private val pinLimiter: PinAttemptLimiter = PinAttemptLimiter()
 ) : Closeable {
+    private val clients = com.krypttechnologies.mirrordeck.tv.network.LanClients()
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
     private var acceptThread: Thread? = null
@@ -142,9 +144,7 @@ class PcBrowserCastServer(
         acceptThread = thread(isDaemon = true, name = "MirrorDeck-PcCastAccept") {
             while (running.get()) {
                 val client = runCatching { srv.accept() }.getOrNull() ?: break
-                thread(isDaemon = true, name = "MirrorDeck-PcCastClient") {
-                    handleClient(client)
-                }
+                clients.serve(client, "MirrorDeck-PcCastClient", { running.get() && serverSocket === srv }, ::handleClient)
             }
         }
         return srv.localPort
@@ -259,6 +259,7 @@ class PcBrowserCastServer(
     override fun close() {
         running.set(false)
         runCatching { serverSocket?.close() }
+        clients.closeAll()
         serverSocket = null
         acceptThread = null
     }
@@ -269,7 +270,7 @@ class PcBrowserCastServer(
         const val DEFAULT_PORT = 8765
         private const val MAX_HEADER_BYTES = 16 * 1024
 
-        fun generateFourDigitPin(): String = "%04d".format(SecureRandom().nextInt(10_000))
+        fun generateFourDigitPin(): String = "%04d".format(java.util.Locale.ROOT, SecureRandom().nextInt(10_000))
 
         internal fun dispatchMediaFrame(sink: PcCastMediaSink, pkt: PcCastProtocol.MediaFrame) {
             when (pkt.type) {

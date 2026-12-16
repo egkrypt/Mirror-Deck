@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 17:48 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: d5fb98d ci(android-tv): install SDK tools and run matched APKs on API 34 x86 TV (before this entry)
+Last updated: 2026-12-16 17:51 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 9323fef fix(android-tv): stop receivers on LAN loss and serialize native restarts (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-7/8 — PC and Companion listener safety — PARTIAL
-- Exact next step: In ReceiverForegroundService.syncLanServers remove the insecure TLS fallback and fixed direct PIN. Stop established sockets on shutdown. Continue staged CI verification.
+- Current task: TV-9 — viewer launch and honest feature status — PARTIAL
+- Exact next step: Check incoming AirPlay viewer transitions, Android session wiring and user-visible feature descriptions. Verify hosted workflow and fix failures first.
 - Uncommitted or stashed work: none (staged preview artifacts under gitignored `artifacts/1.2/android-tv/`)
 
 ## Start here if you are taking over
@@ -56,8 +56,8 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 | TV-4 | Zero-copy 4K60 `HardwareVideoDecoder` & `AirPlayAudioEngine` + Audio-only | DONE (not tested on real device) | `media/DisplayCapabilityProbe.kt`, `media/HardwareVideoDecoder.kt`, `media/AirPlayAudioEngine.kt`, `media/KeepAwakeController.kt`, `ReceiverForegroundService.kt`, `MediaPipelineTest.kt` (`5/5`) |
 | TV-5 | Built-in ADB client (QR + 6-digit pairing, USB OTG, push/APK, history) | DONE (not tested on real device) | `core/QrCodeGenerator.kt` (ISO 18004 V4-M), `cpp/tls_crypto_jni.cpp` (OpenSSL TLSv1.3 + `SSL_export_keying_material` + X.509 self-signed), `adb/` (`AdbProtocol`, `AdbKeyManager`, `AdbSpake2`, `AdbPairing`, `AdbMdnsDiscovery`, `AdbUsbTransport`, `AdbClient`, `AndroidSessionHistory`), `AdbClientAndQrTest` (`6/6`) |
 | TV-6 | Native `scrcpy-server` 5.1 client (Android, 11 VR headsets, camera, control, keymap) | DONE (not tested on real device) | `scripts/build-android-native-deps.sh` & `app/build.gradle.kts` (`assets/scrcpy-server` SHA-256 verified), `HardwareVideoDecoder.kt` (AV1), `scrcpy/` (`ScrcpyLaunchConfig`, `ScrcpyProtocol`, `ScrcpyAudioDecoder`, `ScrcpyClientSession`), `ScrcpyProtocolAndConfigTest` (`3/3`) |
-| TV-7 | Windows/Linux/Browser PC → TV & experimental UVC capture | DONE (not tested on real device) | `pccast/` (`LocalTlsIdentity`, `WebSocketFrameCodec`, `LanSdpFilter`, `PcCastProtocol`, `PcBrowserCastServer` `:8765`, `DirectLanStreamServer` `:8764` `_mirrordeck-tv._tcp`), `assets/pccast/index.html` (WebCodecs screen+audio cast), `uvc/ExternalCaptureController.kt` (`LENS_FACING_EXTERNAL`), `PcCastAndProtocolTest` (`4/4`) |
-| TV-8 | Mirror Deck Companion Web Bridge & JSON API | DONE (not tested on real device) | `companion/` (`CompanionAuth`, `DefaultCompanionHostBridge`, `SafeMediaPathResolver`, `CompanionHttpServer` `:8766` `_mirrordeck-companion._tcp`), `assets/companion/index.html`, opt-in LAN lifecycle wired in `ReceiverForegroundService.kt`, `CompanionApiTest` (`1/1`) |
+| TV-7 | Windows/Linux/Browser PC → TV & experimental UVC capture | PARTIAL | TLS and client lifecycle hardened. Browser uses WebCodecs. Direct requires browser PIN. UVC controller lacks a launch path. |
+| TV-8 | Mirror Deck Companion Web Bridge & JSON API | PARTIAL | HTTP on trusted LAN only. Confirm Companion media and ADB actions on device. No file push/clipboard claim. |
 | TV-9 | 10-foot Compose TV UI shell, themes/layouts & Access Control overlays | DONE (not tested on real device) | `ui/` (`TvThemeTokens.kt`, `TvNavigationModel.kt`, `TvAppShell.kt`), `MainActivity.kt`, `TvUiModelAndThemeTest` (`2/2`) |
 | TV-10 | Fullscreen viewer overlay, `PixelCopy` screenshots, `MediaMuxer` recording & Clean Feed | DONE (not tested on real device) | `viewer/` (`ViewerState.kt`, `TvScreenshotCapturer.kt`, `TvMp4Recorder.kt`), `ui/FullscreenViewerScreen.kt`, `ViewerToolsAndRecordingTest` (`3/3`) |
 | TV-11 | Live concurrent Multi-Device Video Grid on TV | DONE (not tested on real device) | `grid/MultiDeviceGridController.kt` (`GridCodecAdmissionGuard`, Solo/Mix audio focus), `ui/MultiDeviceGridScreen.kt`, `MainActivity.kt`, `MultiDeviceGridTest` (`2/2`) |
@@ -82,6 +82,10 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - **Release Gate:** Physical validation on the owner's **Haier Android TV DVB (OS 14)** following [docs/dev/TEST_CHECKLIST_ANDROID_TV.md](docs/dev/TEST_CHECKLIST_ANDROID_TV.md) before any tag/release promotion.
 
 ## Session log (newest first)
+### 2026-12-16 17:51 Kuwait — Codex
+- Did: TV-7/8 repaired insecure PC fallback. Require a TLS identity for PC listener startup, require the live browser session PIN for Direct LAN and remove the constant fallback. Limit live client workers, scope listeners to private addresses, close accepted sockets during shutdown, rotate Companion PIN on restart and revoke tokens on disable. The optional Companion remains HTTP. Keep it off outside a trusted LAN.
+- Verified: 50/50 local tests across 18 suites, release, debug and instrumentation APK builds, Android lint and package audits passed. New loopback test verifies connection limits and closing already accepted sockets. No real PC, phone or TV validation. The TLS and network commits are local until the initial hosted Android job has saved its native dependency cache.
+
 ### 2026-12-16 17:48 Kuwait — Codex
 - Did: TV-2/3. Refused wildcard native socket binding. Serialized receiver start/stop on one worker, handled IP changes, private LAN loss and recovery, capped the two NSD registrations at one 10-second budget and cleaned up on startup failure. TV-0 CI now reaches native compilation. The repository's signing inputs had been absent. Created a dedicated Android signing identity, with a local encrypted backup under the ignored .deps/android/signing folder, and configured all four GitHub Actions secrets. Never print the passwords or commit this directory.
 - Verified: CI-matched debug, release and test APKs compiled locally with x86 included in the debug build. 49/49 tests, lint and both APK audits passed. New test covers invalid, disconnected, Wi-Fi and Ethernet inputs. No physical testing. Keeping the first hosted cache build running before pushing subsequent changes.

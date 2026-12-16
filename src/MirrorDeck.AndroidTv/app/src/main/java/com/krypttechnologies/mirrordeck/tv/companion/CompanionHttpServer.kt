@@ -59,6 +59,7 @@ class CompanionHttpServer(
     private val bridge: CompanionHostBridge,
     private val indexHtmlProvider: () -> String
 ) : Closeable {
+    private val clients = com.krypttechnologies.mirrordeck.tv.network.LanClients()
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
     private var nsdManager: NsdManager? = null
@@ -85,9 +86,7 @@ class CompanionHttpServer(
         thread(isDaemon = true, name = "MirrorDeck-CompanionAccept") {
             while (running.get()) {
                 val client = runCatching { srv.accept() }.getOrNull() ?: break
-                thread(isDaemon = true, name = "MirrorDeck-CompanionClient") {
-                    handleConnection(client)
-                }
+                clients.serve(client, "MirrorDeck-CompanionClient", { running.get() && serverSocket === srv }, ::handleConnection)
             }
         }
         return srv.localPort
@@ -334,6 +333,7 @@ class CompanionHttpServer(
         regListener?.let { l -> runCatching { nsdManager?.unregisterService(l) } }
         regListener = null
         runCatching { serverSocket?.close() }
+        clients.closeAll()
         serverSocket = null
     }
 

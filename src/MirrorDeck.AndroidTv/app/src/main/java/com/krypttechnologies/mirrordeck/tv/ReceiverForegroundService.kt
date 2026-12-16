@@ -393,9 +393,13 @@ class ReceiverForegroundService : Service() {
             return
         }
 
+        if (settings.pcWebRtcEnabled || settings.pcLanStreamEnabled) ReceiverController.videoDecoder.start()
+
         // 1. PC Browser WebCodecs HTTPS/WSS Cast Server
         if (settings.pcWebRtcEnabled && pcCastServer == null) {
-            val tlsId = LocalTlsIdentity.loadOrCreate(trustStore, settings.receiverName)
+            val tlsId = checkNotNull(LocalTlsIdentity.loadOrCreate(trustStore, settings.receiverName)) {
+                "Unable to prepare PC casting TLS"
+            }
             val srv = PcBrowserCastServer(
                 indexHtmlProvider = {
                     runCatching { assets.open("pccast/index.html").bufferedReader().use { it.readText() } }
@@ -404,17 +408,16 @@ class ReceiverForegroundService : Service() {
                 sinkProvider = { DecoderPcCastSink(ReceiverController.videoDecoder) },
                 accessEvaluator = { devId, _ -> !trustStore.isBlocked(devId, ReceiverMode.PC_WEBRTC) }
             )
-            val sockFactory = tlsId?.buildSslServerSocketFactory() ?: LocalTlsIdentity.plainTestSocketFactory()
-            val scheme = if (tlsId != null) "https" else "http"
+            val sockFactory = tlsId.buildSslServerSocketFactory()
             runCatching { srv.start(lan.ipv4, PcBrowserCastServer.DEFAULT_PORT, sockFactory) }
                 .onSuccess { port ->
                     pcCastServer = srv
                     ReceiverController.updatePcCastBanner(
                         EndpointBannerState(
                             active = true,
-                            url = "$scheme://${lan.ipv4}:$port",
+                            url = "https://${lan.ipv4}:$port",
                             pin = srv.activePin,
-                            fingerprintSha256 = tlsId?.sha256Fingerprint.orEmpty()
+                            fingerprintSha256 = tlsId.sha256Fingerprint
                         )
                     )
                 }
@@ -429,19 +432,22 @@ class ReceiverForegroundService : Service() {
         }
 
         // 2. Direct LAN Stream Receiver (_mirrordeck-tv._tcp)
-        if (settings.pcLanStreamEnabled && directLanServer == null) {
-            val tlsId = LocalTlsIdentity.loadOrCreate(trustStore, settings.receiverName)
+        val browser = pcCastServer
+        if (settings.pcLanStreamEnabled && browser != null && directLanServer == null) {
+            val tlsId = checkNotNull(LocalTlsIdentity.loadOrCreate(trustStore, settings.receiverName)) {
+                "Unable to prepare PC casting TLS"
+            }
             val srv = DirectLanStreamServer(
                 context = this,
                 sinkProvider = { DecoderPcCastSink(ReceiverController.videoDecoder) },
-                expectedPinProvider = { pcCastServer?.activePin ?: trustStore.getSecret("pc_lan_pin") ?: "0000" },
+                expectedPinProvider = { browser.activePin },
                 accessEvaluator = { devId, _ -> !trustStore.isBlocked(devId, ReceiverMode.PC_LAN) }
             )
-            val sockFactory = tlsId?.buildSslServerSocketFactory() ?: LocalTlsIdentity.plainTestSocketFactory()
+            val sockFactory = tlsId.buildSslServerSocketFactory()
             runCatching { srv.start(lan.ipv4, DirectLanStreamServer.DEFAULT_PORT, settings.receiverName, lan.activeNetwork, sockFactory) }
                 .onSuccess { directLanServer = srv }
                 .onFailure { srv.close() }
-        } else if (!settings.pcLanStreamEnabled && directLanServer != null) {
+        } else if ((!settings.pcLanStreamEnabled || browser == null) && directLanServer != null) {
             directLanServer?.close()
             directLanServer = null
         }
@@ -474,6 +480,7 @@ class ReceiverForegroundService : Service() {
                     }
                 }
             )
+            companionAuth.regeneratePin()
             val srv = CompanionHttpServer(
                 context = this,
                 auth = companionAuth,
@@ -501,6 +508,7 @@ class ReceiverForegroundService : Service() {
         } else if (!settings.companionEnabled && companionServer != null) {
             companionServer?.close()
             companionServer = null
+            companionAuth.revokeAll()
             ReceiverController.updateCompanionBanner(EndpointBannerState())
         }
     }

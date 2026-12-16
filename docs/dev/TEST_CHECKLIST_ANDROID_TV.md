@@ -10,6 +10,8 @@ Never mark a physical Haier TV checkbox `[x]` from an emulator run, mock, or CI 
 
 - 2026-12-16 17:48 Kuwait · TV-2/3. Added private LAN loss and invalid address tests. CI-equivalent local build and 49/49 tests passed. Still check handoff between Ethernet and Wi-Fi on a real TV.
 
+- 2026-12-16 17:51 Kuwait · TV-7/8. 50 local unit tests passed, including the new open-client shutdown test. Verify reconnect, PC certificates, PIN renewal and disconnect on hardware.
+
 ## First Session on Haier Android TV 14 (Owner Quick Acceptance Walk)
 
 Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 34), Build `UKNV.260408.001`, Kernel `5.15.180+`**.

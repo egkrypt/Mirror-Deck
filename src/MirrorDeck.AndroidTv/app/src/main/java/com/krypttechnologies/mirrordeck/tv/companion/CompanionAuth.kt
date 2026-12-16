@@ -84,7 +84,7 @@ class CompanionAuth(
     }
 
     companion object {
-        fun generateSixDigitPin(): String = "%06d".format(SecureRandom().nextInt(1_000_000))
+        fun generateSixDigitPin(): String = "%06d".format(java.util.Locale.ROOT, SecureRandom().nextInt(1_000_000))
 
         private fun sha256Hex(value: String): String =
             MessageDigest.getInstance("SHA-256")
