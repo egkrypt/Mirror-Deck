@@ -48,7 +48,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Automated / CI:** Kotlin TXT parser & config unit tests (`DnsSdTxtAndBridgeTest`: `3/3`) passed; live JNI/ALAC/Keystore instrumentation execution awaits Android TV emulator / physical TV in `TV-13`.
 
 ### TV-3 — Android 14 Discovery, Networking & Foreground Service
-- [ ] **Automated / CI:** Unit & emulator tests verify `NsdManager` + `mdnsd`/`MulticastLock` fallback TXT records, RFC 1918 Ethernet+Wi-Fi filter, and API 34 `foregroundServiceType="mediaPlayback"` service start/stop without exception.
+- [ ] **Automated / CI:** JVM unit tests (`NetworkAndDiscoveryTest`: `2/2` RFC 1918 Ethernet+Wi-Fi filter, RAOP naming, boot-off guard) passed (`2026-12-16`); live `NsdManager` + API 34 `foregroundServiceType="mediaPlayback"` emulator verification runs in `TV-13`.
 - [ ] **Physical Haier TV 14:** iPhone/iPad discovers TV over **Wi-Fi** AND over **Ethernet** in ≤ 10 s; live rename updates advertised name immediately; `Built-in mDNS` fallback tested if OEM NSD drops `_raop._tcp`.
 
 ### TV-4 — Zero-Copy 4K60 Video & Audio Engine
