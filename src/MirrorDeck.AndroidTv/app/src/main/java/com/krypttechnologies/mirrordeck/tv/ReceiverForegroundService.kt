@@ -15,16 +15,26 @@ import android.util.Base64
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import com.krypttechnologies.mirrordeck.tv.adb.AdbKeyManager
+import com.krypttechnologies.mirrordeck.tv.adb.AdbPairing
+import com.krypttechnologies.mirrordeck.tv.adb.AdbPairingResult
+import com.krypttechnologies.mirrordeck.tv.adb.AndroidSessionHistory
 import com.krypttechnologies.mirrordeck.tv.airplay.AirPlayDiscoveryPublisher
 import com.krypttechnologies.mirrordeck.tv.airplay.AirPlayNativeCallbacks
 import com.krypttechnologies.mirrordeck.tv.airplay.AirPlayNativeConfig
 import com.krypttechnologies.mirrordeck.tv.airplay.DiscoveryStatus
 import com.krypttechnologies.mirrordeck.tv.airplay.KeyStorageBridge
+import com.krypttechnologies.mirrordeck.tv.companion.CompanionAuth
+import com.krypttechnologies.mirrordeck.tv.companion.CompanionHttpServer
+import com.krypttechnologies.mirrordeck.tv.companion.CompanionResult
+import com.krypttechnologies.mirrordeck.tv.companion.CompanionStatusDto
+import com.krypttechnologies.mirrordeck.tv.companion.DefaultCompanionHostBridge
 import com.krypttechnologies.mirrordeck.tv.core.AccessDecision
 import com.krypttechnologies.mirrordeck.tv.core.AccessPolicy
 import com.krypttechnologies.mirrordeck.tv.core.AirPlayPinMode
 import com.krypttechnologies.mirrordeck.tv.core.AppLog
 import com.krypttechnologies.mirrordeck.tv.core.AppSettings
+import com.krypttechnologies.mirrordeck.tv.core.CustomizeStore
 import com.krypttechnologies.mirrordeck.tv.core.DiscoveryBackend
 import com.krypttechnologies.mirrordeck.tv.core.ReceiverMode
 import com.krypttechnologies.mirrordeck.tv.core.SessionKind
@@ -39,6 +49,10 @@ import com.krypttechnologies.mirrordeck.tv.media.VideoCodecKind
 import com.krypttechnologies.mirrordeck.tv.media.VideoDecoderStats
 import com.krypttechnologies.mirrordeck.tv.network.LanState
 import com.krypttechnologies.mirrordeck.tv.network.NetworkMonitor
+import com.krypttechnologies.mirrordeck.tv.pccast.DecoderPcCastSink
+import com.krypttechnologies.mirrordeck.tv.pccast.DirectLanStreamServer
+import com.krypttechnologies.mirrordeck.tv.pccast.LocalTlsIdentity
+import com.krypttechnologies.mirrordeck.tv.pccast.PcBrowserCastServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,6 +76,13 @@ data class PendingApprovalRequest(
     val name: String
 )
 
+data class EndpointBannerState(
+    val active: Boolean = false,
+    val url: String = "",
+    val pin: String = "",
+    val fingerprintSha256: String = ""
+)
+
 object ReceiverController {
     private val _state = MutableStateFlow<ReceiverLifecycleState>(ReceiverLifecycleState.Off)
     val state: StateFlow<ReceiverLifecycleState> = _state.asStateFlow()
@@ -71,6 +92,12 @@ object ReceiverController {
 
     private val _displayedPin = MutableStateFlow<String?>(null)
     val displayedPin: StateFlow<String?> = _displayedPin.asStateFlow()
+
+    private val _pcCastBanner = MutableStateFlow(EndpointBannerState())
+    val pcCastBanner: StateFlow<EndpointBannerState> = _pcCastBanner.asStateFlow()
+
+    private val _companionBanner = MutableStateFlow(EndpointBannerState())
+    val companionBanner: StateFlow<EndpointBannerState> = _companionBanner.asStateFlow()
 
     val videoDecoder = HardwareVideoDecoder()
     val audioEngine = AirPlayAudioEngine()
@@ -88,6 +115,14 @@ object ReceiverController {
 
     internal fun updatePin(pin: String?) {
         _displayedPin.value = pin
+    }
+
+    internal fun updatePcCastBanner(next: EndpointBannerState) {
+        _pcCastBanner.value = next
+    }
+
+    internal fun updateCompanionBanner(next: EndpointBannerState) {
+        _companionBanner.value = next
     }
 
     fun approveCurrent(allow: Boolean, remember: Boolean, trustStore: TrustStore? = null) {
@@ -142,8 +177,14 @@ class ReceiverForegroundService : Service() {
     private lateinit var discoveryPublisher: AirPlayDiscoveryPublisher
     private lateinit var settingsStore: SettingsStore
     private lateinit var trustStore: TrustStore
+    private lateinit var customizeStore: CustomizeStore
+    private lateinit var sessionHistory: AndroidSessionHistory
     private lateinit var appLog: AppLog
     private val sessionManager = SessionManager()
+    private val companionAuth = CompanionAuth()
+    private var pcCastServer: PcBrowserCastServer? = null
+    private var directLanServer: DirectLanStreamServer? = null
+    private var companionServer: CompanionHttpServer? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastStartedIp: String = ""
 
@@ -153,6 +194,8 @@ class ReceiverForegroundService : Service() {
         discoveryPublisher = AirPlayDiscoveryPublisher(this)
         settingsStore = SettingsStore(filesDir)
         trustStore = TrustStore(filesDir)
+        customizeStore = CustomizeStore(filesDir)
+        sessionHistory = AndroidSessionHistory(filesDir)
         appLog = AppLog(filesDir)
 
         NativeBridge.setKeyStorageBridge(object : KeyStorageBridge {
@@ -171,9 +214,14 @@ class ReceiverForegroundService : Service() {
         networkMonitor.start()
         serviceScope.launch {
             networkMonitor.state.collect { lan ->
-                if (lan.connected && lan.ipv4 != lastStartedIp && NativeBridge.isAirPlayRunning()) {
-                    appLog.info("network", "lan_ip_changed", "action" to "restarting_airplay")
-                    startAirPlayInternal(lan)
+                if (lan.connected && lan.ipv4 != lastStartedIp && (NativeBridge.isAirPlayRunning() || companionServer != null || pcCastServer != null)) {
+                    appLog.info("network", "lan_ip_changed", "action" to "restarting_receivers")
+                    val settings = settingsStore.load()
+                    if (NativeBridge.isAirPlayRunning()) {
+                        startAirPlayInternal(lan, settings)
+                    }
+                    stopLanServers()
+                    syncLanServers(lan, settings)
                 }
             }
         }
@@ -195,7 +243,9 @@ class ReceiverForegroundService : Service() {
             ACTION_START_AIRPLAY, ACTION_RESTART_AIRPLAY, null -> {
                 serviceScope.launch {
                     val lan = networkMonitor.refreshNow()
-                    startAirPlayInternal(lan)
+                    val settings = settingsStore.load()
+                    startAirPlayInternal(lan, settings)
+                    syncLanServers(lan, settings)
                 }
             }
         }
@@ -203,6 +253,7 @@ class ReceiverForegroundService : Service() {
     }
 
     override fun onDestroy() {
+        stopLanServers()
         stopAirPlayInternal()
         networkMonitor.stop()
         NativeBridge.setKeyStorageBridge(null)
@@ -210,13 +261,12 @@ class ReceiverForegroundService : Service() {
         super.onDestroy()
     }
 
-    private fun startAirPlayInternal(lan: LanState) {
+    private fun startAirPlayInternal(lan: LanState, settings: AppSettings = settingsStore.load()) {
         ReceiverController.updateState(ReceiverLifecycleState.Starting)
-        val settings = settingsStore.load()
         val allowMirror = settings.airPlayEnabled && !settings.airPlayAudioOnlyEnabled
         val allowAudio = settings.airPlayAudioOnlyEnabled || settings.airPlayEnabled
         if (!allowMirror && !allowAudio) {
-            stopAirPlayInternal()
+            stopAirPlayInternalOnly()
             return
         }
 
@@ -293,6 +343,11 @@ class ReceiverForegroundService : Service() {
     }
 
     private fun stopAirPlayInternal() {
+        stopLanServers()
+        stopAirPlayInternalOnly()
+    }
+
+    private fun stopAirPlayInternalOnly() {
         discoveryPublisher.stop()
         NativeBridge.stopAirPlay()
         ReceiverController.videoDecoder.stop()
@@ -302,6 +357,143 @@ class ReceiverForegroundService : Service() {
         ReceiverController.updateApproval(null)
         ReceiverController.updatePin(null)
         ReceiverController.updateState(ReceiverLifecycleState.Off)
+    }
+
+    private fun syncLanServers(lan: LanState, settings: AppSettings) {
+        if (!lan.connected || !lan.isPrivateRfc1918) {
+            stopLanServers()
+            return
+        }
+
+        // 1. PC Browser WebCodecs HTTPS/WSS Cast Server
+        if (settings.pcWebRtcEnabled && pcCastServer == null) {
+            val tlsId = LocalTlsIdentity.loadOrCreate(trustStore, settings.receiverName)
+            val srv = PcBrowserCastServer(
+                indexHtmlProvider = {
+                    runCatching { assets.open("pccast/index.html").bufferedReader().use { it.readText() } }
+                        .getOrDefault("<h1>Mirror Deck PC Cast unavailable</h1>")
+                },
+                sinkProvider = { DecoderPcCastSink(ReceiverController.videoDecoder) },
+                accessEvaluator = { devId, _ -> !trustStore.isBlocked(devId, ReceiverMode.PC_WEBRTC) }
+            )
+            val sockFactory = tlsId?.buildSslServerSocketFactory() ?: LocalTlsIdentity.plainTestSocketFactory()
+            val scheme = if (tlsId != null) "https" else "http"
+            runCatching { srv.start(lan.ipv4, PcBrowserCastServer.DEFAULT_PORT, sockFactory) }
+                .onSuccess { port ->
+                    pcCastServer = srv
+                    ReceiverController.updatePcCastBanner(
+                        EndpointBannerState(
+                            active = true,
+                            url = "$scheme://${lan.ipv4}:$port",
+                            pin = srv.activePin,
+                            fingerprintSha256 = tlsId?.sha256Fingerprint.orEmpty()
+                        )
+                    )
+                }
+                .onFailure {
+                    srv.close()
+                    appLog.warn("pccast", "start_failed", "reason" to (it.message ?: "bind_error"))
+                }
+        } else if (!settings.pcWebRtcEnabled && pcCastServer != null) {
+            pcCastServer?.close()
+            pcCastServer = null
+            ReceiverController.updatePcCastBanner(EndpointBannerState())
+        }
+
+        // 2. Direct LAN Stream Receiver (_mirrordeck-tv._tcp)
+        if (settings.pcLanStreamEnabled && directLanServer == null) {
+            val tlsId = LocalTlsIdentity.loadOrCreate(trustStore, settings.receiverName)
+            val srv = DirectLanStreamServer(
+                context = this,
+                sinkProvider = { DecoderPcCastSink(ReceiverController.videoDecoder) },
+                expectedPinProvider = { pcCastServer?.activePin ?: trustStore.getSecret("pc_lan_pin") ?: "0000" },
+                accessEvaluator = { devId, _ -> !trustStore.isBlocked(devId, ReceiverMode.PC_LAN) }
+            )
+            val sockFactory = tlsId?.buildSslServerSocketFactory() ?: LocalTlsIdentity.plainTestSocketFactory()
+            runCatching { srv.start(lan.ipv4, DirectLanStreamServer.DEFAULT_PORT, settings.receiverName, lan.activeNetwork, sockFactory) }
+                .onSuccess { directLanServer = srv }
+                .onFailure { srv.close() }
+        } else if (!settings.pcLanStreamEnabled && directLanServer != null) {
+            directLanServer?.close()
+            directLanServer = null
+        }
+
+        // 3. Companion Web Bridge (_mirrordeck-companion._tcp)
+        if (settings.companionEnabled && companionServer == null) {
+            val bridge = DefaultCompanionHostBridge(
+                dataDir = filesDir,
+                settingsStore = settingsStore,
+                trustStore = trustStore,
+                customizeStore = customizeStore,
+                history = sessionHistory,
+                sessionManager = sessionManager,
+                statusProvider = {
+                    CompanionStatusDto(
+                        version = BuildConfig.VERSION_NAME,
+                        abi = NativeBridge.abi(),
+                        receiverState = ReceiverController.state.value::class.simpleName ?: "Off",
+                        lanIpv4 = networkMonitor.state.value.ipv4,
+                        activeSessionCount = sessionManager.count,
+                        pcCastPin = pcCastServer?.activePin
+                    )
+                },
+                onSettingsApplied = { updated ->
+                    serviceScope.launch {
+                        val curLan = networkMonitor.refreshNow()
+                        startAirPlayInternal(curLan, updated)
+                        syncLanServers(curLan, updated)
+                    }
+                },
+                adbPairHandler = { host, port, code ->
+                    val km = AdbKeyManager(trustStore)
+                    when (val res = AdbPairing.pairOverNetwork(host, port, code, km)) {
+                        is AdbPairingResult.Success -> CompanionResult(true, "Paired with ${res.peerGuidOrInfo}")
+                        is AdbPairingResult.Failed -> CompanionResult(false, res.reason)
+                    }
+                }
+            )
+            val srv = CompanionHttpServer(
+                context = this,
+                auth = companionAuth,
+                bridge = bridge,
+                indexHtmlProvider = {
+                    runCatching { assets.open("companion/index.html").bufferedReader().use { it.readText() } }
+                        .getOrDefault("<h1>Mirror Deck Companion unavailable</h1>")
+                }
+            )
+            runCatching { srv.start(lan.ipv4, CompanionHttpServer.DEFAULT_PORT, settings.receiverName, lan.activeNetwork) }
+                .onSuccess { port ->
+                    companionServer = srv
+                    ReceiverController.updateCompanionBanner(
+                        EndpointBannerState(
+                            active = true,
+                            url = "http://${lan.ipv4}:$port",
+                            pin = companionAuth.currentPin
+                        )
+                    )
+                }
+                .onFailure {
+                    srv.close()
+                    appLog.warn("companion", "start_failed", "reason" to (it.message ?: "bind_error"))
+                }
+        } else if (!settings.companionEnabled && companionServer != null) {
+            companionServer?.close()
+            companionServer = null
+            ReceiverController.updateCompanionBanner(EndpointBannerState())
+        }
+    }
+
+    private fun stopLanServers() {
+        runCatching { pcCastServer?.close() }
+        pcCastServer = null
+        ReceiverController.updatePcCastBanner(EndpointBannerState())
+
+        runCatching { directLanServer?.close() }
+        directLanServer = null
+
+        runCatching { companionServer?.close() }
+        companionServer = null
+        ReceiverController.updateCompanionBanner(EndpointBannerState())
     }
 
     private fun buildCallbacks(audioOnly: Boolean): AirPlayNativeCallbacks = object : AirPlayNativeCallbacks {

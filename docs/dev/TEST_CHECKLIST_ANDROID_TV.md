@@ -69,7 +69,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14:** Windows/Linux/macOS browser casts 1080p/4K screen + system audio smoothly to Haier TV over LAN (`https://<TV-IP>:8765`); Direct LAN Stream (`_mirrordeck-tv._tcp`) works cleanly; optional USB HDMI capture dongle (`LENS_FACING_EXTERNAL`) tested if available.
 
 ### TV-8 — Mirror Deck Companion Web Bridge
-- [ ] **Automated / CI:** Ktor API tests verify 401 unauthorized rejection, wrong-PIN backoff, strict JSON schema validation, and path-traversal download guards.
+- [x] **Automated / CI:** `CompanionApiTest` (`1/1`) verifies live HTTP `401` bearer gate, 5-strike `429` PIN lockout, settings update without `fixedPassword` plaintext echo, strict Theme/Layout JSON `400` validation (rejecting remote URLs & protected IDs), path traversal `403`/`400` rejection (`../`, `%2e%2e%2f`), and public-IP ADB pair `400` rejection (`2026-12-16`).
 - [ ] **Physical Haier TV 14:** Phone/PC browser pairs via TV PIN, changes TV settings/password, imports/exports Theme & Layout JSON live, pushes an `.apk` to a TV-connected phone, and downloads TV screenshots/recordings.
 
 ### TV-9 — 10-Foot TV UI Shell & Access Control

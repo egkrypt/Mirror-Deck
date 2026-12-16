@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mirror Deck TV — Companion Bridge</title>
+<style>
+  :root { color-scheme: dark; --bg: #0f1117; --surface: #171a23; --border: #2a3040; --text: #f3f6fc; --muted: #9aa5ba; --accent: #3b82f6; --danger: #ef4444; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 20px; max-width: 840px; margin-inline: auto; }
+  h1, h2 { margin-top: 0; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
+  input, textarea, select, button { width: 100%; box-sizing: border-box; border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; }
+  input, textarea, select { background: #0f121a; border: 1px solid var(--border); color: var(--text); }
+  button { margin-top: 10px; border: 0; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  pre { background: #0b0d13; padding: 10px; border-radius: 8px; overflow: auto; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+  <h1>Mirror Deck TV Companion</h1>
+  <div id="pairCard" class="card">
+    <h2>Pair with 6-Digit TV PIN</h2>
+    <input id="pinInput" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit PIN shown on TV" />
+    <button onclick="pair()">Connect</button>
+    <div id="pairStatus"></div>
+  </div>
+  <div id="dash" style="display:none;">
+    <div class="card">
+      <h2>TV Status & Settings</h2>
+      <pre id="statusBox"></pre>
+      <label>Receiver Name</label>
+      <input id="rxName" />
+      <label>Fixed AirPlay Password (leave blank to keep)</label>
+      <input id="fixedPw" type="password" placeholder="Optional password" />
+      <button onclick="saveSettings()">Save Settings</button>
+    </div>
+    <div class="card">
+      <h2>Import Custom Theme or Layout JSON</h2>
+      <div class="row">
+        <button onclick="importJson('themes')">Upload Theme JSON</button>
+        <button onclick="importJson('layouts')">Upload Layout JSON</button>
+      </div>
+      <textarea id="jsonInput" rows="6" placeholder="Paste desktop theme.json or layout.json here"></textarea>
+    </div>
+    <div class="card">
+      <h2>Android Wireless Pair (6-Digit)</h2>
+      <div class="row">
+        <input id="adbHost" placeholder="Phone LAN IP (e.g. 192.168.1.40)" />
+        <input id="adbPort" type="number" placeholder="Pairing Port" />
+      </div>
+      <input id="adbCode" maxlength="6" placeholder="6-digit pairing code" />
+      <button onclick="adbPair()">Pair Phone to TV</button>
+    </div>
+    <div class="card">
+      <h2>Saved TV Media</h2>
+      <button onclick="loadAll()">Refresh</button>
+      <div id="mediaList"></div>
+    </div>
+  </div>
+<script>
+let token = sessionStorage.getItem('md_companion_token') || '';
+if (token) showDash();
+
+async function api(path, opts = {}) {
+  opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  const r = await fetch(path, opts);
+  const txt = await r.text();
+  let data = null; try { data = JSON.parse(txt); } catch (_) {}
+  if (!r.ok) throw new Error((data && data.errors) ? data.errors.join(', ') : txt);
+  return data;
+}
+
+async function pair() {
+  try {
+    const res = await api('/api/v1/pair', { method: 'POST', body: JSON.stringify({ pin: document.getElementById('pinInput').value.trim() }) });
+    token = res.token;
+    sessionStorage.setItem('md_companion_token', token);
+    showDash();
+  } catch (e) { document.getElementById('pairStatus').textContent = e.message; }
+}
+
+async function showDash() {
+  document.getElementById('pairCard').style.display = 'none';
+  document.getElementById('dash').style.display = 'block';
+  await loadAll();
+}
+
+async function loadAll() {
+  const [st, cfg, media] = await Promise.all([api('/api/v1/status'), api('/api/v1/settings'), api('/api/v1/media')]);
+  document.getElementById('statusBox').textContent = JSON.stringify(st, null, 2);
+  document.getElementById('rxName').value = cfg.settings.receiverName || '';
+  window._lastSettings = cfg.settings;
+  document.getElementById('mediaList').innerHTML = media.map(m =>
+    `<div><a href="/api/v1/media/download?kind=${encodeURIComponent(m.kind)}&name=${encodeURIComponent(m.name)}" target="_blank">${m.kind}/${m.name}</a></div>`
+  ).join('') || 'No captures saved yet.';
+}
+
+async function saveSettings() {
+  const s = Object.assign({}, window._lastSettings || {}, { receiverName: document.getElementById('rxName').value.trim() });
+  const pw = document.getElementById('fixedPw').value;
+  await api('/api/v1/settings', { method: 'PUT', body: JSON.stringify({ settings: s, fixedPassword: pw ? pw : null }) });
+  await loadAll();
+}
+
+async function importJson(kind) {
+  await api('/api/v1/' + kind, { method: 'POST', body: document.getElementById('jsonInput').value });
+  alert('Imported ' + kind);
+}
+
+async function adbPair() {
+  await api('/api/v1/adb/pair', { method: 'POST', body: JSON.stringify({
+    host: document.getElementById('adbHost').value.trim(),
+    port: parseInt(document.getElementById('adbPort').value, 10),
+    code: document.getElementById('adbCode').value.trim()
+  }) });
+  alert('ADB pairing sent.');
+}
+</script>
+</body>
+</html>
