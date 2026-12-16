@@ -81,7 +81,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14:** Remote `OK`/`MENU` reveals auto-hide HUD; Rotate 90°, Zoom 50–400%, Fit/Fill/Stretch/1:1 work live; `PixelCopy` PNG screenshots save cleanly to `Pictures/Mirror Deck`; MP4 recordings play with intact audio & sync in Android TV gallery/VLC (including stop on disconnect); Clean Feed displays zero UI with Black/Green/Blue chroma.
 
 ### TV-11 — Live Concurrent Multi-Device Video Grid
-- [ ] **Automated / CI:** `GridLayoutMath`, codec instance cap guard, and multi-surface focus/solo-audio unit tests pass.
+- [x] **Automated / CI:** `MultiDeviceGridTest` (`2/2`) + `GridLayoutMath` tests verify `GridCodecAdmissionGuard` hardware slot caps (`1080p30`/`720p30` + SW fallback notice, max 4 tiles), `SOLO_FOCUSED_TILE` / `MIX_ALL_ACTIVE` audio switching, preset layout math (`auto`/`1x2`/`2x2`/`focusStrip`), tile rotation, and clean decoder teardown (`2026-12-16`).
 - [ ] **Physical Haier TV 14:** 2+ live hardware video streams (e.g., iPhone AirPlay + Android phone or PC WebRTC) play side-by-side smoothly on the Haier TV in `1×2`, `2×2`, and `Focus + Strip`; D-pad switches active tile audio solo, fullscreens, records, and disconnects individual tiles cleanly.
 
 ### TV-12 — Fix Connection & Opt-in Update Check

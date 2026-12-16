@@ -22,10 +22,12 @@ import com.krypttechnologies.mirrordeck.tv.core.SettingsStore
 import com.krypttechnologies.mirrordeck.tv.core.ThemeDocument
 import com.krypttechnologies.mirrordeck.tv.core.TrustStore
 import com.krypttechnologies.mirrordeck.tv.core.VrProfileCatalog
+import com.krypttechnologies.mirrordeck.tv.grid.MultiDeviceGridController
 import com.krypttechnologies.mirrordeck.tv.media.KeepAwakeController
 import com.krypttechnologies.mirrordeck.tv.network.NetworkMonitor
 import com.krypttechnologies.mirrordeck.tv.scrcpy.VrEyeMode
 import com.krypttechnologies.mirrordeck.tv.ui.FullscreenViewerScreen
+import com.krypttechnologies.mirrordeck.tv.ui.MultiDeviceGridScreen
 import com.krypttechnologies.mirrordeck.tv.ui.TvAppShell
 import com.krypttechnologies.mirrordeck.tv.ui.TvDestination
 import com.krypttechnologies.mirrordeck.tv.ui.TvShellActions
@@ -46,6 +48,7 @@ class MainActivity : ComponentActivity() {
         val customizeStore = CustomizeStore(filesDir)
         val historyStore = AndroidSessionHistory(filesDir)
         val vrProfiles = VrProfileCatalog.loadFromAssets(assets)
+        val gridController = MultiDeviceGridController()
         networkMonitor = NetworkMonitor(this).also { it.start() }
         adbDiscovery = AdbMdnsDiscovery(this).also { it.start() }
 
@@ -234,6 +237,13 @@ class MainActivity : ComponentActivity() {
                             actions.onOpenFullscreenViewer(false)
                         },
                         onCloseViewer = { actions.onOpenFullscreenViewer(false) }
+                    )
+                },
+                gridContent = { tokens ->
+                    MultiDeviceGridScreen(
+                        controller = gridController,
+                        tokens = tokens,
+                        onExpandTile = { actions.onOpenFullscreenViewer(true) }
                     )
                 }
             )
