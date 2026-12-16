@@ -67,11 +67,11 @@ This pre-release adds a movable viewer, themes and layouts, per-device controls,
 2. Open **Devices** and toggle **AirPlay** for iPhone/iPad/Mac, or open **Android** / **VR** for USB or paired Wi-Fi devices.
 3. Experiencing discovery issues? Click **Fix connection** for instant network, firewall, and ADB checks.
 
-### Android TV APK (`1.2.0-beta.2` Preview)
+### Android TV · 1.2.0-beta.2
 
-- Run Mirror Deck directly on **Android TV OS 14** televisions (including dual-ABI `armeabi-v7a` / `arm64-v8a` builds such as Haier Android TV 14) with `com.krypttechnologies.mirrordeck.tv` (`MirrorDeck-1.2.0-beta.2-android-tv-universal.apk`).
-- Includes AirPlay up to 4K60 & Audio-Only, Android/VR QR + Wireless Debugging (`scrcpy-server` 5.1, 11 VR profiles), PC Browser WebCast (`:8765`), Direct LAN (`:8764`), Companion Web UI (`:8766`), Multi-Device Grid, `PixelCopy` PNG screenshots, `MediaMuxer` MP4 recording, and Clean Feed.
-- See the [Android TV Sideload & User Guide](docs/ANDROID_TV.md), [Wiki — Android TV](docs/wiki/Android-TV.md), and [v1.2.0-beta.2 release notes](docs/releases/v1.2.0-beta.2.md) (pending physical TV verification before public tag).
+[Download the signed TV APK](https://github.com/egkrypt/Mirror-Deck/releases/download/v1.2.0-beta.2/MirrorDeck-1.2.0-beta.2-android-tv-universal.apk) · [Checksums and release notes](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.2.0-beta.2) · [Installation guide](docs/ANDROID_TV.md)
+
+**Untested on physical TVs.** Try AirPlay, the remote-friendly viewer and experimental PC Browser Cast on Android TV 14. Use one sender at a time. Phone and VR playback, USB capture and live grid streams are unavailable in this beta. [TV feature status](FEATURES.md) · [TV wiki](docs/wiki/Android-TV.md)
 
 ---
 

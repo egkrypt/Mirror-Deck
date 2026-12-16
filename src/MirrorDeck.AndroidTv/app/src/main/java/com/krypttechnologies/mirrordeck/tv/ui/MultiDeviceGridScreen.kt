@@ -106,7 +106,7 @@ fun MultiDeviceGridScreen(
         if (snap.tiles.isEmpty()) {
             TvSectionCard("No Active Video Tiles", tokens) {
                 Text(
-                    "Connect any combination of AirPlay (iPhone/iPad/Mac), Android Phone / VR Headset (ADB), PC WebCodecs (:8765), Direct LAN Stream (:8764), or USB HDMI Capture to view simultaneous hardware-decoded tiles side-by-side.",
+                    "Live multi-device tiles are unavailable in this beta. To view one stream, go to Home and choose Open Viewer.",
                     color = tokens.textMuted,
                     fontSize = 15.sp
                 )

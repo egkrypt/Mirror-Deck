@@ -90,7 +90,7 @@ fun TvAppShell(
     gridContent: @Composable (TvThemeTokens) -> Unit = { tokens ->
         TvSectionCard("Multi-Device Video Grid", tokens) {
             Text(
-                "Preset: ${state.activeLayout.multiDeviceGrid}. Connect 2+ senders to view simultaneous hardware-decoded tiles.",
+                "Preset: ${state.activeLayout.multiDeviceGrid}. Layout preview only. Live tiles are unavailable in this beta.",
                 color = tokens.textMuted,
                 fontSize = 15.sp
             )
@@ -207,8 +207,8 @@ fun TvAppShell(
                     TvModalScrim(tokens, { actions.onOpenWhatsNew(false) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("What's New in Mirror Deck ${BuildConfig.VERSION_NAME}", color = tokens.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("• Native Android TV OS 14 receiver for Haier 4K TVs (armeabi-v7a + arm64-v8a)", color = tokens.textMuted, fontSize = 15.sp)
-                            Text("• Zero-copy Hardware 4K60 AirPlay + ALAC / AAC-ELD Audio + Audio-Only Now Playing", color = tokens.textMuted, fontSize = 15.sp)
+                            Text("• Android TV 14 preview. Untested on physical TVs.", color = tokens.textMuted, fontSize = 15.sp)
+                            Text("• Try AirPlay video or audio. Quality depends on your TV and network.", color = tokens.textMuted, fontSize = 15.sp)
                             Text("• Experimental ADB pairing and 11 VR profiles. Phone and VR playback unavailable.", color = tokens.textMuted, fontSize = 15.sp)
                             Text("• Experimental PC browser casting and Companion on a trusted private network", color = tokens.textMuted, fontSize = 15.sp)
                             Text("• Viewer controls, screenshots and experimental MP4 recording", color = tokens.textMuted, fontSize = 15.sp)
@@ -222,7 +222,7 @@ fun TvAppShell(
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Mirror Deck 1.2 TV Features", color = tokens.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Text("AirPlay screen and audio receiver · Experimental PC browser video · Phone, VR, UVC and live grid playback unavailable", color = tokens.textMuted, fontSize = 14.sp)
-                            Text("Viewer Tools: Rotate 90° L/R · Zoom 50–400% · Fit/Fill/Stretch/1:1 · PixelCopy PNG · Zero-Reencode MP4 · Clean Feed Chroma · Companion Web API", color = tokens.textMuted, fontSize = 14.sp)
+                            Text("Viewer Tools: Rotate 90° L/R · Zoom 50–400% · Fit/Fill/Stretch/1:1 · PixelCopy PNG · MP4 video (experimental) · Clean Feed Chroma · Companion Web API", color = tokens.textMuted, fontSize = 14.sp)
                             TvFocusButton("Close", tokens) { actions.onOpenFeaturesDrawer(false) }
                         }
                     }
@@ -374,7 +374,8 @@ private fun TvHomeContent(state: TvUiState, tokens: TvThemeTokens, actions: TvSh
                         }
                         if (qr != null) QrCodeCard(qr, Modifier.size(120.dp))
                         Column {
-                            Text("Companion Web: ${state.companionBanner.url}", color = tokens.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text("Unencrypted HTTP · Trusted networks only", color = tokens.textMuted, fontSize = 14.sp)
+                    Text("Companion Web: ${state.companionBanner.url}", color = tokens.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Text("Pairing PIN: ${state.companionBanner.pin}", color = tokens.accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -438,7 +439,7 @@ private fun TvAndroidVrContent(state: TvUiState, tokens: TvThemeTokens, actions:
             Text("Pairing is experimental. Starting a phone or headset stream from TV is unavailable in this build.", color = tokens.textMuted, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvFocusButton(
-                    label = if (state.adbQrSession == null) "Pair Phone via QR" else "Hide Pairing QR",
+                    label = if (state.adbQrSession == null) "Preview QR" else "Hide Pairing QR",
                     tokens = tokens
                 ) {
                     if (state.adbQrSession == null) actions.onGenerateAdbQr() else actions.onDismissAdbQr()

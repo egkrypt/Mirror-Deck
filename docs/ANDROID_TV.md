@@ -1,75 +1,40 @@
-# Mirror Deck for Android TV (`1.2.0-beta.2`)
+# Mirror Deck for Android TV · 1.2.0-beta.2
 
-Mirror Deck `1.2.0-beta.2` brings Mirror Deck's local wireless receiver directly to Android TV OS 14 televisions (including **Haier Android TV 14** dual-ABI `armeabi-v7a` / `arm64-v8a` builds) as a standalone universal APK (`com.krypttechnologies.mirrordeck.tv`). All streaming, pairing, and recording stays on your local network with no cloud relay.
+**Untested on physical TVs.** This preview targets Android TV 14. The signed APK includes ARM 32-bit and ARM 64-bit. The emulator check uses a separate x86 debug build.
 
-> [!NOTE]
-> `1.2.0-beta.2` is currently an unpublished preview build pending physical Haier Android TV 14 acceptance testing. Unsigned preview APKs are staged locally under `artifacts/1.2/android-tv/` or CI workflow artifacts until `v1.2.0-beta.2` is signed and tagged.
+## Install from USB
 
----
+1. Download [the TV APK](https://github.com/egkrypt/Mirror-Deck/releases/download/v1.2.0-beta.2/MirrorDeck-1.2.0-beta.2-android-tv-universal.apk) and [SHA256SUMS.txt](https://github.com/egkrypt/Mirror-Deck/releases/download/v1.2.0-beta.2/SHA256SUMS.txt) on your computer. In PowerShell, run `Get-FileHash .\MirrorDeck-1.2.0-beta.2-android-tv-universal.apk -Algorithm SHA256` in the download folder and compare the result with the APK line. Stop if they differ.
+2. Copy the APK to a USB drive. Plug it into the TV and open the APK with the TV's file manager. A PC HDMI output cannot install apps.
+3. If prompted, allow **Install unknown apps** only for that file manager. Choose **Install**, revoke that permission afterwards, then open Mirror Deck from Apps.
 
-## Sideloading on Haier Android TV OS 14
+If Android says signatures conflict, check whether a debug build is installed. Removing it erases saved settings and device approvals. Keep the release build for future signed updates.
 
-Mirror Deck ships as a single universal APK targeting both `armeabi-v7a` (32-bit Android TV userlands) and `arm64-v8a` (64-bit devices). Choose any of the three installation methods below:
+## Install from a computer with ADB
 
-### Method 1 — From Mirror Deck Desktop (Zero CLI)
-1. Enable **Developer options → USB debugging / Wireless debugging** on the TV (Settings → System → About → press **OK** 7 times on **Android TV OS build**).
-2. Connect the TV in Mirror Deck Desktop (**Android / VR → Connect wirelessly**).
-3. Drag and drop `MirrorDeck-1.2.0-beta.2-android-tv-universal.apk` onto the TV session window using **Send file / APK**, then confirm installation on the TV remote.
+If the TV offers wireless debugging, enable it temporarily. Pair on a trusted LAN using the pairing address and port shown by the TV. Enter the code at the prompt. Connect with the separate debugging address and port. Replace the placeholders below.
 
-### Method 2 — Over `adb` from PC or Mac
-```bash
-adb connect <TV_LAN_IP>:5555
-adb install -r MirrorDeck-1.2.0-beta.2-android-tv-universal.apk
-```
-To launch immediately from `adb`:
-```bash
-adb shell am start -n com.krypttechnologies.mirrordeck.tv/.MainActivity
+```sh
+adb pair TV_ADDRESS:PAIRING_PORT
+adb connect TV_ADDRESS:DEBUG_PORT
+adb devices
+adb -s TV_ADDRESS:DEBUG_PORT install -r MirrorDeck-1.2.0-beta.2-android-tv-universal.apk
+adb disconnect TV_ADDRESS:DEBUG_PORT
 ```
 
-### Method 3 — USB Flash Drive + On-TV Installer
-1. Copy `MirrorDeck-1.2.0-beta.2-android-tv-universal.apk` onto a FAT32/exFAT USB drive and plug it into the TV.
-2. On the TV, open **Settings → Privacy → Security & restrictions → Unknown sources** (or **Apps → Security & restrictions → Install unknown apps**) and allow your file manager app.
-3. Open the APK from the USB drive in the TV file manager and confirm **Install**.
+Turn debugging off afterwards. If your desktop version can send APKs to an already authorized TV session, select this same verified APK and confirm the install on the TV. That route is untested.
 
----
+## First cast
 
-## First-Run TV Setup Checklist
+- Put both devices on one trusted LAN. TV Ethernet and phone Wi-Fi can work together if the router allows multicast between them. Avoid guest isolation.
+- Open **Home**, enable **AirPlay** and look for the advertised name under **Screen Mirroring** on iPhone, iPad or Mac. Approve the sender on the TV. For a picture, leave **Audio-Only** off.
+- Use the remote to open **Open Viewer** if needed. Try Fit first, then zoom. Back returns to the app. **Stop All** stops receiving. Use **Fix Connection** to investigate network or discovery failures.
+- To try a PC instead, enable **PC Browser Cast**, open the displayed HTTPS address in a browser with WebCodecs and use the TV PIN. Verify the TV's identity before sharing. If certificate trust cannot be established, stop. Never disable browser security. Open the viewer on the TV and choose a non-sensitive window to share.
 
-1. **Network:** Connect the TV to 5 GHz Wi-Fi or wired Ethernet (strongly recommended for 4K60 AirPlay, Multi-Device Grid, and low-latency ADB `scrcpy` mirroring). Avoid guest/client-isolated Wi-Fi networks.
-2. **Overscan & TV Banner:** Mirror Deck renders with a TV-safe overscan margin (`48.dp` horizontal / `27.dp` vertical), D-pad focus rings, and an Android TV Leanback home banner (`CATEGORY_LEANBACK_LAUNCHER`).
-3. **Background Keep-Alive on Android 14:** When prompted (or via **Fix Connection → Open TV battery settings**), set Mirror Deck to **Unrestricted / Don't optimize** so the foreground receiver service stays discoverable while idle.
-4. **mDNS Discovery:** Android TV OS 14 uses `NsdManager` by default. If your TV vendor firmware drops `_airplay._tcp` / `_raop._tcp` multicast packets, toggle **Built-in mDNS fallback** in **Settings**.
+## Limits and privacy
 
----
+Use one sender at a time. PC video and AirPlay share a decoder. This beta has no working phone or headset stream launch, live multi-device tiles or USB capture path. QR and grid controls are previews. Screenshots and MP4 video need device testing. Do not rely on recorded audio, protected video or 4K60.
 
-## Quick Start by Sender Device
+Companion on port 8766 uses unencrypted HTTP even with a PIN. Leave it disabled on shared networks. PC casting uses HTTPS/WSS on 8765 and a compatible direct sender can use TLS on 8764. Do not forward ports. Updates are opt-in. Keep diagnostic identifiers, IP addresses and PINs private when [reporting issues](https://github.com/egkrypt/Mirror-Deck/issues).
 
-| Sender / Input | How to Connect | Notes |
-| --- | --- | --- |
-| **iPhone / iPad / Mac** | Open Control Center → **Screen Mirroring** (or AirPlay Audio) → select your TV's Mirror Deck name | Supports native AirPlay H.264/HEVC (`MediaCodec` hardware `Surface`), FairPlay / PIN pairing, up to 4K60, and Audio-Only (`_raop._tcp` ALAC + PCM via `AudioTrack`) |
-| **Android Phone / VR Headset** | Open **Android & VR** tab → scan the on-TV QR code or enter Wireless Debugging IP:port + 6-digit pairing code | Uses in-app TLSv1.3 + Ed25519 SPAKE2 pairing and bundled `scrcpy-server` 5.1; supports H.264, HEVC, AV1, Audio forwarding, and 11 VR headset crop/lens presets |
-| **PC / Laptop (Browser)** | Open `https://<TV_LAN_IP>:8765` on Chrome or Edge, accept the local self-signed TLS SHA-256 fingerprint, enter the 4-digit PIN, and choose Screen/Window | Browser WebCodecs (`H.264` / `HEVC`) + WebSocket over local HTTPS/WSS; zero extension required |
-| **Direct LAN (`MDECK1` sender)** | Stream `MDECK1` H.264/HEVC frames over pinned TLS TCP to `:8764` (`_mirrordeck-tv._tcp`, PIN/ACL authenticated) | Low-latency direct LAN feed for desktop/script senders |
-| **USB HDMI Capture / UVC (Experimental)** | Plug a UVC HDMI-to-USB dongle into the TV USB port (**Direct USB** mode) | Requires USB host power and UVC permission confirmation on TV |
-| **Phone / Laptop Remote Control** | Open `http://<TV_LAN_IP>:8766` (or scan Companion QR in TV **Settings**) | Enter the 6-digit session PIN shown on the TV to view status, trigger screenshots, toggle Clean Feed, or type text |
-
----
-
-## Remote Control & Layout Shortcuts
-
-| Control | Action |
-| --- | --- |
-| **D-Pad / OK** | Navigate rail (`Home`, `Android & VR`, `Multi-Grid`, `Customize`, `Fix Connection`, `Settings`), select device, open fullscreen viewer |
-| **Back** | Close modal overlay → exit fullscreen toolbar / viewer → step back |
-| **Menu / OK / Enter (in Viewer)** | Toggle viewer HUD strip (`Rotate`, `Zoom 50%–400%`, `Fit`/`Fill`/`Stretch`/`1:1`, `Mute`, `Clean Feed`, `Stats`, `Screenshot`, `Record`, `Disconnect`; auto-hides after `4 s`) |
-| **`R` / Record button** | Start/stop hardware MP4 recording (stops cleanly if free storage drops below `200 MiB`) |
-| **`S` / `F` / `L` / `+`/`-`/`0` / `M` / `D` / `C`** | Bluetooth keyboard shortcuts: Screenshot (`S`), Scale cycle (`F`), Rotate 90° (`L`), Zoom (`+`/`-`/`0`), Mute (`M`), Stats HUD (`D`), Clean Feed Black/Green/Blue (`C`) |
-
----
-
-## Privacy, Storage & Diagnostics
-
-- **100% Local LAN:** Zero cloud servers, zero telemetry, zero automatic network calls.
-- **Opt-In Updates:** GitHub release checking (`Settings → Updates`) is **OFF by default** and never fetches anything without explicit user opt-in.
-- **Redacted Diagnostics:** `Fix Connection` checks LAN/Wi-Fi, `NsdManager`/mDNS ports (`7000`, `7100`, `5353`), ADB/Browser/LAN sockets, codecs, and storage, and masks private IPs/ESNs/hostnames before exporting reports.
-- **Screenshots & Recordings:** Saved as PNG screenshots (`PixelCopy`) and hardware MP4 recordings (`MediaMuxer`) under the TV's `Pictures/Mirror Deck` and `Movies/Mirror Deck` MediaStore collections.
+[Release](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.2.0-beta.2) · [TV hardware checklist](dev/TEST_CHECKLIST_ANDROID_TV.md) · [Third-party notices](../THIRD_PARTY_NOTICES_ANDROID.md)

@@ -68,15 +68,17 @@ Honest status key:
 
 ---
 
-## Android TV APK (`1.2.0-beta.2` Preview)
+## Android TV APK · 1.2.0-beta.2
 
-| Capability | Details | Where to find it | Status |
-| --- | --- | --- | --- |
-| AirPlay on Android TV (`MediaCodec` 4K60 + Audio-Only) | Embedded UxPlay `1.74` + `NsdManager` / mDNS fallback; FairPlay & PIN pairing; `_raop._tcp` ALAC/PCM | **TV Home → AirPlay** | Beta (pending Haier TV check) |
-| Android Phone & VR Wireless / USB | In-app TLSv1.3 + Ed25519 SPAKE2 QR & 6-digit pairing, bundled `scrcpy-server` 5.1 (`H.264`/`HEVC`/`AV1` + audio), 11 VR presets | **TV Rail → Android & VR** | Beta (pending hardware check) |
-| PC Browser WebCast & Direct LAN | Chrome/Edge WebCodecs (`H.264`/`HEVC`) over local WSS (`:8765`, 4-digit PIN) + Direct `MDECK1` TLS TCP (`:8764`) | **TV Rail → Home** | Beta (pending hardware check) |
-| USB HDMI / UVC Capture | Direct USB capture dongle feed on TV USB host port | **TV Rail → Android & VR (Direct USB)** | Experimental |
-| Companion Web Remote UI | PIN-gated local browser control (`:8766`, `_mirrordeck-companion._tcp`) | **TV Settings → Companion** | Beta |
-| Multi-Device Grid on TV | Multi-tile layout with `Solo`/`Mix` audio focus and hardware decoder admission guard | **TV Rail → Multi-Grid** | Beta |
-| TV Screenshots, MP4 Recording & Clean Feed | `PixelCopy` PNG (`Pictures/Mirror Deck`), `MediaMuxer` MP4 (`Movies/Mirror Deck`, `200 MiB` floor), Clean Feed | **Fullscreen Viewer → OK / Menu** | Beta |
-| TV Fix Connection & Opt-In Updates | 8 bounded diagnostics, battery optimization deep-link, redacted report, opt-in GitHub check | **TV Rail → Fix Connection / Settings** | Beta |
+Untested on a physical TV. The API 34 x86 emulator test covers startup and basic checks. See the [sideload guide](docs/ANDROID_TV.md).
+
+| Feature | What it does | How to use | Status |
+|---|---|---|---|
+| TV interface | Remote navigation and appearance presets | Home and Customize | Beta |
+| AirPlay | Local video or audio-only receiver | Home → AirPlay | Experimental |
+| PC Browser Cast | WebCodecs stream over HTTPS/WSS | Home → PC Browser Cast | Experimental |
+| Companion | PIN remote over unencrypted HTTP | Home → Companion on a trusted LAN | Experimental |
+| Viewer | Scale, zoom, rotate, screenshots and MP4 video | Home → Open Viewer | Experimental |
+| Diagnostics and update check | Local checks and optional GitHub lookup | Fix Connection or Settings | Beta |
+| Android and VR | Pairing preview only | No playback path yet | Planned |
+| Multi-Grid and USB capture | Layout and capture components | Live sources unavailable | Planned |

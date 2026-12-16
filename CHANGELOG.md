@@ -1,16 +1,20 @@
 # Changelog
 
-## 1.2.0-beta.2 (Android TV APK · Preview) · December 16, 2026
-
-APK-only **Android TV OS 14** update (`com.krypttechnologies.mirrordeck.tv`, `versionCode = 1020002`, dual release ABIs `armeabi-v7a` + `arm64-v8a` targeting Haier Android TV 14 and general Android TV / Google TV devices). Desktop `1.2.0-beta.1` binaries and tag remain unchanged.
+## 1.2.0-beta.2 · Android TV only · December 16, 2026
 
 ### Added
-- Standalone Android TV Jetpack Compose (`androidx.tv`) Leanback app with D-pad focus rings, `48.dp` × `27.dp` overscan-safe margins, 6-section navigation rail (`Home`, `Android & VR`, `Multi-Grid`, `Customize`, `Fix Connection`, `Settings`), and `AndroidManifest` TV banner launcher.
-- Embedded JNI AirPlay engine (`UxPlay 1.74`, `OpenSSL 3.6.5`, `libplist 2.7.0`, Apple `ALAC`) with `MediaCodec` hardware `Surface` decoding up to 4K60, `AudioTrack` ALAC/PCM, FairPlay/PIN pairing, and `NsdManager` + built-in mDNS fallback inside an Android 14 `ForegroundService`.
-- In-app Android & VR receiver (`scrcpy-server` 5.1, H.264/HEVC/AV1 + audio, 11 VR headset crop/lens presets) featuring on-TV ISO 18004 QR & 6-digit Wireless Debugging pairing (`TLSv1.3` + `Ed25519 SPAKE2`), USB host transport, and remembered auto-reconnect.
-- PC Browser WebCast (`:8765` `H.264`/`HEVC` WebCodecs WSS with 4-digit PIN), Direct LAN `MDECK1` TLS TCP (`:8764`), experimental USB UVC/HDMI capture input, and PIN-gated Companion Web Remote (`:8766`).
-- Fullscreen TV viewer tools (`PixelCopy` PNG screenshots to `Pictures/Mirror Deck`, hardware `MediaMuxer` MP4 recording to `Movies/Mirror Deck` with `200 MiB` free-space guard, rotation/zoom/scale, auto-hiding HUD, OBS/camera Clean Feed) and Multi-Device Grid (`Solo`/`Mix` audio focus + decoder admission guard).
-- Fix Connection 8-point diagnostics with battery optimization deep-link and redacted report copy, strict opt-in GitHub update checker, `ANDROID_TV.md` sideload guide, and API 34 Google TV emulator CI smoke test.
+- Signed Android TV 14 preview for 32-bit and 64-bit ARM, with a D-pad interface, themes, diagnostics, optional updates and a viewer with zoom and scaling.
+- Experimental AirPlay, audio-only mode, PC Browser Cast and optional Companion remote.
+- Android TV 14 emulator smoke test, APK audits, corresponding sources and release checksums.
+
+### Fixed
+- Installed Android SDK tools in CI and matched the emulator ABI and test APKs.
+- Stopped receivers on LAN loss, removed the PC casting plaintext fallback and closed active clients on shutdown.
+- Focused connection prompts and opened the viewer on new AirPlay video sessions.
+
+### Known issues
+- Untested on physical TVs. Live capture, playback quality, audio and recording remain unverified. Android/VR playback, USB capture and live grid streams are unavailable. Companion uses unencrypted HTTP.
+- Desktop releases remain at 1.2.0-beta.1.
 
 ## 1.2.0-beta.1 · December 15, 2026
 

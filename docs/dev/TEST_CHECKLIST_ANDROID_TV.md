@@ -16,6 +16,8 @@ Never mark a physical Haier TV checkbox `[x]` from an emulator run, mock, or CI 
 
 - 2026-12-16 17:59 Kuwait · Signed APK rehearsal passed v2/v3 verification, ARM libraries, metadata and source ZIP test. Hardware verification remains open.
 
+- 2026-12-16 18:01 Kuwait · Final local candidate passed 51/51 JVM tests in 18 suites, both APK audits, lint, versions and wiki checks. Android phone/VR playback, USB capture and live grid cannot be accepted in this beta.
+
 ## First Session on Haier Android TV 14 (Owner Quick Acceptance Walk)
 
 Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 34), Build `UKNV.260408.001`, Kernel `5.15.180+`**.

@@ -1,11 +1,11 @@
 # Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 17:59 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: a79d639 fix(android-tv): focus connection prompts and open the viewer for incoming video (before this entry)
+Last updated: 2026-12-16 18:01 Kuwait by Codex
+Branch: dev/1.2-beta · Last commit: 02cbd6f build(android-tv): verify signing identity and package corresponding sources (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-14 — signing and packaging — PARTIAL
-- Exact next step: Correct release claims and run the final branch checks before tagging.
+- Current task: TV-14 — release candidate — PARTIAL
+- Exact next step: Verify final branch jobs. If green, fast-forward main, push v1.2.0-beta.2, then independently verify the signed draft and publish as a pre-release.
 - Uncommitted or stashed work: none (staged preview artifacts under gitignored `artifacts/1.2/android-tv/`)
 
 ## Start here if you are taking over
@@ -81,6 +81,11 @@ bash scripts/verify-android-apk.sh src/MirrorDeck.AndroidTv/app/build/outputs/ap
 - Keep the protected signing directory in the original Windows account and preserve the repository signing secrets. Future updates require the same signer. Never publish private keys or passwords.
 
 ## Session log (newest first)
+### 2026-12-16 18:01 Kuwait — Codex
+- Did: Corrected TV-only claims in the UI, installation guide, wiki, feature matrix, notices, changelog and release page. Documented unencrypted optional Companion HTTP and preview-only features. Owner explicitly waived physical testing for this beta after automation passes.
+- Verified: 51/51 tests in 18 suites, lint, instrumentation compilation, debug and release APK audit, actionlint, both version guards, wiki links. Desktop code and release workflow untouched.
+- Left: Physical TV, casting, recordings, sustained playback and upgrade remain untested. Finish the signed GitHub pre-release.
+
 ### 2026-12-16 17:59 Kuwait — Codex
 - Did: Verified the Android TV API 34 x86 emulator job and Home screenshot. Fixed relative ZIP output, pinned UxPlay revision, included scrcpy sources and validated all five dependency hashes. Added source CI, signer fingerprint check, provenance and draft digest checks.
 - Verified: ZIP integrity, no signing paths, actionlint, local APK v2/v3 signatures and both ARM ABIs. Public certificate SHA-256 5956c53a3f0cb5c5941464aa1ee46e12027939af86d10f428ebc5c5900a3639f. No signing material in Git.
