@@ -41,7 +41,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Automated / CI:** Desktop `scripts/test-version.ps1` (`1.2.0-beta.1`) passed locally; full `ubuntu-latest` `android-tv.yml` run including `scripts/test-wiki.ps1` (`pwsh`) awaiting CI push.
 
 ### TV-1 — Core Kotlin Architecture
-- [ ] **Automated / CI:** Unit tests pass for `SessionManager` 32-thread contention, `SettingsStore` v2 unknown-version preservation & hashed `devices`, `AppLog` redaction & 1 MiB rotation, `ThemeDocument`/`LayoutDocument` schema & URL/traversal rejection, `VrProfileCatalog` loading all 11 `assets/profiles/*.json`, and `HotkeyRegistry`.
+- [x] **Automated / CI:** Unit tests pass (`15/15` across 6 suites, `0` skipped) for `SessionManager` 32-thread contention, `SettingsStore` v2 unknown-version & higher-schema preservation + hashed `devices`, encrypted `TrustStore`, `AppLog` redaction & rotation, `ThemeDocument`/`LayoutDocument`/`KeyMappingProfile` schema & URL/traversal rejection, `VrProfileCatalog` loading all 11 `assets/profiles/*.json`, `MediaPaths`, `HotkeyRegistry`, and `GridLayoutMath` (`2026-12-16`).
 
 ### TV-2 — Native NDK & UxPlay 1.74 JNI Bridge
 - [ ] **Automated / CI:** OpenSSL 3.6.5, libplist 2.7.0, Apple ALAC, and UxPlay 1.74 (`dcbeb07`) compile cleanly with NDK r27 across `armeabi-v7a`, `arm64-v8a`, and `x86_64` with verified SHA-256 tarballs.
