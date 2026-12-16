@@ -56,7 +56,7 @@ Target TV: **Haier Android TV DVB (`Living Room TV`) — Android TV OS 14 (API 3
 - [ ] **Physical Haier TV 14:** iPhone/iPad/Mac 1080p/4K60 AirPlay mirroring runs smoothly (`MediaCodec` hardware decode), rotates portrait↔landscape without disconnect, handles `ALAC` (`ct=2`) + `AAC-ELD` (`ct=8`) + `LPCM` (`ct=1`) with synced audio, keeps screen awake during active mirroring, and shows Now Playing art/metadata in **Audio-only AirPlay** mode.
 
 ### TV-5 — Built-in ADB Protocol Client on TV
-- [ ] **Automated / CI:** Mock ADB handshake, TLS/SPAKE2 framing, `WIFI:T:ADB` QR payload, and USB host manager tests pass.
+- [x] **Automated / CI:** `AdbClientAndQrTest` (`6/6`) passes for BoringSSL-compatible Ed25519 SPAKE2 + HKDF + AES-128-GCM pairing handshake (valid & wrong PIN rejection), ADB 24-byte framing/checksum, Keystore/TrustStore RSA-2048 ADB pubkey & DigestInfo signing, mock TCP ADB daemon handshake/`shell`/`dumpsys battery`/`sync:` push/`openStream`, `WIFI:T:ADB` `QrCodeGenerator` V4-M matrix, session history, and single-shot auto-reconnect (`2026-12-16`).
 - [ ] **Physical Haier TV 14:** Android phone pairs via TV screen QR scan AND 6-digit PIN; USB OTG port connection prompts once and authorizes cleanly; connection history & opt-in auto-reconnect behave without reconnect loops.
 
 ### TV-6 — Native `scrcpy-server` 5.1 Client (Android + VR Deck)

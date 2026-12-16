@@ -62,6 +62,30 @@ object NativeBridge {
         if (loaded && handle != 0L) nativeAlacDestroy(handle)
     }
 
+    fun generateSelfSignedCert(commonName: String, validDays: Int = 825): Array<String>? =
+        if (loaded) nativeGenerateSelfSignedCert(commonName, validDays) else null
+
+    fun tlsClientConnect(
+        host: String,
+        port: Int,
+        certPem: String,
+        keyPem: String,
+        timeoutMs: Int = 10_000
+    ): Long = if (loaded) nativeTlsClientConnect(host, port, certPem, keyPem, timeoutMs) else 0L
+
+    fun tlsExportKeyingMaterial(handle: Long, label: String, outLen: Int): ByteArray? =
+        if (loaded && handle != 0L) nativeTlsExportKeyingMaterial(handle, label, outLen) else null
+
+    fun tlsWrite(handle: Long, data: ByteArray, offset: Int = 0, length: Int = data.size): Int =
+        if (loaded && handle != 0L) nativeTlsWrite(handle, data, offset, length) else -1
+
+    fun tlsReadExact(handle: Long, length: Int): ByteArray? =
+        if (loaded && handle != 0L) nativeTlsReadExact(handle, length) else null
+
+    fun tlsClose(handle: Long) {
+        if (loaded && handle != 0L) nativeTlsClose(handle)
+    }
+
     private external fun nativeGetVersion(): String
     private external fun nativeGetAbi(): String
     private external fun nativeSetKeyStorageBridge(bridge: KeyStorageBridge?)
@@ -74,4 +98,10 @@ object NativeBridge {
     private external fun nativeAlacCreate(cookie: ByteArray): Long
     private external fun nativeAlacDecode(handle: Long, packet: ByteArray): ByteArray?
     private external fun nativeAlacDestroy(handle: Long)
+    private external fun nativeGenerateSelfSignedCert(commonName: String, validDays: Int): Array<String>?
+    private external fun nativeTlsClientConnect(host: String, port: Int, certPem: String, keyPem: String, timeoutMs: Int): Long
+    private external fun nativeTlsExportKeyingMaterial(handle: Long, label: String, outLen: Int): ByteArray?
+    private external fun nativeTlsWrite(handle: Long, data: ByteArray, offset: Int, length: Int): Int
+    private external fun nativeTlsReadExact(handle: Long, length: Int): ByteArray?
+    private external fun nativeTlsClose(handle: Long)
 }

@@ -179,6 +179,7 @@ add_library(mirrordeck_airplay SHARED
     airplay_bridge.cpp
     alac_decoder_jni.cpp
     airplay_jni.cpp
+    tls_crypto_jni.cpp
 )
 
 target_include_directories(mirrordeck_airplay PRIVATE
