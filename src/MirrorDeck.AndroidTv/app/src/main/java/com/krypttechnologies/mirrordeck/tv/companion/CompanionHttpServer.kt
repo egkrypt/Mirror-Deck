@@ -51,6 +51,23 @@ private data class AdbClipboardRequest(val text: String)
 private data class AdbPushRequest(val fileName: String, val contentBase64: String)
 
 @Serializable
+private data class ViewerCommandRequest(val command: String, val value: String? = null)
+
+@Serializable
+private data class RemoteActionRequest(val action: String, val value: String? = null)
+
+@Serializable
+private data class AdbConnectRequest(
+    val host: String,
+    val port: Int = 5555,
+    val isVr: Boolean = false,
+    val vrProfileId: String = "quest-3",
+    val vrEyeMode: String = "LEFT",
+    val displayMode: String = "default",
+    val deviceName: String? = null
+)
+
+@Serializable
 private data class ErrorEnvelope(val ok: Boolean = false, val errors: List<String>)
 
 class CompanionHttpServer(
@@ -105,6 +122,11 @@ class CompanionHttpServer(
 
             if (method == "GET" && (path == "/" || path == "/index.html")) {
                 writeResponse(out, 200, "text/html; charset=utf-8", indexHtmlProvider().toByteArray(StandardCharsets.UTF_8))
+                return
+            }
+
+            if (method == "GET" && path == "/api/v1/auth-info") {
+                writeJson(out, 200, json.encodeToString(bridge.getAuthInfo()))
                 return
             }
 
@@ -270,6 +292,52 @@ class CompanionHttpServer(
                 }
             }
 
+            method == "POST" && path == "/api/v1/viewer/command" -> {
+                val parsed = runCatching { json.decodeFromString(ViewerCommandRequest.serializer(), bodyStr) }.getOrNull()
+                if (parsed == null || parsed.command.isBlank()) {
+                    writeJsonError(out, 400, listOf("Viewer command required."))
+                } else {
+                    val res = bridge.handleViewerCommand(parsed.command.trim(), parsed.value)
+                    writeJson(out, if (res.ok) 200 else 400, json.encodeToString(res))
+                }
+            }
+
+            method == "POST" && path == "/api/v1/remote/action" -> {
+                val parsed = runCatching { json.decodeFromString(RemoteActionRequest.serializer(), bodyStr) }.getOrNull()
+                if (parsed == null || parsed.action.isBlank()) {
+                    writeJsonError(out, 400, listOf("Remote action required."))
+                } else {
+                    val res = bridge.handleRemoteAction(parsed.action.trim(), parsed.value)
+                    writeJson(out, if (res.ok) 200 else 400, json.encodeToString(res))
+                }
+            }
+
+            method == "POST" && path == "/api/v1/adb/connect" -> {
+                val parsed = runCatching { json.decodeFromString(AdbConnectRequest.serializer(), bodyStr) }.getOrNull()
+                if (parsed == null || parsed.host.isBlank()) {
+                    writeJsonError(out, 400, listOf("Valid ADB LAN host required."))
+                } else {
+                    val res = bridge.triggerAdbConnect(
+                        host = parsed.host,
+                        port = parsed.port,
+                        isVr = parsed.isVr,
+                        vrProfileId = parsed.vrProfileId,
+                        vrEyeMode = parsed.vrEyeMode,
+                        displayMode = parsed.displayMode,
+                        deviceName = parsed.deviceName
+                    )
+                    writeJson(out, if (res.ok) 200 else 400, json.encodeToString(res))
+                }
+            }
+
+            method == "POST" && path == "/api/v1/adb/disconnect" -> {
+                val res = bridge.triggerAdbDisconnect()
+                writeJson(out, if (res.ok) 200 else 400, json.encodeToString(res))
+            }
+
+            method == "GET" && path == "/api/v1/diagnostics" ->
+                writeJson(out, 200, json.encodeToString(bridge.runDiagnostics()))
+
             method == "POST" && path == "/api/v1/adb/pair" -> {
                 val parsed = runCatching { json.decodeFromString(AdbPairRequest.serializer(), bodyStr) }.getOrNull()
                 if (parsed == null) {
@@ -313,7 +381,7 @@ class CompanionHttpServer(
             this.serviceName = serviceName
             this.serviceType = SERVICE_TYPE
             this.port = port
-            setAttribute("ver", "1.2.0-beta.2")
+            setAttribute("ver", "1.2.0-beta.3")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && activeNetwork != null) {
                 network = activeNetwork
             }

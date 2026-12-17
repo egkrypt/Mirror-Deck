@@ -3,41 +3,75 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Mirror Deck TV — PC Browser Cast</title>
+<title>Mirror Deck TV — Instant LAN Cast</title>
 <style>
-  :root { color-scheme: dark; --bg: #0f1117; --surface: #171a23; --border: #2a3040; --text: #f3f6fc; --muted: #9aa5ba; --accent: #3b82f6; --ok: #22c55e; --err: #ef4444; }
-  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: grid; place-items: center; min-height: 100vh; padding: 24px; }
-  .card { width: min(520px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px; box-sizing: border-box; }
-  h1 { margin: 0 0 8px; font-size: 1.4rem; }
-  p { margin: 0 0 18px; color: var(--muted); line-height: 1.45; }
-  label { display: block; font-size: 0.9rem; margin-bottom: 6px; color: var(--muted); }
-  input, select, button { width: 100%; box-sizing: border-box; border-radius: 10px; font-size: 1rem; padding: 11px 14px; }
-  input, select { background: #0f121a; border: 1px solid var(--border); color: var(--text); margin-bottom: 14px; }
-  button { border: 0; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
+  :root { color-scheme: dark; --bg: #0b0e14; --surface: #151a24; --border: #2a3346; --text: #f3f6fc; --muted: #93a1b8; --accent: #3b82f6; --ok: #22c55e; --err: #ef4444; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: grid; place-items: center; min-height: 100dvh; padding: 16px; }
+  .card { width: min(540px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; }
+  h1 { margin: 0 0 6px; font-size: 1.3rem; }
+  p { margin: 0 0 14px; color: var(--muted); line-height: 1.45; font-size: 0.9rem; }
+  label { display: block; font-size: 0.84rem; margin-bottom: 5px; color: var(--muted); }
+  input, select, button { width: 100%; border-radius: 10px; font-size: 0.95rem; padding: 11px 13px; }
+  input, select { background: #0d1017; border: 1px solid var(--border); color: var(--text); margin-bottom: 12px; }
+  button { border: 0; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; margin-top: 6px; }
+  button.alt { background: #1e293b; border: 1px solid var(--border); }
   button.stop { background: var(--err); margin-top: 10px; }
-  .status { margin-top: 16px; padding: 12px; border-radius: 10px; background: #0d1018; border: 1px solid var(--border); font-size: 0.9rem; }
+  .status { margin-top: 14px; padding: 11px; border-radius: 10px; background: #0d1017; border: 1px solid var(--border); font-size: 0.88rem; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 </style>
 </head>
 <body>
 <div class="card">
-  <h1>Cast PC Screen to Mirror Deck TV</h1>
-  <p>Zero-install LAN stream using local WebCodecs + HTTPS/WSS. Nothing leaves your local network.</p>
-  <label for="pin">4-Digit TV PIN</label>
-  <input id="pin" type="text" inputmode="numeric" maxlength="4" placeholder="Enter PIN shown on TV" />
-  <label for="fps">Target Frame Rate</label>
-  <select id="fps">
-    <option value="60" selected>60 fps (Smooth)</option>
-    <option value="30">30 fps (Power Saving)</option>
-  </select>
-  <button id="startBtn">Share Screen / Window + System Audio</button>
+  <h1>Instant Cast to Mirror Deck TV</h1>
+  <p>Works on Windows, Mac, Chromebook, Samsung DeX browser, and Meta Quest Browser on the same Wi-Fi — no Developer Options needed.</p>
+
+  <div id="pinRow" style="display:none;">
+    <label for="pin">4-Digit TV PIN</label>
+    <input id="pin" type="text" inputmode="numeric" maxlength="4" placeholder="Enter 4-digit PIN shown on TV" />
+  </div>
+
+  <div class="row">
+    <div>
+      <label for="fps">Frame Rate</label>
+      <select id="fps">
+        <option value="60" selected>60 fps (Smooth)</option>
+        <option value="30">30 fps (Power Save)</option>
+      </select>
+    </div>
+    <div>
+      <label for="bitrate">Bitrate</label>
+      <select id="bitrate">
+        <option value="12000000" selected>12 Mbps (HD/FHD)</option>
+        <option value="6000000">6 Mbps (Wi-Fi Save)</option>
+        <option value="20000000">20 Mbps (Ultra)</option>
+      </select>
+    </div>
+  </div>
+
+  <button id="screenBtn">Cast Screen / Window + System Audio</button>
+  <button id="camBtn" class="alt">Cast Camera + Mic (Mobile / VR Browser)</button>
+  <label for="filePick" style="margin-top:12px;">Or Cast Local Video File Directly to TV:</label>
+  <input id="filePick" type="file" accept="video/*" style="margin-bottom:4px;" />
   <button id="stopBtn" class="stop" style="display:none;">Stop Casting</button>
-  <div id="status" class="status">Ready to connect.</div>
+  <div id="status" class="status">Ready on local Wi-Fi.</div>
+  <video id="helperVideo" muted playsinline style="display:none;"></video>
 </div>
+
 <script>
 const statusEl = document.getElementById('status');
-const startBtn = document.getElementById('startBtn');
+const screenBtn = document.getElementById('screenBtn');
+const camBtn = document.getElementById('camBtn');
 const stopBtn = document.getElementById('stopBtn');
-let ws = null, mediaStream = null, encoder = null, audioCtx = null, frameTimer = null, seq = 0;
+const filePick = document.getElementById('filePick');
+const helperVideo = document.getElementById('helperVideo');
+
+let ws = null, mediaStream = null, encoder = null, audioCtx = null, scriptNode = null, rafId = 0, running = false, seq = 0, requirePin = false;
+
+fetch('/api/cast-info').then(r => r.json()).then(info => {
+  requirePin = !!info.requirePin;
+  document.getElementById('pinRow').style.display = requirePin ? 'block' : 'none';
+}).catch(() => {});
 
 function packMediaFrame(type, flags, ptsUs, payloadBytes) {
   const buf = new ArrayBuffer(14 + payloadBytes.byteLength);
@@ -51,82 +85,179 @@ function packMediaFrame(type, flags, ptsUs, payloadBytes) {
 }
 
 function stopCast(msg) {
-  if (frameTimer) { clearInterval(frameTimer); frameTimer = null; }
-  if (encoder) { try { encoder.close(); } catch (_) {} encoder = null; }
+  running = false;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  if (scriptNode) { try { scriptNode.disconnect(); } catch (_) {} scriptNode = null; }
   if (audioCtx) { try { audioCtx.close(); } catch (_) {} audioCtx = null; }
+  if (encoder) { try { encoder.close(); } catch (_) {} encoder = null; }
   if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  helperVideo.srcObject = null;
+  if (helperVideo.src) { URL.revokeObjectURL(helperVideo.src); helperVideo.removeAttribute('src'); }
   if (ws) { try { ws.close(); } catch (_) {} ws = null; }
-  startBtn.style.display = 'block';
+  screenBtn.style.display = 'block';
+  camBtn.style.display = 'block';
   stopBtn.style.display = 'none';
   if (msg) statusEl.textContent = msg;
 }
 
 stopBtn.onclick = () => stopCast('Stopped.');
 
-startBtn.onclick = async () => {
+function startAudioPump(stream) {
+  const aTracks = stream.getAudioTracks();
+  if (!aTracks || !aTracks.length) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioCtx({ sampleRate: 48000 });
+    const src = audioCtx.createMediaStreamSource(new MediaStream([aTracks[0]]));
+    scriptNode = audioCtx.createScriptProcessor(2048, 2, 2);
+    scriptNode.onaudioprocess = (ev) => {
+      if (!running || !ws || ws.readyState !== 1) return;
+      const ch0 = ev.inputBuffer.getChannelData(0);
+      const ch1 = ev.inputBuffer.numberOfChannels > 1 ? ev.inputBuffer.getChannelData(1) : ch0;
+      const pcm = new Int16Array(ch0.length * 2);
+      for (let i = 0; i < ch0.length; i++) {
+        pcm[i * 2] = Math.max(-32768, Math.min(32767, Math.round(ch0[i] * 32767)));
+        pcm[i * 2 + 1] = Math.max(-32768, Math.min(32767, Math.round(ch1[i] * 32767)));
+      }
+      ws.send(packMediaFrame(3, 0, performance.now() * 1000, new Uint8Array(pcm.buffer)));
+    };
+    src.connect(scriptNode);
+    scriptNode.connect(audioCtx.destination);
+  } catch (_) {}
+}
+
+async function beginStream(stream) {
+  if (typeof VideoEncoder === 'undefined') {
+    statusEl.textContent = 'WebCodecs VideoEncoder unavailable in this browser. Update Chrome/Edge/Samsung Internet.';
+    stream.getTracks().forEach(t => t.stop());
+    return;
+  }
   const pin = document.getElementById('pin').value.trim();
-  if (!/^\d{4}$/.test(pin)) { statusEl.textContent = 'Enter the 4-digit PIN shown on your TV.'; return; }
-  if (typeof VideoEncoder === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-    statusEl.textContent = 'WebCodecs / screen capture requires recent Chrome or Edge over HTTPS.';
+  if (requirePin && !/^\d{4}$/.test(pin)) {
+    statusEl.textContent = 'Enter the 4-digit PIN shown on your TV.';
+    stream.getTracks().forEach(t => t.stop());
+    return;
+  }
+
+  mediaStream = stream;
+  const fps = parseInt(document.getElementById('fps').value, 10) || 60;
+  const bitrate = parseInt(document.getElementById('bitrate').value, 10) || 12000000;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.binaryType = 'arraybuffer';
+
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ pin, deviceId: 'browser-' + (navigator.platform || 'web'), deviceName: 'Browser Cast' }));
+  };
+
+  ws.onmessage = async (ev) => {
+    if (typeof ev.data !== 'string') return;
+    const msg = JSON.parse(ev.data);
+    if (!msg.ok) { stopCast('TV rejected connection: ' + (msg.error || 'denied')); return; }
+
+    running = true;
+    screenBtn.style.display = 'none';
+    camBtn.style.display = 'none';
+    stopBtn.style.display = 'block';
+    statusEl.textContent = 'Streaming live to TV over Wi-Fi...';
+
+    const vTrack = mediaStream.getVideoTracks()[0];
+    const settings = vTrack.getSettings ? vTrack.getSettings() : {};
+    const w = Math.max(320, Math.min(1920, (settings.width || 1280) & ~1));
+    const h = Math.max(240, Math.min(1080, (settings.height || 720) & ~1));
+
+    const meta = new ArrayBuffer(8);
+    new DataView(meta).setInt32(0, w, false);
+    new DataView(meta).setInt32(4, h, false);
+    ws.send(packMediaFrame(5, 0, 0, meta));
+
+    encoder = new VideoEncoder({
+      output: (chunk) => {
+        if (!ws || ws.readyState !== 1) return;
+        const bytes = new Uint8Array(chunk.byteLength);
+        chunk.copyTo(bytes);
+        const flags = chunk.type === 'key' ? 2 : 0;
+        ws.send(packMediaFrame(1, flags, chunk.timestamp || 0, bytes));
+      },
+      error: (err) => stopCast('VideoEncoder error: ' + (err && err.message ? err.message : 'failed'))
+    });
+    encoder.configure({ codec: 'avc1.420028', width: w, height: h, bitrate, framerate: fps, avc: { format: 'annexb' } });
+
+    startAudioPump(mediaStream);
+
+    if (typeof MediaStreamTrackProcessor !== 'undefined') {
+      const reader = new MediaStreamTrackProcessor({ track: vTrack }).readable.getReader();
+      (async () => {
+        while (running && encoder && ws && ws.readyState === 1) {
+          const { value, done } = await reader.read();
+          if (done || !value) break;
+          if (encoder.encodeQueueSize < 4) {
+            encoder.encode(value, { keyFrame: (seq++ % (fps * 2)) === 0 });
+          }
+          value.close();
+        }
+      })();
+    } else {
+      helperVideo.srcObject = mediaStream;
+      await helperVideo.play().catch(() => {});
+      const pumpVideoEl = () => {
+        if (!running || !encoder || !ws || ws.readyState !== 1) return;
+        if (helperVideo.readyState >= 2 && encoder.encodeQueueSize < 4) {
+          try {
+            const vf = new VideoFrame(helperVideo, { timestamp: performance.now() * 1000 });
+            encoder.encode(vf, { keyFrame: (seq++ % (fps * 2)) === 0 });
+            vf.close();
+          } catch (_) {}
+        }
+        rafId = requestAnimationFrame(pumpVideoEl);
+      };
+      rafId = requestAnimationFrame(pumpVideoEl);
+    }
+
+    vTrack.onended = () => stopCast('Stream ended.');
+  };
+
+  ws.onclose = () => stopCast('Disconnected from TV.');
+}
+
+screenBtn.onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    statusEl.textContent = 'Screen capture unavailable in this mobile/VR browser — use Camera Cast or Local Video File below.';
     return;
   }
   try {
     const fps = parseInt(document.getElementById('fps').value, 10) || 60;
-    mediaStream = await navigator.mediaDevices.getDisplayMedia({
+    const stream = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: { ideal: fps }, width: { ideal: 1920 }, height: { ideal: 1080 } },
       audio: true
     });
-    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    ws = new WebSocket(`${proto}//${location.host}/ws`);
-    ws.binaryType = 'arraybuffer';
-    ws.onopen = () => {
-      ws.send(JSON.stringify({ pin, deviceId: 'browser-' + navigator.platform, deviceName: 'PC Browser' }));
-    };
-    ws.onmessage = async (ev) => {
-      if (typeof ev.data !== 'string') return;
-      const msg = JSON.parse(ev.data);
-      if (!msg.ok) { stopCast('TV rejected connection: ' + (msg.error || 'denied')); return; }
-      startBtn.style.display = 'none';
-      stopBtn.style.display = 'block';
-      statusEl.textContent = 'Streaming to TV over LAN...';
-      const vTrack = mediaStream.getVideoTracks()[0];
-      const settings = vTrack.getSettings();
-      const w = Math.max(320, settings.width || 1920);
-      const h = Math.max(240, settings.height || 1080);
-      const meta = new ArrayBuffer(8);
-      new DataView(meta).setInt32(0, w, false);
-      new DataView(meta).setInt32(4, h, false);
-      ws.send(packMediaFrame(5, 0, 0, meta));
+    await beginStream(stream);
+  } catch (e) { statusEl.textContent = 'Cancelled: ' + (e && e.message ? e.message : 'permission denied'); }
+};
 
-      encoder = new VideoEncoder({
-        output: (chunk) => {
-          if (!ws || ws.readyState !== 1) return;
-          const bytes = new Uint8Array(chunk.byteLength);
-          chunk.copyTo(bytes);
-          const flags = chunk.type === 'key' ? 2 : 0;
-          ws.send(packMediaFrame(1, flags, chunk.timestamp || 0, bytes));
-        },
-        error: () => stopCast('VideoEncoder error')
-      });
-      encoder.configure({ codec: 'avc1.420028', width: w, height: h, bitrate: 10_000_000, framerate: fps, avc: { format: 'annexb' } });
-
-      if (typeof MediaStreamTrackProcessor !== 'undefined') {
-        const reader = new MediaStreamTrackProcessor({ track: vTrack }).readable.getReader();
-        (async () => {
-          while (encoder && ws && ws.readyState === 1) {
-            const { value, done } = await reader.read();
-            if (done || !value) break;
-            encoder.encode(value, { keyFrame: (seq++ % (fps * 2)) === 0 });
-            value.close();
-          }
-        })();
-      }
-      vTrack.onended = () => stopCast('Screen share ended.');
-    };
-    ws.onclose = () => stopCast('Disconnected from TV.');
-  } catch (e) {
-    stopCast('Failed: ' + (e && e.message ? e.message : 'cancelled'));
+camBtn.onclick = async () => {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    statusEl.textContent = 'Camera unavailable in this browser.';
+    return;
   }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true });
+    await beginStream(stream);
+  } catch (e) { statusEl.textContent = 'Camera denied: ' + (e && e.message ? e.message : 'error'); }
+};
+
+filePick.onchange = async () => {
+  const f = filePick.files && filePick.files[0];
+  if (!f || !helperVideo.captureStream) {
+    statusEl.textContent = 'Video file captureStream unsupported in this browser.';
+    return;
+  }
+  const url = URL.createObjectURL(f);
+  helperVideo.src = url;
+  helperVideo.muted = false;
+  await helperVideo.play();
+  const stream = helperVideo.captureStream(30);
+  await beginStream(stream);
 };
 </script>
 </body>

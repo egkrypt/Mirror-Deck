@@ -1,8 +1,8 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 
-$expectedVersion = '1.2.0-beta.2'
-$expectedCode = '1020002'
+$expectedVersion = '1.2.0-beta.3'
+$expectedCode = '1020003'
 
 $checks = @{
     'src/MirrorDeck.AndroidTv/app/build.gradle.kts' = @(

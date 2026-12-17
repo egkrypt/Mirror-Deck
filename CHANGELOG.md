@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0-beta.3 (Android TV APK · Preview) · December 17, 2026
+
+APK-only **Android TV OS 14** update (`com.krypttechnologies.mirrordeck.tv`, `versionCode = 1020003`) addressing physical Haier Android TV 14 test findings from `v1.2.0-beta.2`. Desktop `1.2.0-beta.1` and published `v1.2.0-beta.2` tag remain unchanged.
+
+### Fixed
+- **AirPlay & WebCast black screen (`HardwareVideoDecoder` + `FullscreenViewerScreen`):** Added `AnnexBNalSplitter` so UxPlay's combined `[SPS][PPS][IDR]` and `[VPS][SPS][PPS][IDR]` buffers feed pure parameter sets (`csd-0` / `csd-1`, `BUFFER_FLAG_CODEC_CONFIG`) separately from IDR frames (`BUFFER_FLAG_KEY_FRAME`); added `GopReplayBuffer` to retain config + IDR frames until `Surface` attaches; added 3-tier `MediaCodec` init fallback and crop-aware output sizing; switched player view from `SurfaceView` to `TextureView` (`isOpaque = false`) with `TextureView.bitmap` screenshot capture.
+- **TV viewer bar & Companion PIN refresh glitch:** Removed the unclickable bottom viewer bar from the TV fullscreen player and moved all viewer controls (`Fit`/`Fill`/`Stretch`/`1:1`, `Rotate`, `Zoom`, `VR Left/Right/2D`, `Mute`, `Screenshot`, `Record MP4`, `Clean Feed`, `Stats HUD`, TV nav, AirPlay approval) into Companion (`http://<TV-IP>:8766`). Prevented settings changes from tearing down Companion or regenerating PINs while active, persisted tokens in `localStorage`, and made Companion & WebCast PINs optional (`OFF` by default on trusted home LAN).
+- **WebCast audio & mobile/VR browser support:** Added `PCM16 48 kHz` Web Audio forwarding, `<video>` + `requestAnimationFrame` `VideoFrame` fallback alongside `MediaStreamTrackProcessor`, plus **Camera + Mic** and **Local Video File** casting modes on `:8765` with zero Developer Options required.
+- **End-to-end Android, Samsung DeX & VR `scrcpy` wiring:** Connected live `ScrcpyClientSession` launching across TV UI and Companion for Android Wireless Debugging, Samsung DeX Virtual Desktop (`new_display=1920x1080/240`), and all 11 VR headset profiles.
+
 ## 1.2.0-beta.2 · Android TV only · December 16, 2026
 
 ### Added

@@ -141,7 +141,7 @@ object GitHubUpdateChecker {
             connectTimeout = 8_000
             readTimeout = 8_000
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "MirrorDeck-AndroidTV/1.2.0-beta.2")
+            setRequestProperty("User-Agent", "MirrorDeck-AndroidTV/${com.krypttechnologies.mirrordeck.tv.BuildConfig.VERSION_NAME}")
         }
         val code = conn.responseCode
         if (code !in 200..299) {

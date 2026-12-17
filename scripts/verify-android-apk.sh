@@ -68,8 +68,8 @@ badging="$("$aapt2_bin" dump badging "$apk" | tr -d '\r')"
 xmltree="$("$aapt2_bin" dump xmltree "$apk" --file AndroidManifest.xml | tr -d '\r')"
 
 grep -Fq "package: name='com.krypttechnologies.mirrordeck.tv'" <<<"$badging" || { echo "Unexpected package name in badging" >&2; exit 1; }
-grep -Fq "versionCode='1020002'" <<<"$badging" || { echo "Missing versionCode 1020002 in badging" >&2; exit 1; }
-grep -Fq "versionName='1.2.0-beta.2'" <<<"$badging" || { echo "Missing versionName 1.2.0-beta.2 in badging" >&2; exit 1; }
+grep -Fq "versionCode='1020003'" <<<"$badging" || { echo "Missing versionCode 1020003 in badging" >&2; exit 1; }
+grep -Fq "versionName='1.2.0-beta.3'" <<<"$badging" || { echo "Missing versionName 1.2.0-beta.3 in badging" >&2; exit 1; }
 grep -Fq "targetSdkVersion:'34'" <<<"$badging" || { echo "Missing targetSdkVersion 34 in badging" >&2; exit 1; }
 grep -Eq "banner='res/" <<<"$badging" || { echo "Missing Android TV banner in badging" >&2; exit 1; }
 grep -Fq "leanback-launchable-activity:" <<<"$badging" || { echo "Missing leanback-launchable-activity in badging" >&2; exit 1; }

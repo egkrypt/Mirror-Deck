@@ -1,25 +1,17 @@
 package com.krypttechnologies.mirrordeck.tv.ui
 
+import android.graphics.SurfaceTexture
 import android.view.KeyEvent
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -27,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,21 +27,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
+import com.krypttechnologies.mirrordeck.tv.ReceiverController
+import com.krypttechnologies.mirrordeck.tv.ViewerToolCallbacks
 import com.krypttechnologies.mirrordeck.tv.core.CleanFeedChroma
 import com.krypttechnologies.mirrordeck.tv.core.HotkeyRegistry
-import com.krypttechnologies.mirrordeck.tv.core.ScaleMode
 import com.krypttechnologies.mirrordeck.tv.core.TvHotkeyAction
 import com.krypttechnologies.mirrordeck.tv.media.HardwareVideoDecoder
 import com.krypttechnologies.mirrordeck.tv.media.VideoDecoderStats
@@ -57,13 +56,13 @@ import com.krypttechnologies.mirrordeck.tv.viewer.RecordingStopReason
 import com.krypttechnologies.mirrordeck.tv.viewer.ScreenshotResult
 import com.krypttechnologies.mirrordeck.tv.viewer.TvMp4Recorder
 import com.krypttechnologies.mirrordeck.tv.viewer.TvScreenshotCapturer
-import com.krypttechnologies.mirrordeck.tv.viewer.ViewerTransformState
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun FullscreenViewerScreen(
     deviceName: String,
+    companionUrl: String,
     videoDecoder: HardwareVideoDecoder,
     stats: VideoDecoderStats,
     tokens: TvThemeTokens,
@@ -75,71 +74,59 @@ fun FullscreenViewerScreen(
     onCloseViewer: () -> Unit
 ) {
     val context = LocalContext.current
-    var viewerState by remember {
-        mutableStateOf(
-            ViewerTransformState(
-                cleanFeedChroma = initialChroma,
-                hudLastInteractionMs = System.currentTimeMillis()
-            )
-        )
-    }
+    val viewerState by ReceiverController.viewerState.collectAsState()
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var surfaceViewRef by remember { mutableStateOf<SurfaceView?>(null) }
+    var textureViewRef by remember { mutableStateOf<TextureView?>(null) }
     var recorderRef by remember { mutableStateOf<TvMp4Recorder?>(null) }
+
+    LaunchedEffect(initialChroma) {
+        ReceiverController.setCleanFeedChroma(initialChroma)
+    }
 
     LaunchedEffect(Unit) {
         while (true) {
             delay(500L)
             nowMs = System.currentTimeMillis()
             recorderRef?.let { rec ->
-                if (viewerState.recordingActive) {
-                    viewerState = viewerState.copy(recordingDurationSec = rec.currentDurationSeconds())
+                if (ReceiverController.viewerState.value.recordingActive) {
+                    ReceiverController.updateViewerState {
+                        it.copy(recordingDurationSec = rec.currentDurationSeconds())
+                    }
                 }
             }
         }
     }
 
-    DisposableEffect(videoDecoder) {
-        onDispose {
-            recorderRef?.let {
-                videoDecoder.setSampleTap(null)
-                it.stop()
-            }
-            recorderRef = null
-            videoDecoder.attachSurface(null)
-        }
-    }
-
-    fun touchHud() {
-        nowMs = System.currentTimeMillis()
-        viewerState = viewerState.showHud(nowMs)
-    }
-
     fun triggerScreenshot() {
-        val sv = surfaceViewRef ?: return
-        TvScreenshotCapturer.captureSurfaceView(context, sv, deviceName) { res ->
-            nowMs = System.currentTimeMillis()
-            viewerState = when (res) {
-                is ScreenshotResult.Saved -> viewerState.withToast("Saved screenshot: ${res.displayName}", nowMs)
-                is ScreenshotResult.Failed -> viewerState.withToast(res.reason, nowMs)
+        val tv = textureViewRef ?: return
+        TvScreenshotCapturer.captureTextureView(context, tv, deviceName) { res ->
+            val t = System.currentTimeMillis()
+            nowMs = t
+            ReceiverController.updateViewerState { st ->
+                when (res) {
+                    is ScreenshotResult.Saved -> st.withToast("Saved screenshot: ${res.displayName}", t)
+                    is ScreenshotResult.Failed -> st.withToast(res.reason, t)
+                }
             }
         }
     }
 
     fun toggleRecording() {
-        nowMs = System.currentTimeMillis()
+        val t = System.currentTimeMillis()
+        nowMs = t
         val existing = recorderRef
-        if (existing != null && viewerState.recordingActive) {
+        if (existing != null && ReceiverController.viewerState.value.recordingActive) {
             videoDecoder.setSampleTap(null)
             val stopRes = existing.stop()
             recorderRef = null
-            viewerState = viewerState.copy(recordingActive = false, recordingDurationSec = 0)
             val msg = when (stopRes) {
                 is RecordingStopReason.Completed -> "Saved MP4: ${stopRes.fileName}"
                 is RecordingStopReason.LowStorageAborted -> "Low storage (<200 MB): saved ${stopRes.fileName}"
                 is RecordingStopReason.Failed -> stopRes.reason
             }
-            viewerState = viewerState.withToast(msg, nowMs)
+            ReceiverController.updateViewerState {
+                it.copy(recordingActive = false, recordingDurationSec = 0).withToast(msg, t)
+            }
             return
         }
 
@@ -151,41 +138,63 @@ fun FullscreenViewerScreen(
                 is RecordingStopReason.Completed -> "Saved MP4: ${autoReason.fileName}"
                 is RecordingStopReason.Failed -> autoReason.reason
             }
-            viewerState = viewerState.copy(recordingActive = false, recordingDurationSec = 0)
-                .withToast(msg, System.currentTimeMillis())
+            ReceiverController.updateViewerState {
+                it.copy(recordingActive = false, recordingDurationSec = 0).withToast(msg, System.currentTimeMillis())
+            }
         }
         rec.updateVideoDimensions(stats.width, stats.height)
         if (rec.start()) {
             recorderRef = rec
             videoDecoder.setSampleTap(rec)
-            viewerState = viewerState.copy(recordingActive = true, recordingDurationSec = 0)
-                .withToast("Recording MP4 to Movies/Mirror Deck...", nowMs)
+            ReceiverController.updateViewerState {
+                it.copy(recordingActive = true, recordingDurationSec = 0)
+                    .withToast("Recording MP4 to Movies/Mirror Deck...", t)
+            }
         } else {
-            viewerState = viewerState.withToast("Cannot start recording (requires >= 200 MB free space).", nowMs)
+            ReceiverController.updateViewerState {
+                it.withToast("Cannot start recording (requires >= 200 MB free space).", t)
+            }
         }
     }
 
-    fun handleAction(action: TvHotkeyAction) {
-        touchHud()
-        when (action) {
-            TvHotkeyAction.TOGGLE_OVERLAY -> viewerState = if (viewerState.isHudShownAt(nowMs)) viewerState.hideHud() else viewerState.showHud(nowMs)
-            TvHotkeyAction.SCREENSHOT -> triggerScreenshot()
-            TvHotkeyAction.TOGGLE_RECORDING -> toggleRecording()
-            TvHotkeyAction.ROTATE_LEFT -> viewerState = viewerState.rotateLeft()
-            TvHotkeyAction.ROTATE_RIGHT -> viewerState = viewerState.rotateRight()
-            TvHotkeyAction.CYCLE_SCALE -> viewerState = viewerState.cycleScale()
-            TvHotkeyAction.TOGGLE_MUTE -> {
-                val nextMute = !viewerState.muted
-                viewerState = viewerState.copy(muted = nextMute)
-                onMuteChanged(nextMute)
+    DisposableEffect(videoDecoder, deviceName) {
+        ReceiverController.registerViewerToolCallbacks(
+            object : ViewerToolCallbacks {
+                override fun onScreenshot() = triggerScreenshot()
+                override fun onToggleRecord() = toggleRecording()
+                override fun onMuteChanged(muted: Boolean) = onMuteChanged(muted)
+                override fun onDisconnect() = onDisconnect()
+                override fun onCloseViewer() = onCloseViewer()
             }
-            TvHotkeyAction.TOGGLE_CLEAN_FEED -> viewerState = viewerState.copy(cleanFeed = !viewerState.cleanFeed)
-            TvHotkeyAction.TOGGLE_STATS -> viewerState = viewerState.copy(showStats = !viewerState.showStats)
-            TvHotkeyAction.ZOOM_IN -> viewerState = viewerState.zoomIn()
-            TvHotkeyAction.ZOOM_OUT -> viewerState = viewerState.zoomOut()
-            TvHotkeyAction.ZOOM_RESET -> viewerState = viewerState.zoomReset()
-            TvHotkeyAction.DISCONNECT -> onDisconnect()
+        )
+        onDispose {
+            ReceiverController.registerViewerToolCallbacks(null)
+            recorderRef?.let {
+                videoDecoder.setSampleTap(null)
+                it.stop()
+            }
+            recorderRef = null
+            videoDecoder.attachSurface(null)
         }
+    }
+
+    fun dispatchHotkeyAction(action: TvHotkeyAction) {
+        val cmd = when (action) {
+            TvHotkeyAction.SCREENSHOT -> "screenshot"
+            TvHotkeyAction.TOGGLE_RECORDING -> "toggleRecord"
+            TvHotkeyAction.ROTATE_LEFT -> "rotateLeft"
+            TvHotkeyAction.ROTATE_RIGHT -> "rotateRight"
+            TvHotkeyAction.CYCLE_SCALE -> "cycleScale"
+            TvHotkeyAction.TOGGLE_MUTE -> "toggleMute"
+            TvHotkeyAction.TOGGLE_CLEAN_FEED -> "toggleCleanFeed"
+            TvHotkeyAction.TOGGLE_STATS -> "toggleStats"
+            TvHotkeyAction.ZOOM_IN -> "zoomIn"
+            TvHotkeyAction.ZOOM_OUT -> "zoomOut"
+            TvHotkeyAction.ZOOM_RESET -> "zoomReset"
+            TvHotkeyAction.DISCONNECT -> "disconnect"
+            TvHotkeyAction.TOGGLE_OVERLAY -> "toggleStats"
+        }
+        ReceiverController.applyViewerCommand(cmd)
     }
 
     val bgColor = if (viewerState.cleanFeed) {
@@ -199,15 +208,16 @@ fun FullscreenViewerScreen(
     }
 
     var viewport by remember { mutableStateOf(IntSize.Zero) }
-    val scales = viewerState.scales(viewport.width, viewport.height, stats.width, stats.height)
+    val geometry = viewerState.transformGeometry(viewport.width, viewport.height, stats.width, stats.height)
     val focus = remember { FocusRequester() }
-    LaunchedEffect(viewerState.isHudShownAt(nowMs)) { focus.requestFocus() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
     androidx.activity.compose.BackHandler { onCloseViewer() }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(bgColor)
+            .clipToBounds()
             .onSizeChanged { viewport = it }
             .focusRequester(focus)
             .onKeyEvent { keyEv ->
@@ -215,10 +225,6 @@ fun FullscreenViewerScreen(
                 val native = keyEv.nativeKeyEvent
                 if (native.keyCode == KeyEvent.KEYCODE_BACK || native.keyCode == KeyEvent.KEYCODE_ESCAPE) {
                     onCloseViewer()
-                    return@onKeyEvent true
-                }
-                if (native.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || native.keyCode == KeyEvent.KEYCODE_MENU) {
-                    handleAction(TvHotkeyAction.TOGGLE_OVERLAY)
                     return@onKeyEvent true
                 }
                 val action = AndroidKeyEventMapper.dispatch(
@@ -230,7 +236,7 @@ fun FullscreenViewerScreen(
                     controlModeActive = controlModeActive
                 )
                 if (action != null) {
-                    handleAction(action)
+                    dispatchHotkeyAction(action)
                     true
                 } else {
                     false
@@ -243,28 +249,73 @@ fun FullscreenViewerScreen(
                 .fillMaxSize()
                 .graphicsLayer(
                     rotationZ = viewerState.rotation.toFloat(),
-                    scaleX = scales.first,
-                    scaleY = scales.second
+                    scaleX = geometry.scaleX,
+                    scaleY = geometry.scaleY,
+                    translationX = geometry.translationX,
+                    translationY = geometry.translationY
                 ),
             factory = { ctx ->
-                SurfaceView(ctx).apply {
-                    holder.addCallback(object : SurfaceHolder.Callback {
-                        override fun surfaceCreated(holder: SurfaceHolder) {
-                            videoDecoder.attachSurface(holder.surface)
+                TextureView(ctx).apply {
+                    isOpaque = false
+                    var attachedSurface: Surface? = null
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) {
+                            attachedSurface?.release()
+                            val surf = Surface(st)
+                            attachedSurface = surf
+                            videoDecoder.attachSurface(surf)
                         }
 
-                        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                            videoDecoder.attachSurface(holder.surface)
+                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, width: Int, height: Int) {
+                            if (attachedSurface == null || attachedSurface?.isValid != true) {
+                                attachedSurface?.release()
+                                val surf = Surface(st)
+                                attachedSurface = surf
+                                videoDecoder.attachSurface(surf)
+                            }
                         }
 
-                        override fun surfaceDestroyed(holder: SurfaceHolder) {
+                        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                             videoDecoder.attachSurface(null)
+                            attachedSurface?.release()
+                            attachedSurface = null
+                            return true
                         }
-                    })
-                    surfaceViewRef = this
+
+                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+                    }
+                    textureViewRef = this
                 }
             }
         )
+
+        if (!viewerState.cleanFeed && stats.framesDecoded == 0L) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = TvSafeArea.OVERSCAN_HORIZONTAL, vertical = TvSafeArea.OVERSCAN_VERTICAL)
+                    .background(Color(0xC80E1118), RoundedCornerShape(12.dp))
+                    .border(1.dp, tokens.border, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                val diagLine = if (!stats.lastError.isNullOrBlank()) {
+                    "Decoder error: ${stats.lastError}"
+                } else if (stats.framesReceived > 0) {
+                    "Connected to $deviceName · Initializing ${stats.codec.name} (${stats.width}x${stats.height})..."
+                } else {
+                    "Connected to $deviceName · Waiting for video stream..."
+                }
+                Text(diagLine, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                val controlHint = if (companionUrl.isNotBlank()) {
+                    "Viewer controls moved to Companion Remote: $companionUrl · Press Back to exit"
+                } else {
+                    "Use Companion Web Remote for zoom/fit/rotate/record · Press Back to exit"
+                }
+                Text(controlHint, color = tokens.textMuted, fontSize = 12.sp)
+            }
+        }
 
         if (!viewerState.cleanFeed && viewerState.recordingActive) {
             Row(
@@ -292,7 +343,7 @@ fun FullscreenViewerScreen(
             ) {
                 Text("$deviceName · ${stats.codec.name} · ${stats.width}x${stats.height}@${stats.fps}", color = Color.White, fontSize = 13.sp)
                 Text(
-                    "Decode: ${if (stats.hardwareAccelerated) "Hardware MediaCodec" else "Software"} · Dropped: ${stats.droppedPackets}",
+                    "Decode: ${if (stats.hardwareAccelerated) "HW" else "SW"} ${stats.codecName.ifBlank { "MediaCodec" }} · Rx/Dec: ${stats.framesReceived}/${stats.framesDecoded}",
                     color = tokens.textMuted,
                     fontSize = 12.sp
                 )
@@ -309,38 +360,6 @@ fun FullscreenViewerScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
                 Text(toast, color = tokens.text, fontSize = 14.sp)
-            }
-        }
-
-        if (viewerState.isHudShownAt(nowMs)) {
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = TvSafeArea.OVERSCAN_HORIZONTAL, vertical = TvSafeArea.OVERSCAN_VERTICAL)
-                    .background(tokens.surface.copy(alpha = 0.92f), RoundedCornerShape(14.dp))
-                    .border(1.dp, tokens.border, RoundedCornerShape(14.dp))
-                    .horizontalScroll(rememberScrollState())
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TvFocusButton("Rotate L", tokens) { handleAction(TvHotkeyAction.ROTATE_LEFT) }
-                TvFocusButton("Rotate R", tokens) { handleAction(TvHotkeyAction.ROTATE_RIGHT) }
-                TvFocusButton("Zoom −", tokens) { handleAction(TvHotkeyAction.ZOOM_OUT) }
-                TvFocusButton("Zoom + ${viewerState.zoomPercent}%", tokens) { handleAction(TvHotkeyAction.ZOOM_IN) }
-                TvFocusButton(viewerState.scaleMode.name, tokens) { handleAction(TvHotkeyAction.CYCLE_SCALE) }
-                TvFocusButton(if (viewerState.muted) "Unmute" else "Mute", tokens, selected = viewerState.muted) {
-                    handleAction(TvHotkeyAction.TOGGLE_MUTE)
-                }
-                TvFocusButton("Clean Feed", tokens, selected = viewerState.cleanFeed) { handleAction(TvHotkeyAction.TOGGLE_CLEAN_FEED) }
-                TvFocusButton("Stats", tokens, selected = viewerState.showStats) { handleAction(TvHotkeyAction.TOGGLE_STATS) }
-                TvFocusButton("Screenshot", tokens) { handleAction(TvHotkeyAction.SCREENSHOT) }
-                TvFocusButton(if (viewerState.recordingActive) "Stop Rec" else "Record", tokens, selected = viewerState.recordingActive, isDanger = viewerState.recordingActive) {
-                    handleAction(TvHotkeyAction.TOGGLE_RECORDING)
-                }
-                TvFocusButton("Disconnect", tokens, isDanger = true) { handleAction(TvHotkeyAction.DISCONNECT) }
-                TvFocusButton("Exit Viewer", tokens) { onCloseViewer() }
             }
         }
     }

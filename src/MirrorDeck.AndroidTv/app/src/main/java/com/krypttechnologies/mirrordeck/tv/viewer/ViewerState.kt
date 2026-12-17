@@ -7,10 +7,24 @@ import com.krypttechnologies.mirrordeck.tv.core.KeyChord
 import com.krypttechnologies.mirrordeck.tv.core.ScaleMode
 import com.krypttechnologies.mirrordeck.tv.core.TvHotkeyAction
 
+enum class VrCropMode {
+    NONE,
+    LEFT,
+    RIGHT
+}
+
+data class ViewerGeometry(
+    val scaleX: Float,
+    val scaleY: Float,
+    val translationX: Float = 0f,
+    val translationY: Float = 0f
+)
+
 data class ViewerTransformState(
     val rotation: Int = 0,
     val zoomPercent: Int = 100,
     val scaleMode: ScaleMode = ScaleMode.FIT,
+    val vrCropMode: VrCropMode = VrCropMode.NONE,
     val muted: Boolean = false,
     val cleanFeed: Boolean = false,
     val cleanFeedChroma: CleanFeedChroma = CleanFeedChroma.BLACK,
@@ -24,19 +38,34 @@ data class ViewerTransformState(
 ) {
     /** Scale a viewport-sized video before rotating it about its center. */
     fun scales(viewWidth: Int, viewHeight: Int, videoWidth: Int, videoHeight: Int): Pair<Float, Float> {
+        val geom = transformGeometry(viewWidth, viewHeight, videoWidth, videoHeight)
+        return geom.scaleX to geom.scaleY
+    }
+
+    fun transformGeometry(viewWidth: Int, viewHeight: Int, videoWidth: Int, videoHeight: Int): ViewerGeometry {
         val zoom = zoomPercent / 100f
-        if (minOf(viewWidth, viewHeight, videoWidth, videoHeight) <= 0) return zoom to zoom
+        if (minOf(viewWidth, viewHeight, videoWidth, videoHeight) <= 0) {
+            return ViewerGeometry(zoom, zoom, 0f, 0f)
+        }
+        val effectiveVideoW = if (vrCropMode == VrCropMode.NONE) videoWidth.toFloat() else videoWidth / 2f
+        val effectiveVideoH = videoHeight.toFloat()
         val sideways = rotation % 180 != 0
-        val x = (if (sideways) viewHeight else viewWidth).toFloat() / videoWidth
-        val y = (if (sideways) viewWidth else viewHeight).toFloat() / videoHeight
+        val x = (if (sideways) viewHeight else viewWidth).toFloat() / effectiveVideoW
+        val y = (if (sideways) viewWidth else viewHeight).toFloat() / effectiveVideoH
         val uniform = when (scaleMode) {
             ScaleMode.FIT -> minOf(x, y)
             ScaleMode.FILL -> maxOf(x, y)
             ScaleMode.ONE_TO_ONE -> 1f
             ScaleMode.STRETCH -> null
         }
-        return (videoWidth * (uniform ?: x) * zoom / viewWidth) to
-            (videoHeight * (uniform ?: y) * zoom / viewHeight)
+        val sx = videoWidth * (uniform ?: x) * zoom / viewWidth
+        val sy = videoHeight * (uniform ?: y) * zoom / viewHeight
+        val tx = when (vrCropMode) {
+            VrCropMode.NONE -> 0f
+            VrCropMode.LEFT -> 0.25f * viewWidth * sx
+            VrCropMode.RIGHT -> -0.25f * viewWidth * sx
+        }
+        return ViewerGeometry(scaleX = sx, scaleY = sy, translationX = tx, translationY = 0f)
     }
 
     fun rotateLeft(): ViewerTransformState = copy(rotation = (rotation + 270) % 360)

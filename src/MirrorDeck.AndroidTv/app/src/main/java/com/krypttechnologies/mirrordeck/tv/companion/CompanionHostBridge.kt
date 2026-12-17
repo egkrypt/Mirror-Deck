@@ -22,13 +22,99 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 
 @Serializable
+data class CompanionVideoStatsDto(
+    val codec: String = "H264",
+    val width: Int = 0,
+    val height: Int = 0,
+    val fps: Int = 0,
+    val framesReceived: Long = 0,
+    val framesDecoded: Long = 0,
+    val droppedPackets: Long = 0,
+    val hardwareAccelerated: Boolean = true,
+    val codecName: String = "",
+    val lastError: String? = null
+)
+
+@Serializable
+data class CompanionViewerDto(
+    val rotation: Int = 0,
+    val zoomPercent: Int = 100,
+    val scaleMode: String = "FIT",
+    val vrCropMode: String = "NONE",
+    val muted: Boolean = false,
+    val cleanFeed: Boolean = false,
+    val cleanFeedChroma: String = "BLACK",
+    val showStats: Boolean = false,
+    val recordingActive: Boolean = false,
+    val recordingDurationSec: Int = 0
+)
+
+@Serializable
+data class CompanionApprovalDto(
+    val deviceId: String,
+    val model: String,
+    val name: String
+)
+
+@Serializable
+data class CompanionAdbTargetDto(
+    val serviceName: String,
+    val host: String,
+    val port: Int,
+    val kind: String
+)
+
+@Serializable
+data class CompanionVrProfileDto(
+    val id: String,
+    val name: String
+)
+
+@Serializable
+data class CompanionAuthInfoDto(
+    val requirePin: Boolean,
+    val receiverName: String,
+    val version: String,
+    val lanIpv4: String,
+    val pcCastUrl: String? = null,
+    val pcCastRequirePin: Boolean = false
+)
+
+@Serializable
+data class CompanionDiagItemDto(
+    val id: String,
+    val title: String,
+    val severity: String,
+    val summary: String,
+    val actionHint: String? = null
+)
+
+@Serializable
+data class CompanionDiagnosticsDto(
+    val report: String,
+    val checks: List<CompanionDiagItemDto> = emptyList()
+)
+
+@Serializable
 data class CompanionStatusDto(
     val version: String,
     val abi: String,
     val receiverState: String,
     val lanIpv4: String,
     val activeSessionCount: Int,
-    val pcCastPin: String? = null
+    val pcCastPin: String? = null,
+    val activeDeviceName: String = "",
+    val fullscreenOpen: Boolean = false,
+    val companionRequirePin: Boolean = false,
+    val pcCastUrl: String? = null,
+    val pcCastRequirePin: Boolean = false,
+    val activeDestination: String = "HOME",
+    val displayedPin: String? = null,
+    val pendingApproval: CompanionApprovalDto? = null,
+    val videoStats: CompanionVideoStatsDto = CompanionVideoStatsDto(),
+    val viewer: CompanionViewerDto = CompanionViewerDto(),
+    val discoveredAdb: List<CompanionAdbTargetDto> = emptyList(),
+    val vrProfiles: List<CompanionVrProfileDto> = emptyList()
 )
 
 @Serializable
@@ -80,6 +166,34 @@ interface CompanionHostBridge {
     fun triggerAdbPair(host: String, port: Int, pairingCode: String): CompanionResult
     fun triggerAdbClipboard(text: String): CompanionResult
     fun triggerAdbPush(fileName: String, content: ByteArray): CompanionResult
+
+    fun getAuthInfo(): CompanionAuthInfoDto = getStatus().let { st ->
+        CompanionAuthInfoDto(
+            requirePin = st.companionRequirePin,
+            receiverName = st.activeDeviceName.ifBlank { "Mirror Deck TV" },
+            version = st.version,
+            lanIpv4 = st.lanIpv4,
+            pcCastUrl = st.pcCastUrl,
+            pcCastRequirePin = st.pcCastRequirePin
+        )
+    }
+    fun handleViewerCommand(command: String, value: String? = null): CompanionResult =
+        CompanionResult(false, "Viewer control unavailable in this test host.")
+    fun handleRemoteAction(action: String, value: String? = null): CompanionResult =
+        CompanionResult(false, "Remote actions unavailable in this test host.")
+    fun triggerAdbConnect(
+        host: String,
+        port: Int,
+        isVr: Boolean = false,
+        vrProfileId: String = "quest-3",
+        vrEyeMode: String = "LEFT",
+        displayMode: String = "default",
+        deviceName: String? = null
+    ): CompanionResult = CompanionResult(false, "ADB mirror unavailable in this test host.")
+    fun triggerAdbDisconnect(): CompanionResult =
+        CompanionResult(false, "ADB mirror unavailable in this test host.")
+    fun runDiagnostics(): CompanionDiagnosticsDto =
+        CompanionDiagnosticsDto(report = "Diagnostics unavailable in this test host.")
 }
 
 object SafeMediaPathResolver {
@@ -126,6 +240,22 @@ class DefaultCompanionHostBridge(
     },
     private val adbPushHandler: (String, ByteArray) -> CompanionResult = { _, _ ->
         CompanionResult(false, "No connected Android device.")
+    },
+    private val authInfoProvider: (() -> CompanionAuthInfoDto)? = null,
+    private val viewerCommandHandler: (String, String?) -> CompanionResult = { _, _ ->
+        CompanionResult(false, "Viewer control unavailable in this test host.")
+    },
+    private val remoteActionHandler: (String, String?) -> CompanionResult = { _, _ ->
+        CompanionResult(false, "Remote actions unavailable in this test host.")
+    },
+    private val adbConnectHandler: (host: String, port: Int, isVr: Boolean, vrProfileId: String, vrEyeMode: String, displayMode: String, deviceName: String?) -> CompanionResult = { _, _, _, _, _, _, _ ->
+        CompanionResult(false, "ADB mirror unavailable in this test host.")
+    },
+    private val adbDisconnectHandler: () -> CompanionResult = {
+        CompanionResult(false, "No active Android or VR session.")
+    },
+    private val diagnosticsRunner: () -> CompanionDiagnosticsDto = {
+        CompanionDiagnosticsDto(report = "Diagnostics unavailable in this test host.")
     }
 ) : CompanionHostBridge {
 
@@ -252,4 +382,34 @@ class DefaultCompanionHostBridge(
 
     override fun triggerAdbPush(fileName: String, content: ByteArray): CompanionResult =
         adbPushHandler(fileName, content)
+
+    override fun getAuthInfo(): CompanionAuthInfoDto = authInfoProvider?.invoke() ?: super.getAuthInfo()
+
+    override fun handleViewerCommand(command: String, value: String?): CompanionResult =
+        viewerCommandHandler(command, value)
+
+    override fun handleRemoteAction(action: String, value: String?): CompanionResult =
+        remoteActionHandler(action, value)
+
+    override fun triggerAdbConnect(
+        host: String,
+        port: Int,
+        isVr: Boolean,
+        vrProfileId: String,
+        vrEyeMode: String,
+        displayMode: String,
+        deviceName: String?
+    ): CompanionResult {
+        if (!NetworkClassifier.isPrivateRfc1918Ipv4(host) && host != "127.0.0.1") {
+            return CompanionResult(false, "Device host must be a private RFC 1918 LAN IPv4 address.")
+        }
+        if (port !in 1..65535) {
+            return CompanionResult(false, "ADB port must be in 1..65535.")
+        }
+        return adbConnectHandler(host.trim(), port, isVr, vrProfileId, vrEyeMode, displayMode, deviceName)
+    }
+
+    override fun triggerAdbDisconnect(): CompanionResult = adbDisconnectHandler()
+
+    override fun runDiagnostics(): CompanionDiagnosticsDto = diagnosticsRunner()
 }

@@ -81,6 +81,51 @@ class MediaPipelineTest {
         assertEquals("Mirror Album", state.album)
     }
 
+    @Test
+    fun `AnnexBNalSplitter separates UxPlay combined SPS PPS IDR packets and GopReplayBuffer preserves GOP`() {
+        // Simulates UxPlay raop_rtp_mirror prepending SPS + PPS directly before IDR slice
+        val combinedH264 = byteArrayOf(
+            0, 0, 0, 1, 0x67, 0x64, 0x00, 0x28, // SPS
+            0, 0, 0, 1, 0x68, 0xEE.toByte(), 0x3C, // PPS
+            0, 0, 0, 1, 0x65, 0x88.toByte(), 0x80.toByte(), 0x01 // IDR
+        )
+        val splitH264 = AnnexBNalSplitter.split(VideoCodecKind.H264, combinedH264)
+        assertTrue(splitH264.hasConfig)
+        assertTrue(splitH264.isKeyFrame)
+        org.junit.jupiter.api.Assertions.assertArrayEquals(byteArrayOf(0, 0, 0, 1, 0x67, 0x64, 0x00, 0x28), splitH264.sps)
+        org.junit.jupiter.api.Assertions.assertArrayEquals(byteArrayOf(0, 0, 0, 1, 0x68, 0xEE.toByte(), 0x3C), splitH264.pps)
+        org.junit.jupiter.api.Assertions.assertArrayEquals(byteArrayOf(0, 0, 0, 1, 0x65, 0x88.toByte(), 0x80.toByte(), 0x01), splitH264.frameData)
+
+        // Simulates HEVC VPS + SPS + PPS + IDR combined buffer
+        val combinedHevc = byteArrayOf(
+            0, 0, 0, 1, 0x40, 0x01, 0x0C, // VPS (32)
+            0, 0, 0, 1, 0x42, 0x01, 0x01, // SPS (33)
+            0, 0, 0, 1, 0x44, 0x01, 0xC1.toByte(), // PPS (34)
+            0, 0, 0, 1, 0x26, 0x01, 0xAF.toByte()  // IDR_W_RADL (19)
+        )
+        val splitHevc = AnnexBNalSplitter.split(VideoCodecKind.HEVC, combinedHevc)
+        assertTrue(splitHevc.hasConfig)
+        assertTrue(splitHevc.isKeyFrame)
+        org.junit.jupiter.api.Assertions.assertArrayEquals(byteArrayOf(0, 0, 0, 1, 0x26, 0x01, 0xAF.toByte()), splitHevc.frameData)
+
+        // AVCC length-prefixed conversion check
+        val avcc = byteArrayOf(0, 0, 0, 4, 0x65, 0x11, 0x22, 0x33)
+        org.junit.jupiter.api.Assertions.assertArrayEquals(
+            byteArrayOf(0, 0, 0, 1, 0x65, 0x11, 0x22, 0x33),
+            AnnexBNalSplitter.ensureAnnexB(avcc)
+        )
+
+        // GopReplayBuffer preserves latest CSD + IDR + subsequent delta frames
+        val gop = GopReplayBuffer()
+        gop.record(VideoCodecKind.H264, splitH264, 1_000L)
+        val delta = AnnexBNalSplitter.split(VideoCodecKind.H264, byteArrayOf(0, 0, 0, 1, 0x41, 0x9A.toByte()))
+        gop.record(VideoCodecKind.H264, delta, 17_667L)
+        assertEquals(2, gop.snapshotFrames().size)
+        assertTrue(gop.snapshotFrames()[0].isKeyFrame)
+        assertFalse(gop.snapshotFrames()[0].isConfig)
+        assertFalse(gop.snapshotFrames()[1].isKeyFrame)
+    }
+
     private fun buildDmap(vararg tags: Pair<String, String>): ByteArray {
         val inner = ByteArrayOutputStream()
         for ((k, v) in tags) {

@@ -159,6 +159,51 @@ class CompanionApiTest {
             assertEquals(200, http(base, "POST", "/api/v1/adb/pair", """{"host":"192.168.1.44","port":37211,"code":"123456"}""", token).status)
             assertEquals("192.168.1.44:37211:123456", pairedHost)
         }
+
+        // Open-LAN mode (requirePin = false): /api/v1/auth-info and viewer/remote controls work with no Bearer token
+        var lastViewerCmd = ""
+        var lastRemoteAct = ""
+        val openBridge = DefaultCompanionHostBridge(
+            dataDir = dir,
+            settingsStore = settingsStore,
+            trustStore = trustStore,
+            customizeStore = customizeStore,
+            history = history,
+            sessionManager = sessions,
+            statusProvider = {
+                CompanionStatusDto(
+                    version = "1.2.0-beta.3",
+                    abi = "arm64-v8a",
+                    receiverState = "Ready",
+                    lanIpv4 = "192.168.1.10",
+                    activeSessionCount = 0,
+                    companionRequirePin = false
+                )
+            },
+            viewerCommandHandler = { cmd, v ->
+                lastViewerCmd = "$cmd:${v.orEmpty()}"
+                CompanionResult(true, "Applied $cmd")
+            },
+            remoteActionHandler = { act, v ->
+                lastRemoteAct = "$act:${v.orEmpty()}"
+                CompanionResult(true, "Executed $act")
+            }
+        )
+        val openAuth = CompanionAuth(requirePin = false)
+        val openServer = CompanionHttpServer(null, openAuth, openBridge) { "<html>Open Companion</html>" }
+        val openPort = openServer.start("127.0.0.1", 0)
+        openServer.use {
+            val base = "http://127.0.0.1:$openPort"
+            val authInfo = http(base, "GET", "/api/v1/auth-info")
+            assertEquals(200, authInfo.status)
+            assertEquals(false, Json.parseToJsonElement(authInfo.body).jsonObject["requirePin"]!!.jsonPrimitive.booleanOrNull)
+
+            assertEquals(200, http(base, "GET", "/api/v1/status").status)
+            assertEquals(200, http(base, "POST", "/api/v1/viewer/command", """{"command":"setScaleMode","value":"FILL"}""").status)
+            assertEquals("setScaleMode:FILL", lastViewerCmd)
+            assertEquals(200, http(base, "POST", "/api/v1/remote/action", """{"action":"navigate","value":"ANDROID_VR"}""").status)
+            assertEquals("navigate:ANDROID_VR", lastRemoteAct)
+        }
     }
 
     private fun http(

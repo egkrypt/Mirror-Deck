@@ -27,7 +27,10 @@ class DirectLanStreamServer(
     private val sinkProvider: () -> PcCastMediaSink,
     private val expectedPinProvider: () -> String,
     private val accessEvaluator: (deviceId: String, deviceName: String) -> Boolean = { _, _ -> true },
-    private val pinLimiter: PinAttemptLimiter = PinAttemptLimiter()
+    private val pinLimiter: PinAttemptLimiter = PinAttemptLimiter(),
+    private val requirePinProvider: () -> Boolean = { true },
+    private val onSessionConnected: (deviceId: String, deviceName: String) -> Unit = { _, _ -> },
+    private val onSessionDisconnected: (deviceId: String) -> Unit = {}
 ) : Closeable {
     private val clients = com.krypttechnologies.mirrordeck.tv.network.LanClients()
     private val running = AtomicBoolean(false)
@@ -84,18 +87,20 @@ class DirectLanStreamServer(
                 out.write("ERR_RATE_LIMIT\n".toByteArray(StandardCharsets.US_ASCII))
                 return
             }
-            val expectedPin = expectedPinProvider()
-            val matched = auth != null && MessageDigest.isEqual(
-                auth.pin.trim().toByteArray(StandardCharsets.UTF_8),
-                expectedPin.toByteArray(StandardCharsets.UTF_8)
-            )
-            pinLimiter.recordAttempt(clientIp, matched)
-            if (!matched) {
-                out.write("ERR_PIN\n".toByteArray(StandardCharsets.US_ASCII))
-                return
+            if (requirePinProvider()) {
+                val expectedPin = expectedPinProvider()
+                val matched = auth != null && MessageDigest.isEqual(
+                    auth.pin.trim().toByteArray(StandardCharsets.UTF_8),
+                    expectedPin.toByteArray(StandardCharsets.UTF_8)
+                )
+                pinLimiter.recordAttempt(clientIp, matched)
+                if (!matched) {
+                    out.write("ERR_PIN\n".toByteArray(StandardCharsets.US_ASCII))
+                    return
+                }
             }
-            val devId = auth!!.deviceId.ifBlank { "lan-$clientIp" }
-            val devName = auth.deviceName.ifBlank { "LAN Sender" }
+            val devId = auth?.deviceId?.takeIf { it.isNotBlank() } ?: "lan-$clientIp"
+            val devName = auth?.deviceName?.takeIf { it.isNotBlank() } ?: "LAN Sender"
             if (!accessEvaluator(devId, devName)) {
                 out.write("ERR_DENIED\n".toByteArray(StandardCharsets.US_ASCII))
                 return
@@ -105,6 +110,7 @@ class DirectLanStreamServer(
             out.flush()
 
             val sink = sinkProvider()
+            onSessionConnected(devId, devName)
             try {
                 while (running.get()) {
                     val frame = PcCastProtocol.readStreamFrame(inp)
@@ -112,6 +118,7 @@ class DirectLanStreamServer(
                 }
             } finally {
                 runCatching { sink.close() }
+                onSessionDisconnected(devId)
             }
         } catch (_: Exception) {
             // client closed
@@ -128,7 +135,7 @@ class DirectLanStreamServer(
             this.serviceName = serviceName
             this.serviceType = SERVICE_TYPE
             this.port = port
-            setAttribute("ver", "1.2.0-beta.2")
+            setAttribute("ver", "1.2.0-beta.3")
             setAttribute("proto", "MDECK1")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && activeNetwork != null) {
                 network = activeNetwork

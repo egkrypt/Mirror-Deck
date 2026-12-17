@@ -113,7 +113,10 @@ class PcBrowserCastServer(
     private val indexHtmlProvider: () -> String,
     private val sinkProvider: () -> PcCastMediaSink,
     private val accessEvaluator: (deviceId: String, deviceName: String) -> Boolean = { _, _ -> true },
-    private val pinLimiter: PinAttemptLimiter = PinAttemptLimiter()
+    private val pinLimiter: PinAttemptLimiter = PinAttemptLimiter(),
+    private val requirePinProvider: () -> Boolean = { true },
+    private val onSessionConnected: (deviceId: String, deviceName: String) -> Unit = { _, _ -> },
+    private val onSessionDisconnected: (deviceId: String) -> Unit = {}
 ) : Closeable {
     private val clients = com.krypttechnologies.mirrordeck.tv.network.LanClients()
     private val running = AtomicBoolean(false)
@@ -187,6 +190,10 @@ class PcBrowserCastServer(
             } else if (method == "GET" && (path == "/" || path == "/index.html")) {
                 val html = indexHtmlProvider().toByteArray(StandardCharsets.UTF_8)
                 writeHttpResponse(out, 200, "text/html; charset=utf-8", html)
+            } else if (method == "GET" && path == "/api/cast-info") {
+                val reqPin = requirePinProvider()
+                val jsonBody = """{"requirePin":$reqPin}""".toByteArray(StandardCharsets.UTF_8)
+                writeHttpResponse(out, 200, "application/json; charset=utf-8", jsonBody)
             } else {
                 writeHttpResponse(out, 404, "text/plain", "Not Found".toByteArray())
             }
@@ -210,20 +217,23 @@ class PcBrowserCastServer(
             return
         }
         val handshake = PcCastProtocol.parseAuthJson(authFrame.text())
-        val pinMatches = handshake != null && MessageDigest.isEqual(
-            handshake.pin.trim().toByteArray(StandardCharsets.UTF_8),
-            activePin.toByteArray(StandardCharsets.UTF_8)
-        )
-        val lockSec = pinLimiter.recordAttempt(clientIp, pinMatches)
-        if (!pinMatches) {
-            val err = if (lockSec > 0L) "rate_limited" else "invalid_pin"
-            WebSocketFrameCodec.writeFrame(out, WebSocketFrameCodec.OPCODE_TEXT, """{"ok":false,"error":"$err"}""".toByteArray())
-            WebSocketFrameCodec.writeFrame(out, WebSocketFrameCodec.OPCODE_CLOSE, ByteArray(0))
-            return
+        val pinRequired = requirePinProvider()
+        if (pinRequired) {
+            val pinMatches = handshake != null && MessageDigest.isEqual(
+                handshake.pin.trim().toByteArray(StandardCharsets.UTF_8),
+                activePin.toByteArray(StandardCharsets.UTF_8)
+            )
+            val lockSec = pinLimiter.recordAttempt(clientIp, pinMatches)
+            if (!pinMatches) {
+                val err = if (lockSec > 0L) "rate_limited" else "invalid_pin"
+                WebSocketFrameCodec.writeFrame(out, WebSocketFrameCodec.OPCODE_TEXT, """{"ok":false,"error":"$err"}""".toByteArray())
+                WebSocketFrameCodec.writeFrame(out, WebSocketFrameCodec.OPCODE_CLOSE, ByteArray(0))
+                return
+            }
         }
 
-        val devId = handshake!!.deviceId.ifBlank { "pc-$clientIp" }
-        val devName = handshake.deviceName.ifBlank { "Browser PC" }
+        val devId = handshake?.deviceId?.takeIf { it.isNotBlank() } ?: "pc-$clientIp"
+        val devName = handshake?.deviceName?.takeIf { it.isNotBlank() } ?: "Browser Cast"
         if (!accessEvaluator(devId, devName)) {
             WebSocketFrameCodec.writeFrame(out, WebSocketFrameCodec.OPCODE_TEXT, """{"ok":false,"error":"denied"}""".toByteArray())
             WebSocketFrameCodec.writeFrame(out, WebSocketFrameCodec.OPCODE_CLOSE, ByteArray(0))
@@ -232,6 +242,7 @@ class PcBrowserCastServer(
 
         WebSocketFrameCodec.writeFrame(out, WebSocketFrameCodec.OPCODE_TEXT, """{"ok":true}""".toByteArray())
         val sink = sinkProvider()
+        onSessionConnected(devId, devName)
         try {
             while (running.get()) {
                 val frame = WebSocketFrameCodec.readFrame(inp)
@@ -253,6 +264,7 @@ class PcBrowserCastServer(
             }
         } finally {
             runCatching { sink.close() }
+            onSessionDisconnected(devId)
         }
     }
 

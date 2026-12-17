@@ -8,10 +8,10 @@ import java.io.File
 class AppScaffoldTest {
 
     @Test
-    fun `version metadata matches 1_2_0_beta_2`() {
+    fun `version metadata matches 1_2_0_beta_3`() {
         assertEquals("com.krypttechnologies.mirrordeck.tv", BuildConfig.APPLICATION_ID)
-        assertEquals("1.2.0-beta.2", BuildConfig.VERSION_NAME)
-        assertEquals(1020002, BuildConfig.VERSION_CODE)
+        assertEquals("1.2.0-beta.3", BuildConfig.VERSION_NAME)
+        assertEquals(1020003, BuildConfig.VERSION_CODE)
     }
 
     @Test

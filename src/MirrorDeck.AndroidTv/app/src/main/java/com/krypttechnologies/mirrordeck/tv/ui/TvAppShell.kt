@@ -77,6 +77,8 @@ interface TvShellActions {
     fun onClearHistory()
     fun onStartReceiver()
     fun onStopReceiver()
+    fun onToggleDexVirtualDesktop() {}
+    fun onConnectAdbDevice(host: String, port: Int, isVr: Boolean, deviceName: String?) {}
 }
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -207,11 +209,10 @@ fun TvAppShell(
                     TvModalScrim(tokens, { actions.onOpenWhatsNew(false) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("What's New in Mirror Deck ${BuildConfig.VERSION_NAME}", color = tokens.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("• Android TV 14 preview. Untested on physical TVs.", color = tokens.textMuted, fontSize = 15.sp)
-                            Text("• Try AirPlay video or audio. Quality depends on your TV and network.", color = tokens.textMuted, fontSize = 15.sp)
-                            Text("• Experimental ADB pairing and 11 VR profiles. Phone and VR playback unavailable.", color = tokens.textMuted, fontSize = 15.sp)
-                            Text("• Experimental PC browser casting and Companion on a trusted private network", color = tokens.textMuted, fontSize = 15.sp)
-                            Text("• Viewer controls, screenshots and experimental MP4 recording", color = tokens.textMuted, fontSize = 15.sp)
+                            Text("• Fixed AirPlay & WebCast black screen (SPS/PPS splitter + GOP replay + TextureView).", color = tokens.textMuted, fontSize = 15.sp)
+                            Text("• Viewer controls moved off TV screen into Companion Web Remote (Fit Remote mode, optional PIN).", color = tokens.textMuted, fontSize = 15.sp)
+                            Text("• Added zero-Dev-Options WebCast audio/fallback & local video/camera casting.", color = tokens.textMuted, fontSize = 15.sp)
+                            Text("• Wired Android Wireless, Samsung DeX virtual desktop (1920x1080) & 11 VR headset profiles end-to-end.", color = tokens.textMuted, fontSize = 15.sp)
                             TvFocusButton("Close", tokens) { actions.onOpenWhatsNew(false) }
                         }
                     }
@@ -220,9 +221,9 @@ fun TvAppShell(
                 TvOverlayPriority.FEATURES_DRAWER -> {
                     TvModalScrim(tokens, { actions.onOpenFeaturesDrawer(false) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Mirror Deck 1.2 TV Features", color = tokens.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                            Text("AirPlay screen and audio receiver · Experimental PC browser video · Phone, VR, UVC and live grid playback unavailable", color = tokens.textMuted, fontSize = 14.sp)
-                            Text("Viewer Tools: Rotate 90° L/R · Zoom 50–400% · Fit/Fill/Stretch/1:1 · PixelCopy PNG · MP4 video (experimental) · Clean Feed Chroma · Companion Web API", color = tokens.textMuted, fontSize = 14.sp)
+                            Text("Mirror Deck 1.2.0-beta.3 TV Features", color = tokens.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("AirPlay 4K60 & Audio-Only · Browser/DeX/VR WebCast (Zero Dev Options) · Android Wireless / DeX Virtual Desktop / 11 VR Profiles", color = tokens.textMuted, fontSize = 14.sp)
+                            Text("Companion Remote (http://<TV-IP>:8766): Fit UI TV Remote, Scale/Zoom/Rotate/VR Eye Crop, PixelCopy PNG, MediaMuxer MP4 & Clean Feed", color = tokens.textMuted, fontSize = 14.sp)
                             TvFocusButton("Close", tokens) { actions.onOpenFeaturesDrawer(false) }
                         }
                     }
@@ -374,15 +375,26 @@ private fun TvHomeContent(state: TvUiState, tokens: TvThemeTokens, actions: TvSh
                         }
                         if (qr != null) QrCodeCard(qr, Modifier.size(120.dp))
                         Column {
-                            Text("Unencrypted HTTP · Trusted networks only", color = tokens.textMuted, fontSize = 14.sp)
-                    Text("Companion Web: ${state.companionBanner.url}", color = tokens.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            Text("Pairing PIN: ${state.companionBanner.pin}", color = tokens.accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Companion Remote (Controls TV, Fit/Zoom, DeX & Media)", color = tokens.textMuted, fontSize = 14.sp)
+                            Text("Open: ${state.companionBanner.url}", color = tokens.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                            val pinText = if (state.settings.companionRequirePin && state.companionBanner.pin.isNotBlank()) {
+                                "PIN: ${state.companionBanner.pin}"
+                            } else {
+                                "PIN: Off (Open on Local Wi-Fi)"
+                            }
+                            Text(pinText, color = tokens.accent, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     if (state.pcCastBanner.active) {
                         Column {
-                            Text("PC Browser Cast: ${state.pcCastBanner.url}", color = tokens.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                            Text("TV PIN: ${state.pcCastBanner.pin}", color = tokens.success, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text("Instant LAN WebCast (No Dev Options)", color = tokens.textMuted, fontSize = 14.sp)
+                            Text(state.pcCastBanner.url, color = tokens.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            val castPinText = if (state.settings.pcCastRequirePin && state.pcCastBanner.pin.isNotBlank()) {
+                                "PIN: ${state.pcCastBanner.pin}"
+                            } else {
+                                "PIN: Off (PC / DeX / VR Browser)"
+                            }
+                            Text(castPinText, color = tokens.success, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -435,33 +447,78 @@ private fun TvAndroidVrContent(state: TvUiState, tokens: TvThemeTokens, actions:
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        TvSectionCard("Android pairing preview", tokens) {
-            Text("Pairing is experimental. Starting a phone or headset stream from TV is unavailable in this build.", color = tokens.textMuted, fontSize = 14.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        TvSectionCard("1. Instant Cast (No Developer Options Needed)", tokens) {
+            if (state.pcCastBanner.active) {
+                val qr = remember(state.pcCastBanner.url) {
+                    runCatching { QrCodeGenerator.encode(state.pcCastBanner.url) }.getOrNull()
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (qr != null) QrCodeCard(qr, Modifier.size(110.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Open ${state.pcCastBanner.url} in Chrome/Edge, Samsung DeX browser, or Meta Quest Browser.", color = tokens.text, fontSize = 15.sp)
+                        Text(
+                            if (state.settings.pcCastRequirePin && state.pcCastBanner.pin.isNotBlank()) "PIN: ${state.pcCastBanner.pin}"
+                            else "Zero-PIN LAN WebCast ready · Supports screen share + audio + local video files",
+                            color = tokens.success,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+            } else {
+                Text("Turn ON 'PC Browser Cast' on Home to cast from Samsung DeX / PC / VR browsers without Developer Options.", color = tokens.textMuted, fontSize = 14.sp)
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Tip: On Meta Quest, you can also use Quest Quick Settings → Cast → Built-in TV Chromecast. Android 14 prevents third-party apps from acting as a Wi-Fi Direct Miracast Smart View sink without system signatures.",
+                color = tokens.textMuted,
+                fontSize = 12.sp
+            )
+        }
+
+        TvSectionCard("2. Android, Samsung DeX & VR Wireless (ADB / scrcpy)", tokens) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 TvFocusButton(
-                    label = if (state.adbQrSession == null) "Preview QR" else "Hide Pairing QR",
+                    label = if (state.adbQrSession == null) "Pair via QR Code" else "Hide Pairing QR",
                     tokens = tokens
                 ) {
                     if (state.adbQrSession == null) actions.onGenerateAdbQr() else actions.onDismissAdbQr()
                 }
                 TvFocusButton("Pair with 6-Digit Code", tokens) { actions.onOpenAdbPinDialog(true) }
+                TvFocusButton(
+                    label = if (state.dexVirtualDesktop) "DeX / Virtual Desktop: ON" else "DeX / Virtual Desktop: OFF",
+                    tokens = tokens,
+                    selected = state.dexVirtualDesktop
+                ) { actions.onToggleDexVirtualDesktop() }
             }
             state.adbQrSession?.let { session ->
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    QrCodeCard(session.qrMatrix, Modifier.size(160.dp))
+                    QrCodeCard(session.qrMatrix, Modifier.size(150.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Scan with Android Developer Options → Wireless Debugging → Pair device with QR code", color = tokens.text, fontSize = 15.sp)
+                        Text("Scan in Android Developer Options → Wireless Debugging → Pair with QR code", color = tokens.text, fontSize = 15.sp)
                         Text("Service: ${session.serviceName}", color = tokens.textMuted, fontSize = 13.sp)
                     }
                 }
             }
             if (state.discoveredAdb.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
-                Text("Discovered LAN Targets (${state.discoveredAdb.size}):", color = tokens.text, fontSize = 14.sp)
-                state.discoveredAdb.take(4).forEach { svc ->
-                    Text("• ${svc.serviceName} (${svc.kind.name} · ${svc.port})", color = tokens.textMuted, fontSize = 13.sp)
+                Text("Discovered LAN Targets (${state.discoveredAdb.size}) — Select to Mirror:", color = tokens.text, fontSize = 14.sp)
+                Spacer(Modifier.height(6.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    state.discoveredAdb.take(6).forEach { svc ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            TvFocusButton("Mirror Phone/DeX: ${svc.serviceName}", tokens) {
+                                actions.onConnectAdbDevice(svc.host, svc.port, isVr = false, deviceName = svc.serviceName)
+                            }
+                            TvFocusButton("Mirror VR", tokens) {
+                                actions.onConnectAdbDevice(svc.host, svc.port, isVr = true, deviceName = svc.serviceName)
+                            }
+                        }
+                    }
                 }
+            } else {
+                Spacer(Modifier.height(8.dp))
+                Text("No Wireless Debugging targets found yet — or connect from the Companion Web Remote by IP.", color = tokens.textMuted, fontSize = 13.sp)
             }
         }
 
@@ -618,9 +675,18 @@ private fun TvSettingsAboutContent(state: TvUiState, tokens: TvThemeTokens, acti
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TvFocusButton("Companion PIN: ${if (state.settings.companionRequirePin) "ON" else "OFF"}", tokens, selected = state.settings.companionRequirePin) {
+                    actions.onUpdateSettings(state.settings.copy(companionRequirePin = !state.settings.companionRequirePin))
+                }
+                TvFocusButton("WebCast PIN: ${if (state.settings.pcCastRequirePin) "ON" else "OFF"}", tokens, selected = state.settings.pcCastRequirePin) {
+                    actions.onUpdateSettings(state.settings.copy(pcCastRequirePin = !state.settings.pcCastRequirePin))
+                }
                 TvFocusButton("Keep Awake: ${state.settings.keepAwake}", tokens, selected = state.settings.keepAwake) {
                     actions.onUpdateSettings(state.settings.copy(keepAwake = !state.settings.keepAwake))
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TvFocusButton("Boot Autostart: ${state.settings.startOnBoot}", tokens, selected = state.settings.startOnBoot) {
                     actions.onUpdateSettings(state.settings.copy(startOnBoot = !state.settings.startOnBoot))
                 }

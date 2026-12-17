@@ -8,7 +8,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.lifecycleScope
+import com.krypttechnologies.mirrordeck.tv.adb.AdbServiceKind
 import com.krypttechnologies.mirrordeck.tv.adb.AdbKeyManager
 import com.krypttechnologies.mirrordeck.tv.adb.AdbMdnsDiscovery
 import com.krypttechnologies.mirrordeck.tv.adb.AdbPairing
@@ -78,7 +80,11 @@ class MainActivity : ComponentActivity() {
             val pin by ReceiverController.displayedPin.collectAsState()
             val nowPlaying by ReceiverController.nowPlaying.collectAsState()
             val videoStats by ReceiverController.videoStats.collectAsState()
-            val discoveredAdb by adbDiscovery.services.collectAsState()
+            val fullscreenOpen by ReceiverController.fullscreenOpen.collectAsState()
+            val serviceDest by ReceiverController.activeDestination.collectAsState()
+            val localAdb by adbDiscovery.services.collectAsState()
+            val serviceAdb by ReceiverController.discoveredAdb.collectAsState()
+            val discoveredAdb = if (serviceAdb.isNotEmpty()) serviceAdb else localAdb
 
             var uiState by remember {
                 mutableStateOf(
@@ -94,12 +100,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // Open once per new mirror. Back must leave the viewer closed until a new session.
-            androidx.compose.runtime.LaunchedEffect(rxState) {
-                val stream = rxState as? ReceiverLifecycleState.Connected
-                uiState = uiState.copy(fullscreenViewerOpen = stream != null && !stream.audioOnly)
+            LaunchedEffect(serviceDest) {
+                uiState = uiState.copy(destination = serviceDest)
             }
-            androidx.compose.runtime.LaunchedEffect(approval) {
+            LaunchedEffect(approval) {
                 if (approval != null) {
                     kotlinx.coroutines.delay(30_000)
                     if (ReceiverController.pendingApproval.value === approval) ReceiverController.updateApproval(null)
@@ -113,7 +117,8 @@ class MainActivity : ComponentActivity() {
                 pendingApproval = approval,
                 displayedPin = pin,
                 nowPlaying = nowPlaying,
-                discoveredAdb = discoveredAdb
+                discoveredAdb = discoveredAdb,
+                fullscreenViewerOpen = fullscreenOpen
             )
             KeepAwakeController.updateWindowFlag(
                 this@MainActivity,
@@ -124,6 +129,7 @@ class MainActivity : ComponentActivity() {
             val actions = remember {
                 object : TvShellActions {
                     override fun onNavigate(dest: TvDestination) {
+                        ReceiverController.setDestination(dest)
                         uiState = TvShellNavigator.selectDestination(uiState, dest)
                     }
 
@@ -131,7 +137,7 @@ class MainActivity : ComponentActivity() {
                         val normalized = next.normalized()
                         settingsStore.save(normalized)
                         uiState = uiState.copy(settings = normalized)
-                        ReceiverController.restartService(this@MainActivity)
+                        ReceiverController.syncSettings(this@MainActivity)
                     }
 
                     override fun onSelectTheme(theme: ThemeDocument) {
@@ -207,7 +213,27 @@ class MainActivity : ComponentActivity() {
                     }
 
                     override fun onOpenFullscreenViewer(open: Boolean) {
+                        ReceiverController.setFullscreenOpen(open)
                         uiState = uiState.copy(fullscreenViewerOpen = open)
+                    }
+
+                    override fun onToggleDexVirtualDesktop() {
+                        uiState = uiState.copy(dexVirtualDesktop = !uiState.dexVirtualDesktop)
+                    }
+
+                    override fun onConnectAdbDevice(host: String, port: Int, isVr: Boolean, deviceName: String?) {
+                        lifecycleScope.launch(Dispatchers.IO) {
+                            val res = ReceiverController.connectAndroidOrVr(
+                                host = host,
+                                port = port,
+                                isVr = isVr,
+                                vrProfileId = uiState.selectedVrProfileId,
+                                vrEyeMode = uiState.vrEyeMode.name,
+                                displayMode = if (uiState.dexVirtualDesktop) "dex_virtual" else "default",
+                                deviceName = deviceName
+                            )
+                            uiState = uiState.copy(statusNotice = res.message)
+                        }
                     }
 
                     override fun onCheckForUpdatesNow() {
@@ -261,6 +287,7 @@ class MainActivity : ComponentActivity() {
                 fullscreenContent = { tokens ->
                     FullscreenViewerScreen(
                         deviceName = activeDeviceName,
+                        companionUrl = compBanner.url,
                         videoDecoder = ReceiverController.videoDecoder,
                         stats = videoStats,
                         tokens = tokens,
@@ -268,6 +295,7 @@ class MainActivity : ComponentActivity() {
                         hotkeyRegistry = hotkeyRegistry,
                         onMuteChanged = { muted -> ReceiverController.audioEngine.setUserVolume(1f, muted) },
                         onDisconnect = {
+                            ReceiverController.disconnectAndroidOrVr()
                             NativeBridge.disconnectAirPlayClient()
                             actions.onOpenFullscreenViewer(false)
                         },

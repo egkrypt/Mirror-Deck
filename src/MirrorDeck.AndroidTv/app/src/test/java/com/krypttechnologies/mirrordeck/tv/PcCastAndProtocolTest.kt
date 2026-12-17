@@ -226,6 +226,41 @@ class PcCastAndProtocolTest {
             }
         }
         assertTrue(ExternalCaptureState.EXPERIMENTAL_NOTICE.contains("Experimental"))
+
+        // 5. Optional PIN WebCast (/api/cast-info + zero-PIN WS session)
+        val openLatch = CountDownLatch(1)
+        val openCast = PcBrowserCastServer(
+            indexHtmlProvider = { "<html>Open Cast</html>" },
+            sinkProvider = {
+                object : PcCastMediaSink {
+                    override fun onVideoFrame(codec: VideoCodecKind, isConfig: Boolean, isKeyFrame: Boolean, ptsUs: Long, data: ByteArray) {}
+                }
+            },
+            requirePinProvider = { false },
+            onSessionConnected = { _, _ -> openLatch.countDown() }
+        )
+        val openPort = openCast.start("127.0.0.1", 0)
+        openCast.use {
+            val infoConn = (java.net.URL("http://127.0.0.1:$openPort/api/cast-info").openConnection() as java.net.HttpURLConnection)
+            assertEquals(200, infoConn.responseCode)
+            val infoBody = infoConn.inputStream.use { it.readBytes().toString(StandardCharsets.UTF_8) }
+            assertTrue("\"requirePin\":false" in infoBody)
+
+            Socket("127.0.0.1", openPort).use { s ->
+                val inp = DataInputStream(BufferedInputStream(s.getInputStream()))
+                val out = s.getOutputStream()
+                upgradeWs(inp, out, openPort)
+                WebSocketFrameCodec.writeFrame(
+                    out,
+                    WebSocketFrameCodec.OPCODE_TEXT,
+                    """{"pin":"","deviceId":"dex1","deviceName":"Samsung DeX"}""".toByteArray(),
+                    mask = true
+                )
+                val authResp = WebSocketFrameCodec.readFrame(inp).text()
+                assertTrue("\"ok\":true" in authResp)
+                assertTrue(openLatch.await(3, TimeUnit.SECONDS))
+            }
+        }
     }
 
     private fun upgradeWs(inp: DataInputStream, out: java.io.OutputStream, port: Int) {

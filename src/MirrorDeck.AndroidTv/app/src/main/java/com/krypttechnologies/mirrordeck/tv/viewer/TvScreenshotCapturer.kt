@@ -10,6 +10,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.view.PixelCopy
 import android.view.SurfaceView
+import android.view.TextureView
 import com.krypttechnologies.mirrordeck.tv.core.MediaPaths
 import java.io.File
 
@@ -19,6 +20,30 @@ sealed class ScreenshotResult {
 }
 
 object TvScreenshotCapturer {
+    fun captureTextureView(
+        context: Context,
+        textureView: TextureView,
+        deviceName: String?,
+        onComplete: (ScreenshotResult) -> Unit
+    ) {
+        val w = textureView.width
+        val h = textureView.height
+        if (w <= 0 || h <= 0 || !textureView.isAvailable) {
+            onComplete(ScreenshotResult.Failed("Video texture is not ready yet."))
+            return
+        }
+        val bitmap = textureView.bitmap ?: run {
+            onComplete(ScreenshotResult.Failed("Unable to grab current video frame."))
+            return
+        }
+        val handler = Handler(Looper.getMainLooper())
+        Thread {
+            val saved = savePngToMediaStore(context, bitmap, deviceName)
+            bitmap.recycle()
+            handler.post { onComplete(saved) }
+        }.start()
+    }
+
     fun captureSurfaceView(
         context: Context,
         surfaceView: SurfaceView,

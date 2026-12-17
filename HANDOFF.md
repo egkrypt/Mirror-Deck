@@ -1,12 +1,12 @@
-# Mirror Deck 1.2.0-beta.2 (Android TV APK) — AI Handoff Log
-Last updated: 2026-12-16 18:30 Kuwait by Codex
-Branch: dev/1.2-beta · Last commit: da29b52 docs(android-tv): label incomplete features and document the untested TV preview (before this entry)
+# Mirror Deck 1.2.0-beta.3 (Android TV APK) — AI Handoff Log
+Last updated: 2026-12-17 19:22 Kuwait by Antigravity
+Branch: dev/1.2-beta · Last commit: 628fbe2 docs(android-tv): record signed release verification and hardware follow-up [skip ci] (before this entry)
 Archived 1.2.0-beta.1 handoff: [docs/HANDOFF-1.2-beta.1.md](docs/HANDOFF-1.2-beta.1.md)
 
 ## Resume here
-- Current task: TV-14 — signed Android TV pre-release — DONE (not tested on real device)
-- Exact next step: Run the physical TV checklist with the signed APK. For TV-5/6, trace MainActivity.onStartAdbPair through authorized ADB connection and add an explicit ScrcpyClientSession launch, viewer surface and teardown before advertising phone or VR playback.
-- Uncommitted or stashed work: none (staged preview artifacts under gitignored `artifacts/1.2/android-tv/`)
+- Current task: **`1.2.0-beta.3` (Physical Haier Android TV 14 Real-Hardware Fixes) — IMPLEMENTED & VERIFIED LOCALLY (awaiting owner physical Haier TV 14 re-test before tagging `v1.2.0-beta.3`)**
+- Exact next step: Sideload `artifacts/1.2/android-tv/MirrorDeck-1.2.0-beta.3-android-tv-debug-preview.apk` (note: uninstall `v1.2.0-beta.2` first if replacing a signed release build with debug preview) onto **Haier Android TV OS 14** (`Living Room TV`), test AirPlay video image + audio, test Companion website (`http://<TV-IP>:8766`, Fit UI remote + optional PIN + browser refresh), test Instant LAN WebCast (`https://<TV-IP>:8765`, DeX/PC/VR browser + camera/video file), and test ADB wireless Android/DeX/VR mirroring. Once owner approves, tag & release `v1.2.0-beta.3`.
+- Uncommitted or stashed work: none (staged preview APKs under gitignored `artifacts/1.2/android-tv/`)
 
 ## Start here if you are taking over
 
@@ -70,7 +70,8 @@ The hosted workflow also builds x86 native dependencies and uses `-PincludeTvEmu
 | TV-11 | Live concurrent Multi-Device Video Grid on TV | PARTIAL | Grid controller and UI only. No live multi-device wiring. |
 | TV-12 | TV Fix Connection diagnostics & opt-in GitHub update check | DONE (not tested on real device) | `diagnostics/TvConnectionDiagnostics.kt` (8 bounded checks, redacted report, battery settings intent), `updates/GitHubUpdateChecker.kt` (SemVer + strict opt-in), `ui/FixConnectionScreen.kt`, `DiagnosticsAndUpdatesTest` (`2/2`) |
 | TV-13 | Automated tests, APK audit & Android TV 14 emulator CI smoke | DONE (verified) | GitHub run 49822999340, API 34 Android TV x86. No physical testing. |
-| TV-14 | Docs, Wiki, Notices & `v1.2.0-beta.2` APK-only release packaging | DONE (not tested on real device) | v1.2.0-beta.2 published, GitHub Actions passed, both attestations and public downloads verified. Separate Wiki remote unavailable. |
+| TV-14 | Docs, Wiki, Notices & `v1.2.0-beta.2` APK-only release packaging | DONE (tested by owner -> `beta.3` fixes follow) | v1.2.0-beta.2 published & tested by owner on Haier TV 14: AirPlay had audio with black screen, bottom TV bar unclickable, Companion PIN glitched on refresh, Android/VR unlaunched. Addressed in `1.2.0-beta.3` (`1020003`) below. |
+| TV-15 | `1.2.0-beta.3` AirPlay black-screen fix, Companion Fit Remote, DeX/VR/WebCast wiring | PARTIAL (verified locally; awaiting owner Haier TV 14 re-test) | `HardwareVideoDecoder.kt` (`AnnexBNalSplitter`, `GopReplayBuffer`, 3-tier codec init), `FullscreenViewerScreen.kt` (`TextureView`, TV bottom bar removed), `companion/index.html` (Fit UI remote, optional PIN), `pccast/index.html` (audio, rAF fallback, file/cam cast), `ReceiverForegroundService.kt` (`scrcpy` Android/DeX/VR wired) |
 
 ## Decisions (what, why, source)
 - **Standalone native Kotlin + Compose for TV + NDK C++ engine (`src/MirrorDeck.AndroidTv/`):** Chosen over porting Avalonia/.NET to Android because Android TV requires zero-copy hardware `MediaCodec → SurfaceView` decoding for 4K60 AirPlay & concurrent Multi-Device Grid tiles, native 10-foot D-pad focus choreography (`androidx.tv`), compact universal APK size (~15–25 MB), and direct Android 14 `NsdManager`/`AudioTrack`/`MediaMuxer`/`PixelCopy`/`UsbManager`/Keystore APIs without touching the shipped desktop solution.
@@ -92,6 +93,14 @@ The hosted workflow also builds x86 native dependencies and uses `-PincludeTvEmu
 - The separate GitHub Wiki remote returned repository not found. TV wiki sources are available under `docs/wiki/`. To enable a separate Wiki, create its first page on GitHub before running `scripts/publish-wiki.ps1`.
 
 ## Session log (newest first)
+### 2026-12-17 19:22 Kuwait — Antigravity
+- Did: Diagnosed physical Haier Android TV 14 test feedback on `v1.2.0-beta.2` and bumped Android TV to **`1.2.0-beta.3` (`1020003`)** on `dev/1.2-beta` (preserving desktop `1.2.0-beta.1` and tags `v1.0.0-beta.1`/`v1.2.0-beta.1`/`v1.2.0-beta.2`):
+  - **Fixed AirPlay & WebCast black screen:** Separated combined UxPlay `[SPS][PPS][IDR]` and HEVC `[VPS][SPS][PPS][IDR]` packets in `AnnexBNalSplitter` so `csd-0`/`csd-1` (`BUFFER_FLAG_CODEC_CONFIG`) never contaminate IDR video slices (`BUFFER_FLAG_KEY_FRAME`); added `GopReplayBuffer` so parameter sets + latest IDR GOP wait safely until `Surface` attaches; added 3-tier `MediaCodec` init fallback + crop-aware output dimensions; switched player to `TextureView` (`isOpaque = false`) + `TextureView.bitmap` screenshots.
+  - **Moved viewer controls off TV into Companion Website:** Removed unclickable bottom bar from `FullscreenViewerScreen.kt`; rebuilt `assets/companion/index.html` with viewport-locked `Fit UI` remote mode (`Fit`/`Fill`/`Stretch`/`1:1`, `Rotate`, `Zoom`, `VR Left/Right/2D`, `Mute`, `Screenshot`, `Record MP4`, `Clean Feed`, `Stats`, TV navigation, 1-tap AirPlay approval); made Companion & WebCast PINs optional (`OFF` by default on trusted home LAN); stopped settings saves from tearing down Companion/regenerating PINs (fixing refresh glitch) and stored web token in `localStorage`.
+  - **Wired Android, Samsung DeX, VR & Zero-Dev-Options WebCast end-to-end:** Added `PCM16 48 kHz` Web Audio, `<video>` + `requestAnimationFrame` `VideoFrame` fallback, and Camera / Local Video File casting to `:8765`; wired `ScrcpyClientSession` in `ReceiverForegroundService.kt` + `MainActivity.kt` + `TvAppShell.kt` + Companion (`/api/v1/adb/connect`) for phone mirroring, DeX virtual desktop (`1920x1080/240`), and 11 VR headset profiles; documented Android 14 unprivileged OS limits for Wi-Fi Direct Miracast Smart View / Google Cast.
+- Verified how: `.\gradlew.bat :app:testDebugUnitTest --rerun-tasks :app:compileDebugAndroidTestKotlin :app:lintDebug :app:assembleDebug :app:assembleRelease` passed (`BUILD SUCCESSFUL`, `52/52` JUnit 5 tests across `18` suites, `0` errors, `0` skipped); `verify-android-apk.sh` passed on staged debug (`MirrorDeck-1.2.0-beta.3-android-tv-debug-preview.apk`) and unsigned release (`MirrorDeck-1.2.0-beta.3-android-tv-release-unsigned.apk`) APKs; `test-version.ps1`, `test-android-version.ps1` (`1.2.0-beta.3` / `1020003`), `actionlint`, wiki parity check, and `git grep -ni NFANDROID` all passed; zero `.NET` desktop files touched.
+- Not done / left: Physical Haier Android TV 14 re-test with `1.2.0-beta.3` APK by owner before tagging `v1.2.0-beta.3`.
+
 ### 2026-12-16 18:30 Kuwait — Codex
 - Did: Fast-forwarded main after both branch workflows passed. Pushed annotated TV-only tag v1.2.0-beta.2, verified GitHub's draft and published it as a pre-release. Desktop projects, release jobs, tags and assets were preserved. Clarified the TV guide, hardware checklist and repository wiki.
 - Verified: 51/51 JVM tests in 18 suites. TV API 34 x86 instrumentation, Home launch and shutdown passed. Source ZIP contains 516 files including all 410 tagged files. Both ARM ABIs, signing certificate, APK v2/v3 signatures, scrcpy SHA and both attestations verified against the pinned workflow and tag. Downloaded all three assets anonymously and matched every SHA-256 to the draft. Rechecked version guards, actionlint and wiki links.

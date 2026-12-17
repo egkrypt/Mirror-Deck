@@ -17,7 +17,9 @@ class CompanionAuth(
         maxFailures = 5,
         baseLockoutMs = 60_000L,
         maxLockoutMs = 300_000L
-    )
+    ),
+    @Volatile
+    var requirePin: Boolean = true
 ) {
     private val gate = Any()
     private val random = SecureRandom()
@@ -64,6 +66,7 @@ class CompanionAuth(
     }
 
     fun isAuthorized(authorizationHeader: String?): Boolean {
+        if (!requirePin) return true
         if (authorizationHeader.isNullOrBlank()) return false
         if (!authorizationHeader.startsWith("Bearer ", ignoreCase = true)) return false
         val token = authorizationHeader.substring(7).trim()

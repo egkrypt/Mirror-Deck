@@ -2,65 +2,370 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Mirror Deck TV — Companion Bridge</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Mirror Deck TV — Remote & Companion</title>
 <style>
-  :root { color-scheme: dark; --bg: #0f1117; --surface: #171a23; --border: #2a3040; --text: #f3f6fc; --muted: #9aa5ba; --accent: #3b82f6; --danger: #ef4444; }
-  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); padding: 20px; max-width: 840px; margin-inline: auto; }
-  h1, h2 { margin-top: 0; }
-  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
-  label { display: block; font-size: 0.85rem; color: var(--muted); margin: 10px 0 4px; }
-  input, textarea, select, button { width: 100%; box-sizing: border-box; border-radius: 8px; padding: 10px 12px; font-size: 0.95rem; }
-  input, textarea, select { background: #0f121a; border: 1px solid var(--border); color: var(--text); }
-  button { margin-top: 10px; border: 0; background: var(--accent); color: #fff; font-weight: 600; cursor: pointer; }
-  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  pre { background: #0b0d13; padding: 10px; border-radius: 8px; overflow: auto; font-size: 0.85rem; }
+  :root {
+    color-scheme: dark;
+    --bg: #0b0e14;
+    --surface: #151a24;
+    --surface2: #1c2230;
+    --border: #2a3346;
+    --text: #f3f6fc;
+    --muted: #93a1b8;
+    --accent: #3b82f6;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; }
+  body.fit-mode { overflow: hidden; }
+  .shell {
+    height: 100dvh;
+    max-width: 780px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px 12px;
+    gap: 8px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 8px 12px;
+    flex-shrink: 0;
+  }
+  .title-col { min-width: 0; }
+  .brand { font-weight: 700; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 0.74rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pill { font-size: 0.72rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--border); white-space: nowrap; }
+  .pill.live { color: var(--ok); border-color: #1e6b3a; }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .tab {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: 10px;
+    padding: 8px 4px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+  }
+  .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .main {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  body.fit-mode .main { overflow-y: hidden; }
+  .remote-grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto auto 1fr auto;
+    gap: 8px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .group-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 6px; font-weight: 700; }
+  .btn-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .btn-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .btn-grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+  button.ctrl {
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 10px 6px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .05s;
+  }
+  button.ctrl:active { transform: scale(0.97); }
+  button.ctrl.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.ctrl.ok { background: #14532d; border-color: #22c55e; }
+  button.ctrl.danger { background: #451215; border-color: var(--danger); color: #fecaca; }
+  input, textarea, select {
+    width: 100%;
+    background: #0d1017;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 0.88rem;
+  }
+  .row-gap { display: flex; gap: 8px; align-items: center; }
+  .banner {
+    background: #172554;
+    border: 1px solid #3b82f6;
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #111827;
+    border: 1px solid var(--accent);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    display: none;
+    z-index: 40;
+  }
+  pre { background: #090c12; border: 1px solid var(--border); border-radius: 10px; padding: 10px; font-size: 0.76rem; overflow: auto; max-height: 220px; white-space: pre-wrap; }
 </style>
 </head>
-<body>
-  <h1>Mirror Deck TV Companion</h1>
-  <div id="pairCard" class="card">
-    <h2>Pair with 6-Digit TV PIN</h2>
-    <input id="pinInput" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit PIN shown on TV" />
-    <button onclick="pair()">Connect</button>
-    <div id="pairStatus"></div>
-  </div>
-  <div id="dash" style="display:none;">
-    <div class="card">
-      <h2>TV Status & Settings</h2>
-      <pre id="statusBox"></pre>
-      <label>Receiver Name</label>
-      <input id="rxName" />
-      <label>Fixed AirPlay Password (leave blank to keep)</label>
-      <input id="fixedPw" type="password" placeholder="Optional password" />
-      <button onclick="saveSettings()">Save Settings</button>
+<body class="fit-mode">
+<div class="shell">
+  <div class="topbar">
+    <div class="title-col">
+      <div class="brand" id="tvName">Mirror Deck TV</div>
+      <div class="sub" id="streamSub">Connecting...</div>
     </div>
-    <div class="card">
-      <h2>Import Custom Theme or Layout JSON</h2>
-      <div class="row">
-        <button onclick="importJson('themes')">Upload Theme JSON</button>
-        <button onclick="importJson('layouts')">Upload Layout JSON</button>
-      </div>
-      <textarea id="jsonInput" rows="6" placeholder="Paste desktop theme.json or layout.json here"></textarea>
-    </div>
-    <div class="card">
-      <h2>Android Wireless Pair (6-Digit)</h2>
-      <div class="row">
-        <input id="adbHost" placeholder="Phone LAN IP (e.g. 192.168.1.40)" />
-        <input id="adbPort" type="number" placeholder="Pairing Port" />
-      </div>
-      <input id="adbCode" maxlength="6" placeholder="6-digit pairing code" />
-      <button onclick="adbPair()">Pair Phone to TV</button>
-    </div>
-    <div class="card">
-      <h2>Saved TV Media</h2>
-      <button onclick="loadAll()">Refresh</button>
-      <div id="mediaList"></div>
+    <div class="row-gap">
+      <span class="pill" id="rxPill">...</span>
+      <button class="tab" id="fitBtn" onclick="toggleFitMode()" style="padding:5px 9px;">Fit UI</button>
     </div>
   </div>
+
+  <div id="pairCard" class="card" style="display:none;">
+    <div class="group-label">Optional PIN Required</div>
+    <p class="sub" style="margin:0 0 10px;white-space:normal;">Enter the 6-digit PIN displayed on your TV screen (you can turn PIN off in Settings).</p>
+    <input id="pinInput" maxlength="6" inputmode="numeric" placeholder="6-digit TV PIN" />
+    <button class="ctrl active" style="width:100%;margin-top:8px;" onclick="pair()">Connect to TV</button>
+    <div id="pairStatus" class="sub" style="color:var(--danger);margin-top:6px;"></div>
+  </div>
+
+  <div id="appWrap" style="display:none;flex:1;min-height:0;flex-direction:column;gap:8px;">
+    <div class="tabs">
+      <button class="tab active" data-tab="remote" onclick="switchTab('remote')">Remote</button>
+      <button class="tab" data-tab="cast" onclick="switchTab('cast')">Instant Cast</button>
+      <button class="tab" data-tab="adb" onclick="switchTab('adb')">Android/VR</button>
+      <button class="tab" data-tab="media" onclick="switchTab('media')">Media</button>
+      <button class="tab" data-tab="settings" onclick="switchTab('settings')">Settings</button>
+    </div>
+
+    <div class="main">
+      <!-- TAB 1: FULL REMOTE (Fit UI) -->
+      <div id="tab-remote" class="remote-grid">
+        <div id="approvalBanner" class="banner" style="display:none;"></div>
+
+        <div class="card">
+          <div class="group-label">Display Fit & Rotation · <span id="viewInfo">100% · FIT · 0°</span></div>
+          <div class="btn-grid-4">
+            <button class="ctrl" id="scale-FIT" onclick="vcmd('setScaleMode','FIT')">Fit</button>
+            <button class="ctrl" id="scale-FILL" onclick="vcmd('setScaleMode','FILL')">Fill</button>
+            <button class="ctrl" id="scale-STRETCH" onclick="vcmd('setScaleMode','STRETCH')">Stretch</button>
+            <button class="ctrl" id="scale-ONE_TO_ONE" onclick="vcmd('setScaleMode','ONE_TO_ONE')">1:1</button>
+          </div>
+          <div class="btn-grid-4" style="margin-top:6px;">
+            <button class="ctrl" onclick="vcmd('rotateLeft')">Rotate L</button>
+            <button class="ctrl" onclick="vcmd('rotateRight')">Rotate R</button>
+            <button class="ctrl" onclick="vcmd('zoomOut')">Zoom −</button>
+            <button class="ctrl" onclick="vcmd('zoomIn')">Zoom +</button>
+          </div>
+        </div>
+
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+          <div>
+            <div class="group-label">Viewer & Capture Tools</div>
+            <div class="btn-grid-3">
+              <button class="ctrl" id="muteBtn" onclick="vcmd('toggleMute')">Mute</button>
+              <button class="ctrl" onclick="vcmd('screenshot')">Screenshot</button>
+              <button class="ctrl" id="recBtn" onclick="vcmd('toggleRecord')">Record MP4</button>
+              <button class="ctrl" id="statsBtn" onclick="vcmd('toggleStats')">Stats HUD</button>
+              <button class="ctrl" id="cleanBtn" onclick="vcmd('toggleCleanFeed')">Clean Feed</button>
+              <button class="ctrl" onclick="vcmd('zoomReset')">Reset Zoom</button>
+            </div>
+          </div>
+          <div>
+            <div class="group-label">VR Eye Crop (Side-by-Side)</div>
+            <div class="btn-grid-3">
+              <button class="ctrl" id="vr-NONE" onclick="vcmd('setVrCrop','NONE')">2D Full</button>
+              <button class="ctrl" id="vr-LEFT" onclick="vcmd('setVrCrop','LEFT')">VR Left Eye</button>
+              <button class="ctrl" id="vr-RIGHT" onclick="vcmd('setVrCrop','RIGHT')">VR Right Eye</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="group-label">TV Screen Navigation & Session</div>
+          <div class="btn-grid-3" style="margin-bottom:6px;">
+            <button class="ctrl" onclick="vcmd('openViewer')">Open Viewer</button>
+            <button class="ctrl" onclick="vcmd('closeViewer')">Back to Home</button>
+            <button class="ctrl danger" onclick="vcmd('disconnect')">Disconnect</button>
+          </div>
+          <div class="btn-grid-3">
+            <button class="ctrl" onclick="rAct('navigate','HOME')">TV Home</button>
+            <button class="ctrl" onclick="rAct('navigate','ANDROID_VR')">TV Android/VR</button>
+            <button class="ctrl" onclick="rAct('navigate','FIX_CONNECTION')">Fix Conn</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: INSTANT CAST (No Dev Options) -->
+      <div id="tab-cast" style="display:none;flex-direction:column;gap:8px;">
+        <div class="card">
+          <div class="group-label">Browser / Samsung DeX / VR Browser Cast (No Dev Options)</div>
+          <p class="sub" style="white-space:normal;margin:0 0 10px;">
+            Open the TV WebCast page from any Windows/Mac browser, Samsung DeX browser, or Meta Quest Browser on this Wi-Fi to stream screen, audio, camera, or local videos directly to your TV.
+          </p>
+          <a id="pcCastLink" href="#" target="_blank" style="text-decoration:none;">
+            <button class="ctrl active" style="width:100%;">Open Instant Cast Page (<span id="pcCastUrlLabel">...</span>)</button>
+          </a>
+        </div>
+        <div class="card">
+          <div class="group-label">Quick Receivers & VR Cast</div>
+          <div class="btn-grid-2">
+            <button class="ctrl" id="apToggleBtn" onclick="rAct('toggleAirPlay')">Toggle AirPlay</button>
+            <button class="ctrl" id="audioToggleBtn" onclick="rAct('toggleAudioOnly')">Toggle Audio-Only</button>
+            <button class="ctrl" id="pcToggleBtn" onclick="rAct('togglePcCast')">Toggle WebCast</button>
+            <button class="ctrl" onclick="rAct('startReceiver')">Refresh Receivers</button>
+          </div>
+          <p class="sub" style="white-space:normal;margin:10px 0 0;">
+            <b>Meta Quest VR (Zero Dev Options):</b> Use Quest Quick Settings → Cast → Built-in TV Chromecast, OR open Chrome/Quest Browser to the Instant Cast URL above.
+          </p>
+        </div>
+      </div>
+
+      <!-- TAB 3: ANDROID / DEX / VR (ADB) -->
+      <div id="tab-adb" style="display:none;flex-direction:column;gap:8px;">
+        <div class="card">
+          <div class="group-label">Discovered LAN Devices (Android / DeX / VR)</div>
+          <div id="adbDiscovered" class="sub" style="white-space:normal;">Searching LAN...</div>
+        </div>
+        <div class="card">
+          <div class="group-label">Direct Connect (IP:Port) & DeX / VR Profile</div>
+          <div class="row-gap" style="margin-bottom:6px;">
+            <input id="connHost" placeholder="Device LAN IP (e.g. 192.168.1.40)" />
+            <input id="connPort" type="number" value="5555" style="max-width:110px;" />
+          </div>
+          <div class="row-gap" style="margin-bottom:8px;">
+            <select id="vrProfileSel"></select>
+            <select id="vrEyeSel" style="max-width:120px;">
+              <option value="LEFT">VR Left</option>
+              <option value="RIGHT">VR Right</option>
+              <option value="BOTH">VR Both</option>
+            </select>
+          </div>
+          <div class="btn-grid-3">
+            <button class="ctrl active" onclick="adbConnect(false,'default')">Mirror Phone</button>
+            <button class="ctrl" onclick="adbConnect(false,'dex_virtual')">DeX Desktop</button>
+            <button class="ctrl" onclick="adbConnect(true,'default')">Mirror VR</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="group-label">Wireless Debugging 6-Digit Pairing</div>
+          <div class="row-gap" style="margin-bottom:6px;">
+            <input id="adbHost" placeholder="IP (192.168.x.x)" />
+            <input id="adbPort" type="number" placeholder="Pair Port" style="max-width:110px;" />
+            <input id="adbCode" maxlength="6" placeholder="6-digit PIN" style="max-width:115px;" />
+          </div>
+          <button class="ctrl" style="width:100%;" onclick="adbPair()">Pair Device to TV</button>
+        </div>
+      </div>
+
+      <!-- TAB 4: MEDIA -->
+      <div id="tab-media" style="display:none;flex-direction:column;gap:8px;">
+        <div class="card">
+          <div class="row-gap" style="justify-content:space-between;">
+            <div class="group-label" style="margin:0;">Saved TV Screenshots & MP4 Recordings</div>
+            <button class="ctrl" style="padding:6px 12px;" onclick="loadMedia()">Refresh</button>
+          </div>
+          <div id="mediaList" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: SETTINGS & DIAGNOSTICS -->
+      <div id="tab-settings" style="display:none;flex-direction:column;gap:8px;">
+        <div class="card">
+          <div class="group-label">Security & Receiver Settings (PIN Optional)</div>
+          <div class="btn-grid-2" style="margin-bottom:10px;">
+            <button class="ctrl" id="compPinBtn" onclick="rAct('toggleCompanionPin')">Companion PIN: ...</button>
+            <button class="ctrl" id="castPinBtn" onclick="rAct('togglePcCastPin')">WebCast PIN: ...</button>
+          </div>
+          <label class="sub">TV Receiver Name</label>
+          <input id="rxName" style="margin:4px 0 8px;" />
+          <label class="sub">Fixed AirPlay Password (optional)</label>
+          <input id="fixedPw" type="password" placeholder="Leave blank to keep unchanged" style="margin:4px 0 8px;" />
+          <button class="ctrl active" style="width:100%;" onclick="saveSettings()">Save Settings (No Disconnect)</button>
+        </div>
+        <div class="card">
+          <div class="row-gap" style="justify-content:space-between;margin-bottom:6px;">
+            <div class="group-label" style="margin:0;">TV Connection Diagnostics</div>
+            <button class="ctrl" style="padding:6px 12px;" onclick="runDiag()">Run Check</button>
+          </div>
+          <pre id="diagOut">Click "Run Check" to inspect TV codecs, ports, mDNS, and LAN health.</pre>
+        </div>
+        <div class="card">
+          <div class="group-label">Import Desktop Theme or Layout JSON</div>
+          <textarea id="jsonInput" rows="4" placeholder="Paste desktop theme.json or layout.json"></textarea>
+          <div class="btn-grid-2" style="margin-top:6px;">
+            <button class="ctrl" onclick="importJson('themes')">Import Theme</button>
+            <button class="ctrl" onclick="importJson('layouts')">Import Layout</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
 <script>
-let token = sessionStorage.getItem('md_companion_token') || '';
-if (token) showDash();
+const TOKEN_KEY = 'md_companion_token_v3';
+const FIT_KEY = 'md_companion_fit';
+let token = localStorage.getItem(TOKEN_KEY) || '';
+let requirePin = false;
+let currentTab = 'remote';
+let pollTimer = null;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[c]));
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+}
+
+function toggleFitMode() {
+  const on = document.body.classList.toggle('fit-mode');
+  localStorage.setItem(FIT_KEY, on ? '1' : '0');
+  document.getElementById('fitBtn').classList.toggle('active', on);
+}
+if (localStorage.getItem(FIT_KEY) === '0') toggleFitMode();
+else document.getElementById('fitBtn').classList.add('active');
 
 async function api(path, opts = {}) {
   opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
@@ -68,55 +373,247 @@ async function api(path, opts = {}) {
   const r = await fetch(path, opts);
   const txt = await r.text();
   let data = null; try { data = JSON.parse(txt); } catch (_) {}
-  if (!r.ok) throw new Error((data && data.errors) ? data.errors.join(', ') : txt);
+  if (r.status === 401 && path !== '/api/v1/pair') {
+    token = '';
+    localStorage.removeItem(TOKEN_KEY);
+    showPinPrompt('Session expired or PIN enabled — please enter PIN.');
+  }
+  if (!r.ok) throw new Error((data && (data.errors || [data.message]).filter(Boolean).join(', ')) || txt);
   return data;
+}
+
+function showPinPrompt(msg = '') {
+  document.getElementById('pairCard').style.display = 'block';
+  document.getElementById('appWrap').style.display = 'none';
+  document.getElementById('pairStatus').textContent = msg;
+}
+
+function showApp() {
+  document.getElementById('pairCard').style.display = 'none';
+  document.getElementById('appWrap').style.display = 'flex';
+  refreshStatus();
+  loadSettingsIntoUi();
+  if (!pollTimer) pollTimer = setInterval(refreshStatus, 1800);
+}
+
+async function boot() {
+  try {
+    const info = await api('/api/v1/auth-info');
+    requirePin = !!info.requirePin;
+    document.getElementById('tvName').textContent = info.receiverName || 'Mirror Deck TV';
+    if (!requirePin || token) {
+      showApp();
+    } else {
+      showPinPrompt();
+    }
+  } catch (e) {
+    document.getElementById('streamSub').textContent = 'Offline — reload once TV is on Wi-Fi';
+  }
 }
 
 async function pair() {
   try {
-    const res = await api('/api/v1/pair', { method: 'POST', body: JSON.stringify({ pin: document.getElementById('pinInput').value.trim() }) });
+    const pin = document.getElementById('pinInput').value.trim();
+    const res = await api('/api/v1/pair', { method: 'POST', body: JSON.stringify({ pin }) });
     token = res.token;
-    sessionStorage.setItem('md_companion_token', token);
-    showDash();
-  } catch (e) { document.getElementById('pairStatus').textContent = e.message; }
+    localStorage.setItem(TOKEN_KEY, token);
+    showApp();
+  } catch (e) {
+    document.getElementById('pairStatus').textContent = e.message;
+  }
 }
 
-async function showDash() {
-  document.getElementById('pairCard').style.display = 'none';
-  document.getElementById('dash').style.display = 'block';
-  await loadAll();
+function switchTab(name) {
+  currentTab = name;
+  document.querySelectorAll('.tab[data-tab]').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  ['remote', 'cast', 'adb', 'media', 'settings'].forEach(t => {
+    const el = document.getElementById('tab-' + t);
+    el.style.display = (t === name) ? (t === 'remote' ? 'grid' : 'flex') : 'none';
+  });
+  if (name === 'media') loadMedia();
+  if (name === 'settings') loadSettingsIntoUi();
 }
 
-async function loadAll() {
-  const [st, cfg, media] = await Promise.all([api('/api/v1/status'), api('/api/v1/settings'), api('/api/v1/media')]);
-  document.getElementById('statusBox').textContent = JSON.stringify(st, null, 2);
-  document.getElementById('rxName').value = cfg.settings.receiverName || '';
-  window._lastSettings = cfg.settings;
-  document.getElementById('mediaList').innerHTML = media.map(m =>
-    `<div><a href="/api/v1/media/download?kind=${encodeURIComponent(m.kind)}&name=${encodeURIComponent(m.name)}" target="_blank">${m.kind}/${m.name}</a></div>`
-  ).join('') || 'No captures saved yet.';
+async function vcmd(command, value = null) {
+  try {
+    const res = await api('/api/v1/viewer/command', { method: 'POST', body: JSON.stringify({ command, value }) });
+    if (res && res.message) toast(res.message);
+    refreshStatus();
+  } catch (e) { toast(e.message); }
 }
 
-async function saveSettings() {
-  const s = Object.assign({}, window._lastSettings || {}, { receiverName: document.getElementById('rxName').value.trim() });
-  const pw = document.getElementById('fixedPw').value;
-  await api('/api/v1/settings', { method: 'PUT', body: JSON.stringify({ settings: s, fixedPassword: pw ? pw : null }) });
-  await loadAll();
+async function rAct(action, value = null) {
+  try {
+    const res = await api('/api/v1/remote/action', { method: 'POST', body: JSON.stringify({ action, value }) });
+    if (res && res.message) toast(res.message);
+    refreshStatus();
+  } catch (e) { toast(e.message); }
 }
 
-async function importJson(kind) {
-  await api('/api/v1/' + kind, { method: 'POST', body: document.getElementById('jsonInput').value });
-  alert('Imported ' + kind);
+async function refreshStatus() {
+  try {
+    const st = await api('/api/v1/status');
+    document.getElementById('tvName').textContent = st.activeDeviceName || 'Mirror Deck TV';
+    const pill = document.getElementById('rxPill');
+    pill.textContent = st.receiverState;
+    pill.classList.toggle('live', st.receiverState === 'Ready' || st.receiverState === 'Connected');
+
+    const vs = st.videoStats || {};
+    document.getElementById('streamSub').textContent = vs.framesDecoded > 0
+      ? `${vs.codec} ${vs.width}x${vs.height}@${vs.fps} (${vs.hardwareAccelerated ? 'HW' : 'SW'}) · LAN ${st.lanIpv4}`
+      : `LAN ${st.lanIpv4} · Rx=${vs.framesReceived || 0} Dec=${vs.framesDecoded || 0}${vs.lastError ? ' · ' + vs.lastError : ''}`;
+
+    const vw = st.viewer || {};
+    document.getElementById('viewInfo').textContent = `${vw.zoomPercent || 100}% · ${vw.scaleMode || 'FIT'} · ${vw.rotation || 0}°`;
+    ['FIT', 'FILL', 'STRETCH', 'ONE_TO_ONE'].forEach(m => {
+      document.getElementById('scale-' + m).classList.toggle('active', vw.scaleMode === m);
+    });
+    ['NONE', 'LEFT', 'RIGHT'].forEach(c => {
+      document.getElementById('vr-' + c).classList.toggle('active', vw.vrCropMode === c);
+    });
+    document.getElementById('muteBtn').classList.toggle('active', !!vw.muted);
+    document.getElementById('muteBtn').textContent = vw.muted ? 'Unmute' : 'Mute';
+    document.getElementById('recBtn').classList.toggle('danger', !!vw.recordingActive);
+    document.getElementById('recBtn').textContent = vw.recordingActive ? `Stop REC` : 'Record MP4';
+    document.getElementById('statsBtn').classList.toggle('active', !!vw.showStats);
+    document.getElementById('cleanBtn').classList.toggle('active', !!vw.cleanFeed);
+
+    const apBanner = document.getElementById('approvalBanner');
+    if (st.pendingApproval) {
+      apBanner.style.display = 'flex';
+      apBanner.innerHTML = `<div style="font-size:0.85rem;font-weight:700;">Incoming AirPlay: ${esc(st.pendingApproval.name)} (${esc(st.pendingApproval.model)})</div>
+        <div class="btn-grid-3">
+          <button class="ctrl ok" onclick="rAct('approve')">Allow Once</button>
+          <button class="ctrl active" onclick="rAct('alwaysAllow')">Always Allow</button>
+          <button class="ctrl danger" onclick="rAct('deny')">Deny</button>
+        </div>`;
+    } else if (st.displayedPin) {
+      apBanner.style.display = 'flex';
+      apBanner.innerHTML = `<div style="font-size:0.95rem;font-weight:700;">AirPlay Passcode on Sender: <span style="color:#60a5fa">${esc(st.displayedPin)}</span></div>`;
+    } else {
+      apBanner.style.display = 'none';
+    }
+
+    const castUrl = st.pcCastUrl || `https://${st.lanIpv4}:8765`;
+    document.getElementById('pcCastUrlLabel').textContent = castUrl;
+    document.getElementById('pcCastLink').href = castUrl;
+    document.getElementById('compPinBtn').textContent = `Companion PIN: ${st.companionRequirePin ? 'ON' : 'OFF'}`;
+    document.getElementById('compPinBtn').classList.toggle('active', !!st.companionRequirePin);
+    document.getElementById('castPinBtn').textContent = `WebCast PIN: ${st.pcCastRequirePin ? 'ON' : 'OFF'}`;
+    document.getElementById('castPinBtn').classList.toggle('active', !!st.pcCastRequirePin);
+
+    const vrSel = document.getElementById('vrProfileSel');
+    if (vrSel.options.length === 0 && Array.isArray(st.vrProfiles) && st.vrProfiles.length) {
+      vrSel.innerHTML = st.vrProfiles.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+    }
+    const adbBox = document.getElementById('adbDiscovered');
+    const targets = st.discoveredAdb || [];
+    if (targets.length) {
+      adbBox.innerHTML = targets.map(t => `<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--border);">
+          <span>${esc(t.serviceName)} (${esc(t.host)}:${parseInt(t.port, 10) || 5555})</span>
+          <span class="row-gap">
+            <button class="ctrl active" style="padding:6px 10px;" data-adb-btn="1" data-host="${esc(t.host)}" data-port="${parseInt(t.port, 10) || 5555}" data-vr="0" data-mode="default" data-name="${esc(t.serviceName)}">Mirror</button>
+            <button class="ctrl" style="padding:6px 10px;" data-adb-btn="1" data-host="${esc(t.host)}" data-port="${parseInt(t.port, 10) || 5555}" data-vr="0" data-mode="dex_virtual" data-name="${esc(t.serviceName)}">DeX</button>
+            <button class="ctrl" style="padding:6px 10px;" data-adb-btn="1" data-host="${esc(t.host)}" data-port="${parseInt(t.port, 10) || 5555}" data-vr="1" data-mode="default" data-name="${esc(t.serviceName)}">VR</button>
+          </span></div>`).join('');
+      adbBox.querySelectorAll('button[data-adb-btn]').forEach(btn => {
+        btn.onclick = () => adbConnectDirect(
+          btn.dataset.host,
+          parseInt(btn.dataset.port, 10) || 5555,
+          btn.dataset.vr === '1',
+          btn.dataset.mode,
+          btn.dataset.name
+        );
+      });
+    } else {
+      adbBox.textContent = 'No ADB Wireless Debugging devices advertising right now. For zero Dev-Options casting, use Instant Cast.';
+    }
+  } catch (_) {}
+}
+
+async function adbConnect(isVr, displayMode) {
+  const host = document.getElementById('connHost').value.trim();
+  const port = parseInt(document.getElementById('connPort').value, 10) || 5555;
+  await adbConnectDirect(host, port, isVr, displayMode, null);
+}
+
+async function adbConnectDirect(host, port, isVr, displayMode, deviceName) {
+  try {
+    toast('Connecting to ' + (deviceName || host) + '...');
+    const res = await api('/api/v1/adb/connect', {
+      method: 'POST',
+      body: JSON.stringify({
+        host,
+        port,
+        isVr,
+        vrProfileId: document.getElementById('vrProfileSel').value || 'quest-3',
+        vrEyeMode: document.getElementById('vrEyeSel').value || 'LEFT',
+        displayMode,
+        deviceName
+      })
+    });
+    toast(res.message || 'Connected');
+    refreshStatus();
+  } catch (e) { toast(e.message); }
 }
 
 async function adbPair() {
-  await api('/api/v1/adb/pair', { method: 'POST', body: JSON.stringify({
-    host: document.getElementById('adbHost').value.trim(),
-    port: parseInt(document.getElementById('adbPort').value, 10),
-    code: document.getElementById('adbCode').value.trim()
-  }) });
-  alert('ADB pairing sent.');
+  try {
+    const res = await api('/api/v1/adb/pair', {
+      method: 'POST',
+      body: JSON.stringify({
+        host: document.getElementById('adbHost').value.trim(),
+        port: parseInt(document.getElementById('adbPort').value, 10),
+        code: document.getElementById('adbCode').value.trim()
+      })
+    });
+    toast(res.message || 'Paired');
+  } catch (e) { toast(e.message); }
 }
+
+async function loadMedia() {
+  try {
+    const media = await api('/api/v1/media');
+    document.getElementById('mediaList').innerHTML = media.map(m =>
+      `<a class="ctrl" style="display:block;text-decoration:none;text-align:left;padding:9px 12px;" href="/api/v1/media/download?kind=${encodeURIComponent(m.kind)}&name=${encodeURIComponent(m.name)}" target="_blank">${m.kind}: ${m.name}</a>`
+    ).join('') || '<span class="sub">No saved screenshots or MP4 recordings yet.</span>';
+  } catch (e) { toast(e.message); }
+}
+
+async function loadSettingsIntoUi() {
+  try {
+    const cfg = await api('/api/v1/settings');
+    window._lastSettings = cfg.settings;
+    document.getElementById('rxName').value = cfg.settings.receiverName || '';
+  } catch (_) {}
+}
+
+async function saveSettings() {
+  try {
+    const base = window._lastSettings || {};
+    const s = Object.assign({}, base, { receiverName: document.getElementById('rxName').value.trim() });
+    const pw = document.getElementById('fixedPw').value;
+    await api('/api/v1/settings', { method: 'PUT', body: JSON.stringify({ settings: s, fixedPassword: pw ? pw : null }) });
+    toast('Settings saved without disconnecting.');
+    refreshStatus();
+  } catch (e) { toast(e.message); }
+}
+
+async function importJson(kind) {
+  try {
+    await api('/api/v1/' + kind, { method: 'POST', body: document.getElementById('jsonInput').value });
+    toast('Imported ' + kind);
+  } catch (e) { toast(e.message); }
+}
+
+async function runDiag() {
+  try {
+    const d = await api('/api/v1/diagnostics');
+    document.getElementById('diagOut').textContent = d.report || JSON.stringify(d, null, 2);
+  } catch (e) { toast(e.message); }
+}
+
+boot();
 </script>
 </body>
 </html>

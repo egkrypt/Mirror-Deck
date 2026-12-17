@@ -193,7 +193,7 @@ target_include_directories(mirrordeck_airplay PRIVATE
 
 target_compile_definitions(mirrordeck_airplay PRIVATE
     _FORTIFY_SOURCE=2
-    MIRRORDECK_TV_VERSION="1.2.0-beta.2"
+    MIRRORDECK_TV_VERSION="1.2.0-beta.3"
     OPENSSL_API_COMPAT=0x10101000L
 )
 

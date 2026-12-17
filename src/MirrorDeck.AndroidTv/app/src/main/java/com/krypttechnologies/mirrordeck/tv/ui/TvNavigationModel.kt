@@ -58,6 +58,7 @@ data class TvUiState(
     val vrProfiles: List<VrHeadsetProfile> = emptyList(),
     val selectedVrProfileId: String = "quest-3",
     val vrEyeMode: VrEyeMode = VrEyeMode.LEFT,
+    val dexVirtualDesktop: Boolean = false,
     val androidShowMore: Boolean = false,
     val history: List<AndroidSessionEntry> = emptyList(),
     val trustedDevices: List<TrustedDevice> = emptyList(),

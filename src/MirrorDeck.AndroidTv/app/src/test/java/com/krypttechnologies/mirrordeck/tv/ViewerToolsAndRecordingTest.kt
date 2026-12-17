@@ -8,7 +8,9 @@ import com.krypttechnologies.mirrordeck.tv.core.TvHotkeyAction
 import com.krypttechnologies.mirrordeck.tv.viewer.AndroidKeyEventMapper
 import com.krypttechnologies.mirrordeck.tv.viewer.MonotonicPtsFilter
 import com.krypttechnologies.mirrordeck.tv.viewer.StorageSpaceGuard
+import com.krypttechnologies.mirrordeck.tv.viewer.TvMp4Recorder
 import com.krypttechnologies.mirrordeck.tv.viewer.ViewerTransformState
+import com.krypttechnologies.mirrordeck.tv.viewer.VrCropMode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -23,6 +25,14 @@ class ViewerToolsAndRecordingTest {
         assertEquals(1f to 2f, state.cycleScale().scales(200, 100, 80, 80))
         assertEquals(0.5f to 2f, state.rotateRight().scales(200, 100, 100, 200))
         assertEquals(0.4f to 0.8f, state.copy(scaleMode = com.krypttechnologies.mirrordeck.tv.core.ScaleMode.ONE_TO_ONE).scales(200, 100, 80, 80))
+
+        // Side-by-side VR eye crop zooms to single eye width and translates horizontally
+        val sbsLeft = ViewerTransformState(vrCropMode = VrCropMode.LEFT).transformGeometry(1920, 1080, 3840, 1080)
+        assertEquals(2.0f, sbsLeft.scaleX, 0.001f)
+        assertEquals(1.0f, sbsLeft.scaleY, 0.001f)
+        assertTrue(sbsLeft.translationX > 0f)
+        val sbsRight = ViewerTransformState(vrCropMode = VrCropMode.RIGHT).transformGeometry(1920, 1080, 3840, 1080)
+        assertTrue(sbsRight.translationX < 0f)
     }
 
 

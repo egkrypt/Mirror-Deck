@@ -59,8 +59,8 @@ android {
         applicationId = "com.krypttechnologies.mirrordeck.tv"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1020002
-        versionName = "1.2.0-beta.2"
+        versionCode = 1020003
+        versionName = "1.2.0-beta.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         externalNativeBuild {

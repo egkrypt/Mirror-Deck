@@ -3,7 +3,7 @@ name: MirrorDeck Android TV CI
 on:
   push:
     branches: [ main, dev/1.2-beta ]
-    tags: [ 'v1.2.0-beta.2' ]
+    tags: [ 'v1.2.0-beta.3' ]
   pull_request:
     paths:
       - 'src/MirrorDeck.AndroidTv/**'
@@ -17,8 +17,8 @@ on:
   workflow_dispatch:
 
 env:
-  ANDROID_TV_VERSION: 1.2.0-beta.2
-  ANDROID_TV_CODE: 1020002
+  ANDROID_TV_VERSION: 1.2.0-beta.3
+  ANDROID_TV_CODE: 1020003
 
 permissions:
   contents: read
@@ -138,7 +138,7 @@ jobs:
 
   release-android-tv:
     needs: [android-tv-build, android-tv-emulator-smoke]
-    if: github.repository == 'egkrypt/Mirror-Deck' && github.ref == 'refs/tags/v1.2.0-beta.2'
+    if: github.repository == 'egkrypt/Mirror-Deck' && github.ref == 'refs/tags/v1.2.0-beta.3'
     runs-on: ubuntu-latest
     permissions:
       contents: write

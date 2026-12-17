@@ -1,6 +1,6 @@
-# Mirror Deck for Android TV · 1.2.0-beta.2
+# Mirror Deck for Android TV · 1.2.0-beta.3 (Preview)
 
-**Untested on physical TVs.** This preview targets Android TV 14. The signed APK includes ARM 32-bit and ARM 64-bit. The emulator check uses a separate x86 debug build.
+**Follow-up Android TV OS 14 preview (`com.krypttechnologies.mirrordeck.tv`, `versionCode = 1020003`) fixing physical Haier Android TV 14 issues found in `1.2.0-beta.2`.** The universal APK bundles ARM 32-bit (`armeabi-v7a`) and ARM 64-bit (`arm64-v8a`). Physical Haier TV re-testing for `1.2.0-beta.3` is pending.
 
 ## Install from USB
 
@@ -27,9 +27,10 @@ Turn debugging off afterwards. If your desktop version can send APKs to an alrea
 ## First cast
 
 - Put both devices on one trusted LAN. TV Ethernet and phone Wi-Fi can work together if the router allows multicast between them. Avoid guest isolation.
-- Open **Home**, enable **AirPlay** and look for the advertised name under **Screen Mirroring** on iPhone, iPad or Mac. Approve the sender on the TV. For a picture, leave **Audio-Only** off.
-- Use the remote to open **Open Viewer** if needed. Try Fit first, then zoom. Back returns to the app. **Stop All** stops receiving. Use **Fix Connection** to investigate network or discovery failures.
-- To try a PC instead, enable **PC Browser Cast**, open the displayed HTTPS address in a browser with WebCodecs and use the TV PIN. Verify the TV's identity before sharing. If certificate trust cannot be established, stop. Never disable browser security. Open the viewer on the TV and choose a non-sensitive window to share.
+- Open **Home**, enable **AirPlay** and look for the advertised name under **Screen Mirroring** on iPhone, iPad or Mac. Approve the sender on the TV (or directly from the **Companion Remote** site). For a picture, leave **Audio-Only** off.
+- **Viewer controls are in Companion (`http://<TV_LAN_IP>:8766`):** Open the Companion URL or scan the TV Home QR code from your phone, tablet, or laptop. Use **Fit UI** mode for a full-screen TV remote (`Fit`/`Fill`/`Stretch`/`1:1`, `Rotate`, `Zoom`, `VR Left/Right/2D`, `Mute`, `Screenshot`, `Record MP4`, `Clean Feed`, `Stats`). PIN is optional (**OFF** by default on home Wi-Fi; toggleable anytime in Settings).
+- **Zero-Developer-Options Cast (PC / Samsung DeX / Meta Quest Browser):** Ensure **PC Browser Cast** is ON (default), open `https://<TV_LAN_IP>:8765` in Chrome, Edge, Samsung Internet (DeX), or Meta Quest Browser, and share screen + audio, camera, or a local video file. (Note: On Meta Quest you can also cast to your TV's built-in Chromecast; Android 14 blocks third-party apps from receiving Wi-Fi Direct Miracast Smart View without system firmware keys.)
+- **Full Device / DeX Virtual Desktop / VR Mirroring (ADB Wireless):** Pair once via QR or 6-digit code in **Android & VR** (or Companion **Android/VR** tab), then tap **Mirror Phone**, **DeX Desktop** (`1920x1080` virtual desktop), or **Mirror VR**.
 
 ## Frequently asked questions
 
@@ -39,12 +40,10 @@ Turn debugging off afterwards. If your desktop version can send APKs to an alrea
 
 **My iPhone can't see the TV.** Confirm both devices are on the same home network without guest isolation. Try **Fix Connection → Switch to Built-in mDNS** and retry discovery. Switch back to Auto NSD if needed.
 
-**How do I try the optional remote?** Only on a trusted private LAN, select **Home → Companion**. Open the address shown on the TV from your phone, enter the six-digit pairing PIN and choose **Connect**. Turn Companion off when finished. Do not use this feature if anyone on the network might intercept or change the traffic.
+**How do I use the Companion Remote & WebCast without a PIN?** Both Companion (`:8766`) and Instant WebCast (`:8765`) have PIN **OFF** by default for trusted home Wi-Fi and persist tokens cleanly in `localStorage` so browser refreshes don't glitch. Turn **Companion PIN** or **WebCast PIN** back **ON** in TV Settings or Companion Settings anytime on shared networks.
 
 ## Limits and privacy
 
-Use one sender at a time. PC video and AirPlay share a decoder. This beta has no working phone or headset stream launch, live multi-device tiles or USB capture path. QR and grid controls are previews. Screenshots and MP4 video need device testing. Do not rely on recorded audio, protected video or 4K60.
+Use one video sender at a time. Companion on port `8766` uses local HTTP on your LAN (optional PIN; turn off or enable PIN on untrusted networks). PC/DeX/VR WebCast (`8765`) and Direct LAN (`8764`) use local TLS. Updates are opt-in and off by default. Physical Haier Android TV 14 validation for `1.2.0-beta.3` (AirPlay video, DeX/VR casting, MP4 audio, live multi-grid, UVC capture) is pending. Keep diagnostic identifiers, IP addresses and PINs private when [reporting issues](https://github.com/egkrypt/Mirror-Deck/issues).
 
-Companion on port 8766 uses unencrypted HTTP even with a PIN. Leave it disabled on shared networks. PC casting uses HTTPS/WSS on 8765 and a compatible direct sender can use TLS on 8764. Do not forward ports. Updates are opt-in. Keep diagnostic identifiers, IP addresses and PINs private when [reporting issues](https://github.com/egkrypt/Mirror-Deck/issues).
-
-[Release](https://github.com/egkrypt/Mirror-Deck/releases/tag/v1.2.0-beta.2) · [TV hardware checklist](dev/TEST_CHECKLIST_ANDROID_TV.md) · [Third-party notices](../THIRD_PARTY_NOTICES_ANDROID.md)
+[v1.2.0-beta.3 notes](releases/v1.2.0-beta.3.md) · [TV hardware checklist](dev/TEST_CHECKLIST_ANDROID_TV.md) · [Third-party notices](../THIRD_PARTY_NOTICES_ANDROID.md)
